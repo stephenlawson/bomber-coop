@@ -1,0 +1,17 @@
+# Godot
+.godot/
+.import/
+*.tmp
+export_presets.cfg
+export_credentials.cfg
+
+# Builds
+build/
+dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.blend1

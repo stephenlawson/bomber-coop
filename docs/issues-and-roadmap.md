@@ -1,0 +1,79 @@
+# Issues and roadmap
+
+## Most likely to sink the project
+
+1. **Boredom.** Most real crew jobs are waiting. Every role needs something worthwhile to do in every phase.
+2. **Not enough players.** Getting 10 friends online never happens. Design for 4, and make AI crew good enough for 2.
+3. **Multiplayer added late.** It cannot be bolted on. Build it in from day one.
+4. **Too much scope.** One plane, one map, one mission, until that is truly fun.
+5. **A direct rival.** See [competition](competition.md). The game needs its own identity.
+
+## Gameplay questions
+
+- **Someone dies 10 minutes in.** Watching for 20 minutes is awful. Suggestion: players get wounded, crewmates can treat them, and a lost player takes over an AI crew member.
+- **The pilot dies.** Anyone can take the controls, badly. This could be the best moment in the game.
+- **Someone disconnects.** AI takes the seat at once, and they can rejoin it.
+- **The host disconnects.** The mission ends in version one. Save progress so the crew can restart.
+- **Swapping seats.** Allow it, but walking there takes time and leaves a gun empty.
+- **Everyone uses Discord.** Then in-game voice effects such as a damaged intercom do nothing. Make split information the core mechanic, since that works on any voice chat.
+- **No microphone.** Needs quick callouts: "fighter, two o'clock high".
+- **Learning.** Each role needs its own short solo tutorial.
+- **Difficulty.** Must scale with the number of human players.
+- **Replay value.** Vary weather, routes, faults and attacks. A 10-mission tour with the same plane and crew gives people a reason to return.
+- **Strangers.** One bad pilot ruins it for all. Start with friends only.
+- **Motion sickness.** Small windows and a banking plane are a bad mix. Offer camera settings early.
+- **Accessibility.** Subtitles for callouts, color-blind safe gauges, remappable keys.
+
+## Subject matter
+
+- Bombing killed huge numbers of civilians. Choose military and industrial targets, and set a respectful tone.
+- Nazi symbols are legally restricted in some countries, Germany in particular. Use the plain Balkenkreuz cross and skip swastikas.
+- Real aircraft maker names and logos can be trademarked. Avoid them in the title and marketing, and look into it properly before any sale.
+- "Bomber Crew" is already a game. Search any name before committing.
+
+## Costs
+
+| Item | Cost |
+|---|---|
+| Godot, Blender, add-ons, free assets | $0 |
+| Private GitHub repo with 10 GiB of large-file storage | $0 |
+| Player hosting | $0 |
+| Steam release, if ever | $100 once per game, returned after $1,000 in revenue |
+| itch.io release | $0 to upload |
+
+## Roadmap
+
+Each step has a test. If it fails, fix it or rethink before moving on.
+
+**Step 0. Play the rival.** One evening of The Brave Few with friends. Take notes.
+
+**Step 1. Prove the tech.** A box plane. Two players join, one flies, one walks around inside, over a long distance, with fake lag.
+*Pass: no jitter, falling or stutter after 30 km.*
+
+**Step 2. Prove the fun.** Still boxes. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
+*Pass: friends laugh, argue and ask for another go.*
+
+**Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
+*Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
+
+**Step 4. Fill the seats.** AI crew, seat swapping, wounds, rejoining.
+*Pass: two people can finish a mission.*
+
+**Step 5. Make it look good.** Real interior, stylized art, sound, weather.
+
+**Step 6. Tour mode, tutorials, wider testing.** Then decide about releasing it.
+
+Step 2 matters most. If finding and bombing a target is not fun with grey boxes, better graphics will not save it.
+
+## Decisions still open
+
+1. Historical and serious, or lighter and more chaotic?
+2. B-17, or a smaller plane with a crew closer to 4 to 6?
+3. Should the game itself be open source, and under which license?
+4. Hobby project for friends, or aiming for a release?
+
+## Sources
+
+- [Steam Direct fee](https://partner.steamgames.com/doc/gettingstarted/appfee)
+- [Steam content survey, including AI disclosure](https://partner.steamgames.com/doc/gettingstarted/contentsurvey)
+- [GitHub large-file storage limits](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)

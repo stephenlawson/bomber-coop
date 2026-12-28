@@ -1,0 +1,66 @@
+# Assets
+
+**Short version:** plane exteriors, fighters, guns, textures and basic props are easy to get free. **A good B-17 interior is not**, and the interior is where players spend the whole game. Plan to build that part.
+
+Nothing has been downloaded yet. The licenses below are what each page listed on 28 December 2026. Check again before using anything.
+
+## Bombers
+
+| Model | License | Size | Notes |
+|---|---|---|---|
+| [B-17, by helijah](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-927f07f6ddcf470ab0387ce5829024d5) | CC BY | 394k faces | Popular. Tagged FlightGear, see warning below |
+| [B-17, by manilov.ap](https://sketchfab.com/3d-models/b17-15d99f2396f7464cb2fb4098f2c234af) | CC BY | 77k | Lighter, good for planes in formation |
+| [B-17, by maykel-bv](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-473f99fba3cb44ef97d0e40100e89d72) | CC BY | 85k | Author says it was built from blueprints |
+| [B-17G "Mary Alice", by mgg8](https://sketchfab.com/3d-models/b-17g-flying-fortress-mary-alice-bf5fc68669524279aaa9c8f2ac75e3a6) | CC0 | 229k | Made with AI help. Same author has a Lancaster, B-24, B-25 and P-51 |
+| [Lancaster, by helijah](https://sketchfab.com/3d-models/avro-lancaster-2f15889043d84b09835aea5fa47ac0af) | CC BY | 94k | Tagged FlightGear |
+
+## Interiors and equipment
+
+| Model | License | Use |
+|---|---|---|
+| [B-17 interior 3D scan](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-matterport-61b5923c02f94db8842c7697877bff8b) | CC BY | Great **reference** for building our own. Scans are too messy to use directly |
+| [B-29 cockpit with Norden bombsight](https://sketchfab.com/3d-models/boeing-b-29-superfortress-cockpit-3b28aa07472b484592b21afd75dcf095) | CC BY | Bombsight and parts. 504k faces and no textures, so it needs work |
+| [Aircraft knobs and dials](https://sketchfab.com/3d-models/aircraft-knobs-and-dials-57a2d1021915495bac14cd880d52390e) | CC BY | Station controls |
+| [AN/M2 .50 cal](https://sketchfab.com/3d-models/anm2-browning-50-cal-aircraft-machine-gun-83d967f5d3ea4fe18603514741c781d5) | CC BY | Waist guns. 219k faces, needs simplifying |
+
+## Fighters
+
+- [Bf 109, by manilov.ap](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982): CC BY, 30k faces
+- [Fw 190, by manilov.ap](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316): CC BY, 244k faces, needs simplifying
+- [P-51D, by mgg8](https://sketchfab.com/3d-models/p-51d-mustang-north-american-71c8215f3295450992867ce3df5ea008): CC0, 243k faces, made with AI help
+
+## Everything else
+
+| Need | Source | License |
+|---|---|---|
+| Textures, skies, some models | [Poly Haven](https://polyhaven.com/license) | CC0 |
+| Simple props, UI, sounds | [Kenney](https://kenney.nl/support) | CC0 |
+| Low-poly characters and props | [Quaternius](https://quaternius.com/faq.html) | CC0 or its own free license, depending on the pack |
+| Engine, gun and radio sounds | [Freesound](https://freesound.org/) | Varies per sound. Filter to CC0 or Attribution |
+
+## License traps
+
+| License | Use it? |
+|---|---|
+| CC0 | Yes, no strings |
+| CC BY | Yes, but credit the author in the game |
+| CC BY-SA | Avoid. Changed versions must be shared under the same terms |
+| Anything **NC** (non-commercial) | No. Blocks ever selling the game |
+| Anything **ND** (no derivatives) | No. You cannot modify it |
+| "Editorial" or "personal use" | No |
+
+Watch out for:
+
+- **Ripped models.** Several Fw 190s on Sketchfab have "War Thunder" in the title but are marked CC BY. An uploader cannot give away another company's work. Skip anything named after a game.
+- **FlightGear models.** FlightGear is a GPL project, so models tagged with it may also exist under GPL terms. Confirm with the author before relying on one.
+- **AI-made assets.** Steam makes you disclose them on the store page.
+
+**Rule:** every outside file gets a line in a `CREDITS.md` with its author, link, license and date, on the day it is added.
+
+## Making the interior
+
+1. Build it from plain boxes in Godot first. Get the gameplay right.
+2. Learn just enough Blender (free) to model the final fuselage, using the scan as reference.
+3. Reuse a small kit of parts: ribs, panels, pipes, dials, switches, crates.
+
+A stylized look matters here. It lets free assets from many different authors be recolored to match, where realistic ones would clash.
