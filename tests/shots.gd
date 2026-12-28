@@ -5,19 +5,22 @@ extends Node
 
 var game: Node
 const VIEWS := [
-	["cockpit", Vector3(-0.44, 1.07, -5.05), 0.10, -0.10, 0.0],
-	["cockpit_bank", Vector3(-0.44, 1.07, -5.05), 0.0, -0.05, 0.5],
-	["cockpit_back", Vector3(0.0, 1.45, -4.3), 0.0, -0.18, 0.0],
-	["bomb_bay", Vector3(0.0, 0.88, -0.2), 0.0, -0.10, 0.0],
-	["radio", Vector3(0.45, 0.88, 1.9), 0.65, -0.18, 0.0],
-	["waist", Vector3(0.0, 0.88, 6.2), 0.0, -0.10, 0.0],
-	["waist_window", Vector3(-0.35, 0.88, 4.6), -1.25, -0.22, 0.0],
-	["waist_bank", Vector3(-0.35, 0.88, 4.6), -1.25, -0.22, 0.5],
-	["crew_waist", Vector3(0.25, 0.80, 6.3), 0.06, -0.12, 0.0],
-	["crew_close", Vector3(0.45, 0.72, 1.75), 0.32, -0.16, 0.0],
-	["crew_pilot", Vector3(0.35, 1.35, -4.0), 0.55, -0.25, 0.0],
-	["outside", Vector3(16.0, 3.0, -17.0), 2.4, -0.10, 0.0],
-	["outside_tail", Vector3(-13.0, 4.5, 20.0), -0.62, -0.16, 0.0],
+	["cockpit", Vector3(-0.44, 1.47, -8.60), 0.10, -0.10, 0.0],
+	["cockpit_bank", Vector3(-0.44, 1.47, -8.60), 0.0, -0.05, 0.5],
+	["cockpit_back", Vector3(0.0, 1.55, -7.5), 0.0, -0.18, 0.0],
+	["bomb_bay", Vector3(0.0, 0.88, -3.1), 0.0, -0.10, 0.0],
+	["radio", Vector3(0.45, 0.88, -1.1), 0.65, -0.18, 0.0],
+	["waist", Vector3(0.0, 0.88, 3.8), 0.0, -0.10, 0.0],
+	["waist_window", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.0],
+	["waist_bank", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.5],
+	["crew_waist", Vector3(0.20, 0.80, 3.8), 0.06, -0.14, 0.0],
+	["crew_close", Vector3(0.35, 0.75, -1.0), 0.20, -0.16, 0.0],
+	["crew_face", Vector3(0.15, 0.80, -1.75), 0.10, -0.06, 0.0],
+	["crew_pilot", Vector3(0.38, 1.60, -7.65), 0.62, -0.25, 0.0],
+	["outside", Vector3(13.0, 3.0, -23.0), 2.62, -0.08, 0.0],
+	["outside_side", Vector3(17.0, 2.0, -4.0), 1.5708, -0.06, 0.0],
+	["outside_tail", Vector3(-14.0, 4.5, 20.0), -0.70, -0.12, 0.0],
+	["outside_nose", Vector3(5.0, 1.4, -14.5), 2.35, -0.05, 0.0],
 ]
 
 
@@ -43,7 +46,7 @@ func _run() -> void:
 	var only := Args.text("only")
 	# Stand-ins, so the airmen can be checked without a second player.
 	var people: Array[CrewAvatar] = []
-	for spot: Array in [[Vector3(-0.1, Hull.FLOOR, 3.6), PI + 0.35, false], [Vector3(0.1, Hull.FLOOR, 0.35), PI - 0.3, false],
+	for spot: Array in [[Vector3(-0.1, Hull.FLOOR, 1.4), PI + 0.35, false], [Vector3(0.0, Hull.FLOOR, -2.75), PI - 0.2, false],
 			[Hull.PILOT_SEAT, 0.0, true]]:
 		var person := CrewAvatar.new()
 		person.title = "Sam"

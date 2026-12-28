@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 		var member: CrewMember = game.crew[id]
 		var at := member.shown_position()
 		_low = minf(_low, at.y)
-		if absf(at.x) > 1.0 or at.z < -6.0 or at.z > 6.7 or at.y > 0.6:
+		if absf(at.x) > 1.0 or at.z < -9.3 or at.z > 4.2 or at.y > 0.6:
 			_outside += 1
 		if _last_pos.has(id) and not member.is_me and not member.seated:
 			var step: float = (at - _last_pos[id]).length()

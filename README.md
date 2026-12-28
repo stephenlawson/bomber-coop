@@ -4,9 +4,11 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 **Status:** first prototype. You can host, join, fly the plane and walk around inside it together. There is no mission, no enemies and no shooting yet.
 
+![The bomber](docs/images/outside.jpg)
+
 ![Waist guns](docs/images/waist.jpg)
 
-The plane, guns and airmen are placeholders built in code. Better models are next.
+The bomber, airmen, guns and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). The interior is built in code to fit the hull.
 
 ## Play it
 
@@ -58,3 +60,5 @@ Rows marked "decided" are settled. The rest are recommendations.
 ## License
 
 Not chosen yet. Until one is added, the code is all rights reserved by default, so pick one before making this repo public.
+
+The 3D models keep their own license, CC BY 4.0. See [CREDITS](CREDITS.md).

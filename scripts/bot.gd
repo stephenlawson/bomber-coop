@@ -8,7 +8,7 @@ extends Node
 
 var game: Node
 var _time := 0.0
-var _goal := 5.8
+var _goal := 3.3
 var _asked_at := -9.0
 
 
@@ -35,7 +35,7 @@ func _fly(mine: CrewMember) -> void:
 func _walk(mine: CrewMember) -> void:
 	var z := mine.shown_position().z
 	if absf(z - _goal) < 0.4:
-		_goal = -4.3 if _goal > 0.0 else 5.8
+		_goal = -7.45 if _goal > 0.0 else 3.3
 	mine.look_yaw = PI if _goal > z else 0.0
 	mine.hurrying = false
 	# Drift back to the aisle so furniture does not catch the bot.

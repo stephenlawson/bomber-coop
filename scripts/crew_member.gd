@@ -79,7 +79,7 @@ func set_seated(value: bool) -> void:
 		look_yaw = 0.0
 		look_pitch = 0.0
 	else:
-		place(Vector3(0, Hull.DECK + 0.05, -4.62))
+		place(Hull.SEAT_EXIT)
 
 
 func _physics_process(delta: float) -> void:
