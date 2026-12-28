@@ -16,7 +16,7 @@ Why Godot fits:
 - Scenes and scripts are plain text files, so they work well in Git and Claude can read and edit them directly.
 - It is a small download, and the RTX 3080 in this PC is more than enough.
 
-What you give up: Unreal's ready-made visuals and more mature multiplayer tools. With a stylized look and co-op only, that is an acceptable trade.
+What you give up: Unreal's ready-made visuals and more mature multiplayer tools. The target is a PS3 to PS4 era look, which Godot can reach, and the game is co-op only, so that is an acceptable trade.
 
 Stay on standard Godot with GDScript. Avoid the C# version unless a real need shows up.
 

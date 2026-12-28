@@ -35,7 +35,7 @@ Ways to be different:
 1. **Communication first.** Every role holds information the others need. Closer to *Keep Talking and Nobody Explodes* than to a flight simulator.
 2. **Built for 4 friends**, not 8 to 28 players.
 3. **Physical stations.** Real levers, dials, maps and pencils instead of prompts.
-4. **Stylized look**, which also suits free assets.
+4. **Serious tone.** Tense and quiet, where losing a crewmate matters.
 5. **Free and open**, if you want that. It is $25.
 
 **Best next step: buy it or borrow it and play one evening with friends.** Write down what was fun and what was boring. That is the cheapest research available.

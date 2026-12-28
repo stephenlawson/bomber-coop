@@ -51,7 +51,7 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 *Pass: no jitter, falling or stutter after 30 km.*
 
 **Step 2. Prove the fun.** Still boxes. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
-*Pass: friends laugh, argue and ask for another go.*
+*Pass: it is tense, people are really talking to each other, and they ask for another go.*
 
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
@@ -59,7 +59,7 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 4. Fill the seats.** AI crew, seat swapping, wounds, rejoining.
 *Pass: two people can finish a mission.*
 
-**Step 5. Make it look good.** Real interior, stylized art, sound, weather.
+**Step 5. Make it look good.** Real interior, realistic materials and lighting, sound, weather.
 
 **Step 6. Tour mode, tutorials, wider testing.** Then put a public build on the Releases page.
 
@@ -67,12 +67,15 @@ Step 2 matters most. If finding and bombing a target is not fun with grey boxes,
 
 ## Decisions still open
 
-1. Historical and serious, or lighter and more chaotic?
-2. B-17, or a smaller plane with a crew closer to 4 to 6?
-3. Should the game itself be open source, and under which license?
-4. When does the repo go public? Until then, only invited people can download it.
+1. B-17, or a smaller plane with a crew closer to 4 to 6?
+2. Should the game itself be open source, and under which license?
+3. When does the repo go public? Until then, only invited people can download it.
 
-**Decided:** free download from the repo. Not for sale, and Steam is not a goal.
+**Decided:**
+
+- Free download from the repo. Not for sale, and Steam is not a goal.
+- Serious tone.
+- Grounded, realistic look, roughly PS3 to PS4 era. Polish comes late.
 
 ## Sources
 

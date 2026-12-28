@@ -4,6 +4,19 @@
 
 Nothing has been downloaded yet. The licenses below are what each page listed on 28 December 2026. Check again before using anything.
 
+## The look
+
+Target: **grounded and realistic, roughly PS3 to PS4 era.** Worn metal, canvas, leather, dim light through small windows. No blocky, toy-like or cartoon models.
+
+Where the realism should come from, cheapest first:
+
+1. **Lighting and fog.** Dark interior, bright windows, moving sun patches as the plane banks.
+2. **Materials.** Scanned metal, paint and fabric textures. Scratches and grime.
+3. **Sound.** Engine drone, wind, rattling metal, muffled radio voices.
+4. **Model detail.** The most work, so it comes last.
+
+Suggested detail limits: under 100k faces for the player's bomber exterior, about 20k to 40k for fighters up close, and much simpler versions far away.
+
 ## Bombers
 
 | Model | License | Size | Notes |
@@ -33,9 +46,10 @@ Nothing has been downloaded yet. The licenses below are what each page listed on
 
 | Need | Source | License |
 |---|---|---|
-| Textures, skies, some models | [Poly Haven](https://polyhaven.com/license) | CC0 |
-| Simple props, UI, sounds | [Kenney](https://kenney.nl/support) | CC0 |
-| Low-poly characters and props | [Quaternius](https://quaternius.com/faq.html) | CC0 or its own free license, depending on the pack |
+| Realistic textures, skies, some models | [Poly Haven](https://polyhaven.com/license) | CC0 |
+| More realistic textures (metal, fabric, ground) | [ambientCG](https://docs.ambientcg.com/license/) | CC0 |
+| Realistic people | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT. 115 rigged characters, but the full set is about 4 GB, so take only a few |
+| Prototype sounds and icons only | [Kenney](https://kenney.nl/support) | CC0. Its 3D models are too toy-like for this game |
 | Engine, gun and radio sounds | [Freesound](https://freesound.org/) | Varies per sound. Filter to CC0 or Attribution |
 
 ## License traps
@@ -65,4 +79,10 @@ Watch out for:
 2. Learn just enough Blender (free) to model the final fuselage, using the scan as reference.
 3. Reuse a small kit of parts: ribs, panels, pipes, dials, switches, crates.
 
-A stylized look matters here. It lets free assets from many different authors be recolored to match, where realistic ones would clash.
+## Making mixed assets match
+
+Realistic models by different authors tend to clash. To fix that, throw away most of their original textures and repaint everything with one shared set: the same metal, green paint, canvas and grime.
+
+## Crew characters
+
+Realistic faces are hard, and slightly wrong ones look creepy. History helps: at altitude, crews wore oxygen masks, goggles, helmets and heavy flight suits. That covers nearly the whole face and is accurate. No ready-made free WWII bomber crew model turned up on Sketchfab, so expect to dress a base character ourselves.

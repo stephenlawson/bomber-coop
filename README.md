@@ -12,11 +12,12 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 | Players | Aim for 4, playable with 2 to 6, AI fills empty seats |
 | Networking | One player hosts, friends join. No paid servers |
 | Getting the game | Free download from this repo. Not planned for sale or Steam |
-| Look | Stylized, clean and low-ish poly |
+| Tone | Serious (decided) |
+| Look | Grounded and realistic, roughly PS3 to PS4 era. Never blocky or cartoony (decided) |
 | Biggest rival | The Brave Few, released 30 Nov 2026. See [competition](docs/competition.md) |
 | First goal | Grey-box prototype: two people, one flying plane, before any art |
 
-These are recommendations, not final decisions.
+Rows marked "decided" are settled. The rest are recommendations.
 
 ## Docs
 
