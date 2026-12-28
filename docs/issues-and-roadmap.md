@@ -28,7 +28,7 @@
 
 - Bombing killed huge numbers of civilians. Choose military and industrial targets, and set a respectful tone.
 - Nazi symbols are legally restricted in some countries, Germany in particular. Use the plain Balkenkreuz cross and skip swastikas.
-- Real aircraft maker names and logos can be trademarked. Avoid them in the title and marketing, and look into it properly before any sale.
+- Real aircraft maker names and logos can be trademarked. Avoid them in the title and marketing, and look into it properly before promoting the game widely.
 - "Bomber Crew" is already a game. Search any name before committing.
 
 ## Costs
@@ -36,10 +36,10 @@
 | Item | Cost |
 |---|---|
 | Godot, Blender, add-ons, free assets | $0 |
-| Private GitHub repo with 10 GiB of large-file storage | $0 |
+| GitHub repo with 10 GiB of large-file storage | $0 |
+| Sharing builds through GitHub Releases | $0 |
 | Player hosting | $0 |
-| Steam release, if ever | $100 once per game, returned after $1,000 in revenue |
-| itch.io release | $0 to upload |
+| Steam release (not planned) | $100 once per game |
 
 ## Roadmap
 
@@ -61,7 +61,7 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 
 **Step 5. Make it look good.** Real interior, stylized art, sound, weather.
 
-**Step 6. Tour mode, tutorials, wider testing.** Then decide about releasing it.
+**Step 6. Tour mode, tutorials, wider testing.** Then put a public build on the Releases page.
 
 Step 2 matters most. If finding and bombing a target is not fun with grey boxes, better graphics will not save it.
 
@@ -70,10 +70,11 @@ Step 2 matters most. If finding and bombing a target is not fun with grey boxes,
 1. Historical and serious, or lighter and more chaotic?
 2. B-17, or a smaller plane with a crew closer to 4 to 6?
 3. Should the game itself be open source, and under which license?
-4. Hobby project for friends, or aiming for a release?
+4. When does the repo go public? Until then, only invited people can download it.
+
+**Decided:** free download from the repo. Not for sale, and Steam is not a goal.
 
 ## Sources
 
 - [Steam Direct fee](https://partner.steamgames.com/doc/gettingstarted/appfee)
-- [Steam content survey, including AI disclosure](https://partner.steamgames.com/doc/gettingstarted/contentsurvey)
 - [GitHub large-file storage limits](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)

@@ -11,6 +11,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 | Engine | Godot 4.8 (free, MIT licensed). See [tech](docs/tech.md) |
 | Players | Aim for 4, playable with 2 to 6, AI fills empty seats |
 | Networking | One player hosts, friends join. No paid servers |
+| Getting the game | Free download from this repo. Not planned for sale or Steam |
 | Look | Stylized, clean and low-ish poly |
 | Biggest rival | The Brave Few, released 30 Nov 2026. See [competition](docs/competition.md) |
 | First goal | Grey-box prototype: two people, one flying plane, before any art |
@@ -27,4 +28,4 @@ These are recommendations, not final decisions.
 
 ## License
 
-Not chosen yet. Until one is added, the code is all rights reserved by default.
+Not chosen yet. Until one is added, the code is all rights reserved by default, so pick one before making this repo public.

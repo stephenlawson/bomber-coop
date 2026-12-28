@@ -40,20 +40,22 @@ Nothing has been downloaded yet. The licenses below are what each page listed on
 
 ## License traps
 
+The game is free and not planned for sale, but its files will be shared in the repo. So every asset needs a license that allows **passing the file on**, not just using it in a game.
+
 | License | Use it? |
 |---|---|
 | CC0 | Yes, no strings |
 | CC BY | Yes, but credit the author in the game |
-| CC BY-SA | Avoid. Changed versions must be shared under the same terms |
-| Anything **NC** (non-commercial) | No. Blocks ever selling the game |
+| CC BY-SA | Usable. Changed versions must be shared under the same terms |
+| Anything **NC** (non-commercial) | Usable while the game is free, but avoid if there is another choice. It would block ever selling, and does not fit an open source license |
 | Anything **ND** (no derivatives) | No. You cannot modify it |
-| "Editorial" or "personal use" | No |
+| "Editorial", "personal use" or "royalty free" store models | No. These usually ban sharing the file itself, even if the model was free |
 
 Watch out for:
 
 - **Ripped models.** Several Fw 190s on Sketchfab have "War Thunder" in the title but are marked CC BY. An uploader cannot give away another company's work. Skip anything named after a game.
 - **FlightGear models.** FlightGear is a GPL project, so models tagged with it may also exist under GPL terms. Confirm with the author before relying on one.
-- **AI-made assets.** Steam makes you disclose them on the store page.
+- **AI-made assets.** Fine to use, but say so in the credits.
 
 **Rule:** every outside file gets a line in a `CREDITS.md` with its author, link, license and date, on the day it is added.
 

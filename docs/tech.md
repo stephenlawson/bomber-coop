@@ -26,7 +26,6 @@ Stay on standard Godot with GDScript. Avoid the C# version unless a real need sh
 |---|---|---|---|
 | Voice chat | [TwoVoIP](https://github.com/goatchurchprime/two-voip-godot-4) | MIT | Active. Its author calls the current version's interface unstable, so pin a version |
 | Joining friends | [noray](https://github.com/foxssake/noray) through [netfox](https://github.com/foxssake/netfox) | MIT | Gets players connected without port forwarding. Needs a small server running somewhere |
-| Steam joining | [GodotSteam](https://godotsteam.com/) | Check at the time | Later. Moved from GitHub to Codeberg |
 | Terrain | [Terrain3D](https://github.com/TokisanGames/Terrain3D) | MIT | Version 1.1 supports Godot 4.8. Up to 65.5 km across |
 | AI behavior | [LimboAI](https://github.com/limbonaut/limboai) | MIT | For fighters and AI crew |
 | Physics | Built in (Jolt) | MIT | Nothing to install |
@@ -68,6 +67,23 @@ Real missions lasted many hours. Shrink the map and speed up the clock so a miss
 
 Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb weight and ice. A full simulation such as JSBSim is overkill, because only one player ever feels it.
 
+## How people get the game
+
+The goal is a free download from the Git repo. There are two audiences:
+
+| Who | How | What they need |
+|---|---|---|
+| **Players** | Download a ready-to-run zip from the repo's **Releases** page | Nothing else |
+| **Developers** | Clone the repo and open it in Godot | Godot and Git LFS |
+
+Releases suit players better than "clone and run", because they skip installing Godot.
+
+**Where assets live:** in the repo, through Git LFS (large-file storage). The free plan covers 10 GiB stored and 10 GiB downloaded a month. Every clone uses up that download allowance, which is another reason to send players to Releases.
+
+**S3 is a fallback, not the starting point.** It costs money per download, and the game would need a separate step to fetch and version its assets. Consider it only if the assets outgrow the free allowance.
+
+**Gotcha:** GitHub's green "Download ZIP" button can leave out LFS files and give tiny placeholder files instead. There is a repo setting to include them. Point players to Releases either way.
+
 ## Testing without needing five friends every time
 
 - Godot can launch several copies of the game at once on one PC.
@@ -76,6 +92,8 @@ Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb w
 
 ## Sources
 
+- [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+- [Git LFS allowance](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)
 - [Godot releases](https://github.com/godotengine/godot/releases) (4.8 stable, 10 December 2026)
 - [Godot: large world coordinates](https://docs.godotengine.org/en/stable/tutorials/physics/large_world_coordinates.html)
 - [Godot forum: walking inside vehicles](https://forum.godotengine.org/t/walking-inside-vehicles-is-much-easier-than-you-think/140301)
