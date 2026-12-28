@@ -55,7 +55,14 @@ Godot's normal numbers lose precision as you get far from the center of the map.
 - **Option A (recommended):** the plane stays near the center and the world moves past. Godot's docs warn this adds complexity in multiplayer, but one shared plane keeps it manageable.
 - **Option B:** a special double-precision build of Godot. It means compiling the engine yourself and rebuilding add-ons to match. Keep as a fallback.
 
-Problems 1 and 2 have the same solution, so **the first prototype should prove exactly this**.
+Problems 1 and 2 have the same solution. **The first prototype does this, and it works.**
+
+- The plane never moves. The outside world turns and slides past it (`scripts/outside_world.gd`).
+- The position is kept in 64-bit numbers and never turned into a 32-bit map position. A test 3000 km out is as smooth as at the start.
+- One PC flies at a time: the pilot's, or the host's when the seat is empty (`scripts/flight.gd`).
+- Everyone else sees motion about 0.15 seconds late, so lost or uneven messages can be smoothed over (`scripts/snapshot_buffer.gd`).
+
+**A limit to plan around:** the ground is a flat pattern, so there is nothing to crash into or land on yet.
 
 ## Hard problem 3: a believable world, cheaply
 
@@ -88,7 +95,9 @@ Releases suit players better than "clone and run", because they skip installing 
 
 - Godot can launch several copies of the game at once on one PC.
 - Write simple bots for each seat early. They become the AI crew later.
-- Add a fake lag setting from the start. Everything works fine on your own network.
+- Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
+- `python tests/net_test.py` flies four three-player sessions at once and takes about 40 seconds. One has smoothing switched off on purpose and must fail, which proves the test can see jitter.
+- `godot --headless --path . -- --solo --keys` presses real keys to walk, sit and fly.
 
 ## Sources
 

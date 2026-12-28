@@ -1,0 +1,143 @@
+class_name OutsideWorld
+extends Node3D
+## Sky, sun, clouds and ground.
+##
+## The plane sits still at the center and this whole node turns the opposite
+## way. Distance is never stored in a 32-bit position: it only shifts patterns
+## that repeat, and that sum is done in 64-bit.
+
+const FIELD := 340.0
+const CLOUD_BOTTOM := 1350.0
+const CLOUD_TOP := 1720.0
+const CLOUD_SLICES := 16
+const HAZE := Color(0.60, 0.68, 0.76)
+
+var _environment: Environment
+var _sun: DirectionalLight3D
+var _sky_material: ShaderMaterial
+var _ground: MeshInstance3D
+var _ground_material: ShaderMaterial
+var _clouds: Array[MeshInstance3D] = []
+var _to_sun := Vector3(-0.62, 0.50, -0.42).normalized()
+var _ready_to_draw := false
+
+
+func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_make_sky()
+	_make_ground()
+	_make_clouds()
+	_ready_to_draw = true
+
+
+func _make_sky() -> void:
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = preload("res://shaders/sky.gdshader")
+	_sky_material.set_shader_parameter("sun_dir", _to_sun)
+	_sky_material.set_shader_parameter("haze", HAZE)
+	_sky_material.set_shader_parameter("noise", Materials.noise())
+	var sky := Sky.new()
+	sky.sky_material = _sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	_environment = Environment.new()
+	_environment.background_mode = Environment.BG_SKY
+	_environment.sky = sky
+	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_environment.tonemap_exposure = 1.15
+	_environment.adjustment_enabled = true
+	_environment.adjustment_contrast = 1.10
+	_environment.adjustment_saturation = 1.12
+	_environment.ssao_enabled = true
+	_environment.ssao_radius = 0.6
+	_environment.ssao_intensity = 2.2
+	_environment.glow_enabled = true
+	_environment.glow_intensity = 0.35
+	_environment.glow_bloom = 0.03
+	_environment.glow_hdr_threshold = 1.3
+	# Dust in the air, so sunlight through the windows shows up as beams.
+	_environment.volumetric_fog_enabled = true
+	_environment.volumetric_fog_density = 0.006
+	_environment.volumetric_fog_albedo = Color(0.95, 0.93, 0.88)
+	_environment.volumetric_fog_anisotropy = 0.55
+	_environment.volumetric_fog_length = 14.0
+	_environment.volumetric_fog_ambient_inject = 0.0
+	_environment.volumetric_fog_sky_affect = 0.0
+	var holder := WorldEnvironment.new()
+	holder.environment = _environment
+	add_child(holder)
+	_sun = DirectionalLight3D.new()
+	_sun.light_color = Color(1.0, 0.93, 0.82)
+	_sun.light_energy = 3.0
+	_sun.light_angular_distance = 0.5
+	_sun.light_volumetric_fog_energy = 1.4
+	_sun.shadow_enabled = true
+	_sun.shadow_bias = 0.03
+	_sun.shadow_normal_bias = 0.8
+	_sun.directional_shadow_max_distance = 45.0
+	_sun.directional_shadow_split_1 = 0.10
+	_sun.directional_shadow_split_2 = 0.25
+	_sun.directional_shadow_split_3 = 0.5
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(_sun)
+	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
+
+
+func _make_ground() -> void:
+	_ground_material = ShaderMaterial.new()
+	_ground_material.shader = preload("res://shaders/ground.gdshader")
+	_ground_material.set_shader_parameter("noise", Materials.noise())
+	_ground_material.set_shader_parameter("haze", HAZE)
+	_ground = _flat(220000.0, 96, _ground_material)
+
+
+func _make_clouds() -> void:
+	for i in CLOUD_SLICES:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/cloud.gdshader")
+		mat.set_shader_parameter("noise", Materials.noise())
+		mat.set_shader_parameter("haze", HAZE)
+		mat.set_shader_parameter("slice", float(i) / (CLOUD_SLICES - 1))
+		mat.render_priority = -20 + i
+		_clouds.append(_flat(140000.0, 48, mat))
+
+
+func _flat(size: float, cuts: int, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(size, size)
+	mesh.subdivide_width = cuts
+	mesh.subdivide_depth = cuts
+	node.mesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(node)
+	return node
+
+
+static func wrapped(s: FlightState, size: float) -> Vector2:
+	return Vector2(fposmod(s.x, size), fposmod(s.z, size))
+
+
+func show_from(s: FlightState) -> void:
+	basis = s.basis().inverse()
+	if not _ready_to_draw:
+		return
+	_environment.sky_rotation = basis.get_euler()
+	_ground.position.y = -s.altitude
+	_ground_material.set_shader_parameter("field_base",
+		Vector2i(floori(s.x / FIELD), floori(s.z / FIELD)))
+	_ground_material.set_shader_parameter("field_frac", wrapped(s, FIELD) / FIELD)
+	_ground_material.set_shader_parameter("near_offset", wrapped(s, 2048.0))
+	_ground_material.set_shader_parameter("far_offset", wrapped(s, 32768.0))
+	var drop := CLOUD_BOTTOM / _to_sun.y
+	_ground_material.set_shader_parameter("cloud_offset",
+		wrapped(s, 16384.0) + Vector2(_to_sun.x, _to_sun.z) * drop)
+	for i in _clouds.size():
+		var height := lerpf(CLOUD_BOTTOM, CLOUD_TOP, float(i) / (CLOUD_SLICES - 1))
+		_clouds[i].position.y = height - s.altitude
+		var mat: ShaderMaterial = _clouds[i].material_override
+		mat.set_shader_parameter("offset", wrapped(s, 16384.0))
+		mat.set_shader_parameter("fine_offset", wrapped(s, 2048.0))

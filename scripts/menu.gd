@@ -1,0 +1,90 @@
+class_name Menu
+extends CanvasLayer
+## Start screen: host, join or fly alone.
+
+signal host_pressed(player: String)
+signal join_pressed(player: String, address: String)
+signal solo_pressed(player: String)
+
+var _name := LineEdit.new()
+var _address := LineEdit.new()
+var _message := Label.new()
+var _buttons: Array[Button] = []
+
+
+func _ready() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.025, 0.02, 0.55)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	margin.add_theme_constant_override("margin_left", 110)
+	add_child(margin)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.custom_minimum_size.x = 380
+	box.add_theme_constant_override("separation", 10)
+	margin.add_child(box)
+	box.add_child(_label("BOMBER CO-OP", 40, Color(0.93, 0.90, 0.80)))
+	box.add_child(_label("Working title. Early prototype.", 16, Color(0.7, 0.69, 0.6)))
+	box.add_child(_gap(18))
+	box.add_child(_label("Your name", 15, Color(0.75, 0.74, 0.65)))
+	_name.text = Args.text("name", "Airman")
+	_name.max_length = 16
+	box.add_child(_name)
+	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
+	box.add_child(_gap(10))
+	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
+	_address.placeholder_text = "for example 192.168.1.20"
+	_address.text_submitted.connect(func(_t: String) -> void: _join())
+	box.add_child(_address)
+	box.add_child(_button("Join a flight", _join))
+	box.add_child(_gap(10))
+	box.add_child(_button("Fly alone", func() -> void: solo_pressed.emit(_player())))
+	box.add_child(_button("Quit", func() -> void: get_tree().quit()))
+	_message.add_theme_color_override("font_color", Color(0.93, 0.70, 0.42))
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.custom_minimum_size = Vector2(380, 60)
+	box.add_child(_message)
+
+
+func _join() -> void:
+	if _address.text.strip_edges().is_empty():
+		say("Type the host's address first.")
+		return
+	join_pressed.emit(_player(), _address.text.strip_edges())
+
+
+func _player() -> String:
+	var typed := _name.text.strip_edges()
+	return typed if typed != "" else "Airman"
+
+
+func say(text: String, busy := false) -> void:
+	_message.text = text
+	for b in _buttons:
+		b.disabled = busy
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _gap(height: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = height
+	return c
+
+
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 42
+	b.pressed.connect(action)
+	_buttons.append(b)
+	return b

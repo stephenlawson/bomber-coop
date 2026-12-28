@@ -2,7 +2,7 @@
 
 **Short version:** plane exteriors, fighters, guns, textures and basic props are easy to get free. **A good B-17 interior is not**, and the interior is where players spend the whole game. Plan to build that part.
 
-Nothing has been downloaded yet. The licenses below are what each page listed on 28 December 2026. Check again before using anything.
+The licenses below are what each page listed on 28 December 2026. Check again before using anything.
 
 ## The look
 
@@ -16,6 +16,26 @@ Where the realism should come from, cheapest first:
 4. **Model detail.** The most work, so it comes last.
 
 Suggested detail limits: under 100k faces for the player's bomber exterior, about 20k to 40k for fighters up close, and much simpler versions far away.
+
+## Shortlist to use first
+
+Picked by comparing preview pictures side by side. None are downloaded yet. All are CC BY, so each needs a credit.
+
+| Use | Model | Download | Why |
+|---|---|---|---|
+| Bomber outside | [B-17, maykel-bv](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-473f99fba3cb44ef97d0e40100e89d72) | 37 MB | Olive paint, realistic wear, 85k faces |
+| Airman body | [Russian pilot, Chernov-Egor](https://sketchfab.com/3d-models/russian-pilot-ca8a397e1eab436590736cb7b84013fe) | 11 MB | Period flight suit, 15k faces. Needs recoloring, and probably a skeleton |
+| Airman head | [RAF helmet with mask, christopherwatts](https://sketchfab.com/3d-models/ww2-raf-fighter-pilot-helmet-2daa28b2d55a4e86b7eab07f71d1316a) | 11 MB | Goggles and oxygen mask hide the face. Needs simplifying from 314k faces |
+| Waist guns | [M2 Browning, Tnkii](https://sketchfab.com/3d-models/m2-browning-7b83ca60e6c9451f9f23d2d0bc0e4710) | 77 MB | Realistic, 31k faces. Tripod comes off |
+| Bombs | [AN-M64A1, hineline](https://sketchfab.com/3d-models/an-m64a1-aerial-bomb-general-purpose-d825d21edf754f8fa56190e7bd1947d4) | 72 MB | The right US 500 lb bomb, 14k faces |
+| Radio | [RBM radio, longtail](https://sketchfab.com/3d-models/rbm-radio-station-ussr-c932a023509848a0ad284abdc2b1e047) | 15 MB | Soviet set, but reads well at a glance |
+| Ammo box | [Ammo case, remidoes3d](https://sketchfab.com/3d-models/free-old-war-ammo-case-ww1-ww2-d5d50decc3464768ad979bbee29e51af) | 39 MB | Worn wood, 10k faces |
+| Extinguisher | [Fire extinguisher, endersmidy](https://sketchfab.com/3d-models/fire-extinguisher-eddeed80a8fd4fbfbe103a4e66d33793) | 45 MB | Aged brass, 3k faces |
+| Fighters | [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), manilov.ap | 13 MB | Good enough at a distance |
+
+About 320 MB in total. Textures get shrunk to 2K before they go in the repo.
+
+Still missing: a B-17 interior, US sheepskin flight gear, turrets and a proper bombsight. See [asset prompts](asset-prompts.md).
 
 ## Bombers
 

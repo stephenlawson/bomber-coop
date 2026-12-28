@@ -2,7 +2,34 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** research and planning. There is no game code yet.
+**Status:** first prototype. You can host, join, fly the plane and walk around inside it together. There is no mission, no enemies and no shooting yet.
+
+![Waist guns](docs/images/waist.jpg)
+
+The plane, guns and airmen are placeholders built in code. Better models are next.
+
+## Play it
+
+You need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
+
+1. Clone this repo.
+2. On Windows, double-click `play.cmd`. Or open the folder in Godot and press F5.
+3. One person picks **Host a flight**. The others type the host's address and pick **Join a flight**.
+
+To try it alone, double-click `play.cmd` twice, host in one window, and join `127.0.0.1` in the other.
+
+**Playing over the internet:** the easiest free way is [Tailscale](https://tailscale.com/). Everyone installs it, the host shares their PC, and friends join using the host's Tailscale address. Without it, the host must forward UDP port 24545 on their router. Windows may ask the host to allow Godot through the firewall.
+
+| Key | Walking | Flying |
+|---|---|---|
+| Mouse | Look | Look |
+| W / S | Walk forward / back | Nose down / up |
+| A / D | Step left / right | Bank left / right |
+| Shift | Hurry | More throttle |
+| Ctrl | | Less throttle |
+| E | Take the pilot's seat (when close) | Leave the seat |
+| F3 | Show speed and connection details | Same |
+| Esc | Free the mouse, again to quit | Same |
 
 ## Where things stand
 
@@ -15,7 +42,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 | Tone | Serious (decided) |
 | Look | Grounded and realistic, roughly PS3 to PS4 era. Never blocky or cartoony (decided) |
 | Biggest rival | The Brave Few, released 30 Nov 2026. See [competition](docs/competition.md) |
-| First goal | Grey-box prototype: two people, one flying plane, before any art |
+| First goal | Two people, one flying plane. Built, waiting for a real test with friends |
 
 Rows marked "decided" are settled. The rest are recommendations.
 
@@ -25,6 +52,7 @@ Rows marked "decided" are settled. The rest are recommendations.
 - [Competition](docs/competition.md): what already exists and what its players complain about
 - [Tech](docs/tech.md): engine choice, networking, voice and the hard technical problems
 - [Assets](docs/assets.md): free models, sounds and textures, and which licenses to avoid
+- [Asset prompts](docs/asset-prompts.md): prompts for generating the models nobody has made
 - [Issues and roadmap](docs/issues-and-roadmap.md): things that could sink the project, and the build order
 
 ## License

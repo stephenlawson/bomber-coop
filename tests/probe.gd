@@ -1,0 +1,114 @@
+extends Node
+## Measures how smooth the game looks from one player's seat, then writes JSON.
+
+var game: Node
+var _time := 0.0
+var _settled := 0.0
+var _last_pos: Dictionary = {}
+var _last_flight: FlightState
+var _walk_speeds: Array[float] = []
+var _walked := 0.0
+var _hops := 0
+var _low := INF
+var _outside := 0
+var _turn := 0.0
+var _roll := 0.0
+var _roll_jump := 0.0
+var _last_roll_rate := INF
+var _roll_jump_at := 0.0
+var _heading_jump := 0.0
+var _last_turn_rate := INF
+var _ground_skip := 0.0
+var _last_ground := -1.0
+var _long_frames := 0
+var _frames := 0
+var _pilots: Dictionary = {}
+var _most_crew := 0
+var _last_time := 0.0
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if game.crew.size() >= int(Args.number("expect", 1)):
+		_settled += delta
+	if _time > Args.number("duration", 20.0):
+		_write()
+		return
+	# Other people's motion is played back by the real clock, so judge it by that.
+	var elapsed := Net.frame_time - _last_time
+	_last_time = Net.frame_time
+	if _settled < 2.0:
+		return
+	_frames += 1
+	_most_crew = maxi(_most_crew, game.crew.size())
+	# A hiccup in the test PC itself is not the game's fault, so note it.
+	if delta > 0.05 or elapsed > 0.05 or elapsed <= 0.0:
+		_long_frames += 1
+		_last_flight = null
+		_last_ground = -1.0
+		_last_roll_rate = INF
+		_last_turn_rate = INF
+		_last_pos.clear()
+		return
+	_pilots[game.pilot_id] = true
+	for id: int in game.crew:
+		var member: CrewMember = game.crew[id]
+		var at := member.shown_position()
+		_low = minf(_low, at.y)
+		if absf(at.x) > 1.0 or at.z < -6.0 or at.z > 6.7 or at.y > 0.6:
+			_outside += 1
+		if _last_pos.has(id) and not member.is_me and not member.seated:
+			var step: float = (at - _last_pos[id]).length()
+			if step > 0.35:
+				_hops += 1   # sitting down and standing up
+			else:
+				_walk_speeds.append(step / elapsed)
+				_walked += step
+		_last_pos[id] = at
+	var s: FlightState = game.flight.shown
+	var dt: float = delta if game.flight.flying else elapsed
+	if _last_flight:
+		var moved := Vector2(s.x - _last_flight.x, s.z - _last_flight.z).length()
+		var ground := moved / dt / FlightModel.distance_scale
+		if _last_ground >= 0.0:
+			_ground_skip = maxf(_ground_skip, absf(ground - _last_ground) * dt)
+		_last_ground = ground
+		var turn := rad_to_deg(angle_difference(_last_flight.heading, s.heading)) / dt
+		var roll := rad_to_deg(s.bank - _last_flight.bank) / dt
+		_turn = maxf(_turn, absf(turn))
+		_roll = maxf(_roll, absf(roll))
+		# Sudden changes in rate are what the eye reads as a jerk.
+		if _last_roll_rate != INF:
+			if absf(roll - _last_roll_rate) * dt > _roll_jump:
+				_roll_jump = absf(roll - _last_roll_rate) * dt
+				_roll_jump_at = _time
+			_heading_jump = maxf(_heading_jump, absf(turn - _last_turn_rate) * dt)
+		_last_roll_rate = roll
+		_last_turn_rate = turn
+	_last_flight = s.copy()
+
+
+func _write() -> void:
+	set_process(false)
+	_walk_speeds.sort()
+	var n := _walk_speeds.size()
+	var report := {
+		"name": Args.text("name"),
+		"frames": _frames, "long_frames": _long_frames,
+		"flown_km": game.flight.meters_flown / 1000.0,
+		"at_km": Vector2(game.flight.shown.x, game.flight.shown.z).length() / 1000.0,
+		"crew": _most_crew, "pilots_seen": _pilots.keys(),
+		"walked_m": _walked, "hops": _hops,
+		"walk_speed_p50": _walk_speeds[n / 2] if n else 0.0,
+		"walk_speed_p99": _walk_speeds[int(n * 0.99)] if n else 0.0,
+		"walk_speed_max": _walk_speeds[-1] if n else 0.0,
+		"lowest_y": _low, "outside_frames": _outside,
+		"falls": game.me().fell_count if game.me() else -1,
+		"turn_rate_max": _turn, "roll_rate_max": _roll,
+		"roll_jump_deg": _roll_jump, "roll_jump_at": _roll_jump_at, "heading_jump_deg": _heading_jump,
+		"ground_skip_m": _ground_skip,
+	}
+	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(report, "  "))
+	file.close()
+	get_tree().quit(0)

@@ -50,7 +50,9 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 1. Prove the tech.** A box plane. Two players join, one flies, one walks around inside, over a long distance, with fake lag.
 *Pass: no jitter, falling or stutter after 30 km.*
 
-**Step 2. Prove the fun.** Still boxes. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
+**Built, and passing its automatic tests (28 December 2026).** Three copies of the game on one PC flew over 40 km each with 100 to 140 ms of delay and 5% of messages lost. Still to do: a real flight with friends over the internet.
+
+**Step 2. Prove the fun.** Art can improve alongside, but this does not wait for it. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
 *Pass: it is tense, people are really talking to each other, and they ask for another go.*
 
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
