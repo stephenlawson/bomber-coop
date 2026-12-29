@@ -28,6 +28,7 @@ var _long_frames := 0
 var _frames := 0
 var _let_through := 1.0
 var _fired_before := 0
+var _shells_before := 0
 var _pilots: Dictionary = {}
 var _most_crew := 0
 var _together := {}      # the score while everyone was still aboard
@@ -51,6 +52,7 @@ func _process(delta: float) -> void:
 	_last_time = Net.frame_time
 	if _settled < 2.0:
 		_fired_before = game.combat.rounds_fired   # the host is aboard first
+		_shells_before = game.flak.fired
 		return
 	_frames += 1
 	_let_through = minf(_let_through, Net.let_through())
@@ -149,7 +151,7 @@ func _write() -> void:
 		"roll_jump_deg": _roll_jump, "roll_jump_at": _roll_jump_at, "heading_jump_deg": _heading_jump,
 		"ground_skip_m": _ground_skip, "height_jump_m": _height_jump,
 		"mission": {"on": game.mission.on, "step": game.mission.step, "bombs": game.mission.bombs, "harm": Array(game.mission.harm),
-			"craters": game.mission.craters.size(), "flat": game.mission.destroyed(), "falling_seen": _bombs_seen,
+			"craters": game.mission.craters.size(), "shells": game.flak.fired - _shells_before, "hits": game.combat.hits_taken, "engines": Array(game.combat.engines), "flat": game.mission.destroyed(), "falling_seen": _bombs_seen,
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,

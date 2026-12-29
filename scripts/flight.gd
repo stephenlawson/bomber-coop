@@ -28,6 +28,7 @@ var _send_timer := 0.0
 # fades out, so changing pilots never makes the world jump.
 var _error := PackedFloat64Array([0, 0, 0, 0, 0, 0])
 var _need_error := false
+var _clock := 0.0           # when the current state happened
 
 
 func begin(state: FlightState) -> void:
@@ -53,6 +54,7 @@ func set_control(mine: bool, new_epoch: int) -> void:
 		FlightModel.advance(_previous, ahead - part)
 		_current = _previous.copy()
 		FlightModel.advance(_current, tick)
+		_clock = Net.now()
 	elif not mine:
 		_buffer.clear()
 		_need_error = true
@@ -74,9 +76,20 @@ func move_lever() -> void:
 		_current.lever = 0.0 if _current.lever > 0.5 else 1.0
 
 
+## A burst nearby shoves the plane. Only the PC that flies it does anything.
+func buffet(roll: float, nose: float) -> void:
+	if flying and _current.ground == FlightState.FLYING:
+		_current.bank_rate += roll
+		_current.pitch_rate += nose
+
+
 func _physics_process(delta: float) -> void:
 	if not flying:
 		return
+	# After a hiccup several steps run at once. Stamp them as evenly as they
+	# were meant to be, or the plane would jump for everyone else.
+	var time := Net.now()
+	_clock = move_toward(clampf(_clock + delta, time - 0.3, time + 0.03), time, 0.05 * delta)
 	_previous = _current.copy()
 	var way := stick
 	var held := brake
@@ -90,7 +103,7 @@ func _physics_process(delta: float) -> void:
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
-		get_parent().send_flight(_current.pack(), Net.now(), epoch)
+		get_parent().send_flight(_current.pack(), _clock, epoch)
 
 
 func update_shown(delta: float) -> void:

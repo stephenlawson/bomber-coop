@@ -7,6 +7,19 @@ const RATE := 22050
 static var _made: Dictionary = {}
 
 
+## Making a sound takes long enough to freeze the picture for a moment, so all
+## of them are made while the game loads.
+static func prepare() -> void:
+	turret()
+	fighter_guns()
+	fighter_engine()
+	boom()
+	flak(true)
+	flak(false)
+	for i in 4:
+		strike(i)
+
+
 ## Two heavy machine guns heard through the skin of the plane.
 static func turret() -> AudioStreamWAV:
 	return _once("turret", func() -> AudioStreamWAV: return _burst(13.0, 13, 62.0, 0.16, 17))
@@ -50,6 +63,29 @@ static func boom() -> AudioStreamWAV:
 			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
 			lower += (low - lower) * 0.06
 			out.append((low * 1.2 * exp(-t * 7.0) + lower * 7.0 * exp(-t * 2.6)) * minf(1.0, t * 90.0))
+		return _wav(out, false))
+
+
+## A shell bursting. Close by it cracks first, far away only the thump is left.
+static func flak(near: bool) -> AudioStreamWAV:
+	return _once("flak%s" % near, func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 88
+		var out := PackedFloat32Array()
+		var low := 0.0
+		var lower := 0.0
+		for i in int(RATE * (1.3 if near else 0.9)):
+			var t := float(i) / RATE
+			var white := random.randf_range(-1.0, 1.0)
+			low += (white - low) * 0.16
+			lower += (low - lower) * 0.09
+			var v := low * 1.1 * exp(-t * 15.0) + lower * 6.5 * exp(-t * 6.0) + sin(TAU * (58.0 - 20.0 * t) * t) * exp(-t * 9.0) * 0.7
+			if near:
+				v += white * exp(-t * 90.0) * 1.5
+				# Splinters pattering on the skin.
+				if t > 0.05 and random.randf() < 0.0035 * exp(-t * 3.0) * 4.0:
+					low += random.randf_range(-3.0, 3.0)
+			out.append(v * minf(1.0, t * 400.0))
 		return _wav(out, false))
 
 

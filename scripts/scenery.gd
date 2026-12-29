@@ -37,6 +37,12 @@ func show_damage(harm: PackedFloat32Array) -> void:
 		_works.show_damage(harm)
 
 
+## The anti-aircraft guns follow the plane.
+func aim_guns(s: FlightState, flak: Flak) -> void:
+	if _works and _works.visible:
+		_works.guns.follow(s, flak)
+
+
 ## A bomb going off at a place in the world.
 func explode(x: float, z: float, size := 1.0) -> void:
 	if _works == null:

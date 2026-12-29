@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take eight crew seats: pilot, bombardier, navigator, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. The crew cannot be hurt yet, and there is no anti-aircraft fire.
+**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take eight crew seats: pilot, bombardier, navigator, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew cannot be hurt yet.
 
 ![The bomber](docs/images/outside.jpg)
 
@@ -11,6 +11,8 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 ![The bombsight over the engine works](docs/images/bombsight.jpg)
 
 ![The navigator's chart](docs/images/chart.jpg)
+
+![Flak on the bomb run](docs/images/flak.jpg)
 
 ![The works after the bombs](docs/images/target.jpg)
 
@@ -62,8 +64,9 @@ The host picks the mission or free flight on the start screen. It takes about 18
 
 1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
-3. **Bomb it.** The bombardier opens the doors, takes the sight and lines up the plane.
-4. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph, then hold Space.
+3. **Get through the flak.** Four batteries open fire about 4 miles out. They aim at where you will be, so weave and change height to throw them off. Bursts close by tear holes and damage engines.
+4. **Bomb it.** Fly steady from about 2 miles out. The bombardier opens the doors, takes the sight and lines up the plane.
+5. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph, then hold Space.
 
 You can also land on the belly. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
 

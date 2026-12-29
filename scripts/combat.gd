@@ -14,6 +14,8 @@ const GUN_RANGE := 1.25              # seconds a bullet stays dangerous
 const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this close to the middle
 const HIT_DAMAGE := 9.0
 const ENGINE_DAMAGE := 0.06
+const SPLINTER_DAMAGE := 0.18
+const LAST_ENGINES := 0.36      # power fades below 0.35
 const FIELDS := 13
 const MOST_HOLES := 48
 
@@ -173,15 +175,43 @@ func strike(number: int, times: int) -> void:
 
 func _take_hit(part: String, place: Vector3) -> void:
 	hits_taken += 1
-	if part.begins_with("engine"):
-		var i := int(part.trim_prefix("engine"))
-		var dead := 0
-		for k in 4:
-			if engines[k] <= 0.0:
-				dead += 1
-		# Two engines always keep running, or there would be nothing left to do.
-		engines[i] = maxf(engines[i] - ENGINE_DAMAGE, 0.12 if dead >= 2 and engines[i] > 0.0 else 0.0)
+	_hurt(part, ENGINE_DAMAGE)
 	bomber_hit.rpc(place)
+
+
+func _hurt(part: String, much: float) -> void:
+	if not part.begins_with("engine"):
+		return
+	var i := int(part.trim_prefix("engine"))
+	var dead := 0
+	for k in 4:
+		if engines[k] <= 0.0:
+			dead += 1
+	# Two engines always keep running at full power, enough to get home.
+	engines[i] = maxf(engines[i] - much, LAST_ENGINES if dead >= 2 and engines[i] > 0.0 else 0.0)
+	if dead == 1 and engines[i] <= 0.0:
+		for k in 4:
+			if engines[k] > 0.0:
+				engines[k] = maxf(engines[k], LAST_ENGINES)
+
+
+## Splinters of one flak burst: [part, place] for each.
+func take_splinters(hits: Array) -> void:
+	hits_taken += hits.size()
+	var places := PackedVector3Array()
+	for hit: Array in hits:
+		_hurt(hit[0], SPLINTER_DAMAGE)
+		if places.size() < 10:
+			places.append(hit[1])
+	splinters.rpc(places)
+
+
+func damage_report() -> String:
+	var out: Array[String] = []
+	for i in 4:
+		if engines[i] <= 0.0:
+			out.append("engine %d lost" % engine_number(i))
+	return "%d hits" % hits_taken + (", " + ", ".join(out) if out else "")
 
 
 # --- messages from the host ------------------------------------------------
@@ -231,6 +261,22 @@ func bomber_hit(place: Vector3) -> void:
 			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
 		_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
 		_play_at(GunSound.strike(randi() % 4), place, -3.0, 5.0)
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+@rpc("authority", "call_local", "reliable")
+func splinters(places: PackedVector3Array) -> void:
+	var show := func() -> void:
+		for i in places.size():
+			_add_hole(places[i])
+			var at := _plane * places[i]
+			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
+			_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
+			if i < 4:
+				_play_at(GunSound.strike(randi() % 4), places[i], -4.0, 5.0)
 	if Net.is_host():
 		show.call()
 	else:

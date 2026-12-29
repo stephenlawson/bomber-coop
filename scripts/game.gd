@@ -13,6 +13,7 @@ var hull: Hull
 var outside := OutsideWorld.new()
 var combat := Combat.new()
 var mission := Mission.new()
+var flak := Flak.new()
 var sight := BombSight.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
@@ -39,6 +40,7 @@ var _aboard := false
 
 
 func _ready() -> void:
+	GunSound.prepare()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not.
@@ -52,6 +54,9 @@ func _ready() -> void:
 	flight.mission = mission
 	_use_plane(Args.text("plane", "b29"))
 	add_child(mission)
+	flak.name = "Flak"
+	flak.game = self
+	add_child(flak)
 	sight.game = self
 	add_child(sight)
 	add_child(_papers)
@@ -392,6 +397,7 @@ func _process(delta: float) -> void:
 	outside.show_from(flight.shown)
 	hull.update_gauges(flight.shown)
 	mission.update(delta)
+	flak.update(delta)
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
 	combat.update(delta)

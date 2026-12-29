@@ -98,6 +98,9 @@ def mission_problems(title, rows):
             need(m["bombs"] == 0, f"{m['bombs']} bombs left")
             need(m["falling_seen"] >= 8, f"only saw {m['falling_seen']} bombs fall at once")
             need(m["flat"] >= 1, "no building was destroyed")
+            need(m["shells"] > 60 and abs(m["shells"] - host["shells"]) <= 40, f"saw {m['shells']} flak shells, the host {host['shells']}")
+            need(abs(m["hits"] - host["hits"]) <= 12, f"counts {m['hits']} hits, the host {host['hits']}")
+            need(all(abs(a - b) < 0.4 for a, b in zip(m["engines"], host["engines"])), "sees other engine damage than the host")
             need(m["step"] == 3, f"is on step {m['step']}, not on the way home")
         else:
             need(m["step"] == 1 and m["altitude"] > 40, f"never got away: step {m['step']}, {m['altitude']:.0f} m up")

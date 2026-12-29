@@ -93,7 +93,9 @@ Nothing here is needed to play. Paste this first, in the same chat that made the
 | `power_cart.glb` | 5,000 | US Army Air Forces gasoline generator cart for starting bombers, olive drab, two wheels and a tow bar, thick black cable coiled on top, 1.8 m long, 1.2 m wide, 1.2 m tall. |
 | `bomb_stack.glb` | 10,000 | Stack of twelve 500 lb olive drab bombs with yellow bands, without tail fins, lying on wooden beams in two layers. |
 
-The first two are for the next step of the game, flak over the target.
+The flak already works with guns built in code, so the first two are upgrades. Gemini's versions (28 December 2026) were turned down: too simple, and every cylinder lay the wrong way, so the barrel stood upright beside the gun. Add this for those two:
+
+> If you build with trimesh, its cylinders and cones run along Z, not Y. Turn each one the way it should point and check it. The barrel must run straight from the breech to the muzzle along -Z. The gun is the Japanese Type 99 88 mm with five legs and no shield, not a Bofors. Give every part real UVs. Show me pictures from the front, side and above, with the barrel level and raised 60 degrees, before you call it done.
 
 ### Crewman, if you want a better one
 

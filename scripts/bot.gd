@@ -135,7 +135,7 @@ func _fly_mission(mine: CrewMember) -> void:
 	var s: FlightState = game.flight.shown
 	var taken: int = game.seats.get("bombardier", 0)
 	# Alone, it lines the plane up and then changes seats.
-	if game.crew.size() == 1 and m.step == Mission.BOMB_RUN and Land.target_distance(s) < 7500.0:
+	if game.crew.size() == 1 and m.step == Mission.BOMB_RUN and Land.target_distance(s) < (3500.0 if Args.has("weave") else 7500.0):
 		_bomb(mine, 0.0)
 		return
 	if not _take_seat(mine, "pilot"):
@@ -148,7 +148,8 @@ func _fly_mission(mine: CrewMember) -> void:
 		Mission.OUTBOUND, Mission.BOMB_RUN:
 			if s.lever > 0.5 and s.altitude > 60.0:
 				f.move_lever()
-			_steer(s, Land.heading_to(s, Land.TARGET), clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), 0.95 if s.altitude < 1100.0 else 0.75)
+			var weave := 0.45 * sin(_time * 0.30) if Args.has("weave") and game.flak.in_reach(s) and Land.target_distance(s) > 3500.0 else 0.0
+			_steer(s, Land.heading_to(s, Land.TARGET) + weave, clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), 0.95 if s.altitude < 1100.0 else 0.75)
 			if m.step == Mission.BOMB_RUN and taken != 0:
 				f.stick.x = 0.0       # the bombardier has it
 		Mission.HOMEWARD, Mission.LANDING:

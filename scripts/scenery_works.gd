@@ -8,6 +8,7 @@ enum {WALL, ROOF, GLASS, BRICK, CONCRETE, RUBBLE, STEEL, PLAIN}
 const K := preload("res://scripts/scenery_kit.gd")
 const Props := preload("res://scripts/scenery_props.gd")
 
+var guns := SceneryGuns.new()
 var _to_sun: Vector3
 var _mat: ShaderMaterial
 var _whole: Array[MeshInstance3D] = []
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_add_yard()
 	_add_harbor()
 	_add_trees()
+	add_child(guns)
 
 
 # --- damage -----------------------------------------------------------------
@@ -576,6 +578,9 @@ func _burst_tank(k: SceneryKit, s: Vector3) -> void:
 func _free(x: float, z: float, room: float) -> bool:
 	for w: Array in Land.WORKS:
 		if absf(x - w[0]) < w[2] * 0.5 + room and absf(z - w[1]) < w[4] * 0.5 + room:
+			return false
+	for at: Vector2 in Land.BATTERIES:
+		if at.distance_to(Vector2(x, z)) < 34.0 + room:
 			return false
 	for s: Array in Land.strips():
 		if s[4] in [Land.ROAD, Land.RAIL] and absf(x + Land.TARGET.x - s[0]) < s[2] + room and absf(z + Land.TARGET.y - s[1]) < s[3] + room:

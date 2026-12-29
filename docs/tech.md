@@ -83,6 +83,14 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - Fighters stay away near the airfield, so nobody is attacked while taking off or landing.
 - The airfield, harbor and factory are in `scripts/scenery*.gd`. Everything is one paint shader with its colors in the mesh, so a whole truck is one draw call.
 
+## Flak
+
+- `scripts/flak.gd`. The host fires for four batteries (`Land.BATTERIES`). Each salvo aims at where the plane will be when the shells arrive. `aim` grows from 0 to 1 over 30 seconds of steady flying and drops when the plane turns or climbs. Extra shells burst ahead of the plane, for show.
+- A salvo is one reliable message with every shell's time and place. Each PC starts it as many seconds in as its own view of the plane is ahead, so bursts sit in the same place around the plane for everyone.
+- The host throws splinters at `hull.hit_boxes` and sends the hits in one message. Two engines always keep full power. A crater within 32 m silences a battery.
+- Sounds are made while the game loads (`GunSound.prepare`). Making them on first use froze the picture for a moment. The pilot's PC also stamps updates with an even clock, so a short freeze there no longer makes the plane jump for the others.
+- `--flak=0` switches it off. `--mission --bot=mission --watch=flak --fighters=0 --start=9985,-21290,1219,25` flies one run over the target and prints the damage. Add `--weave` to dodge.
+
 ## Hard problem 3: a believable world, cheaply
 
 From bombing altitude the ground is far away, so it can be simple: map-like textures, fields, rivers, clouds. Only the home airfield needs detail. This saves a huge amount of art.

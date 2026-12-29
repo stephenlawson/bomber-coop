@@ -86,6 +86,7 @@ func begin(mission: bool) -> void:
 		if bomb.node:
 			bomb.node.queue_free()
 	falling.clear()
+	game.flak.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
 	_show()
@@ -181,7 +182,8 @@ func _next_step(s: FlightState) -> int:
 
 ## Fighters stay away from the airfield.
 func fighters_may_come() -> bool:
-	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > 8000.0
+	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > 8000.0 \
+		and not game.flak.in_reach(game.flight.shown)      # they keep clear of their own guns
 
 
 ## Fire, earth or water where the plane comes down.
@@ -240,6 +242,7 @@ func _result(s: FlightState) -> Dictionary:
 			["Buildings destroyed", "%d of %d" % [flat, harm.size()]], ["Buildings damaged", str(hurt)],
 			["Bombs dropped", "%d of %d" % [LOAD - bombs, LOAD]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
+			["Damage", game.combat.damage_report()],
 		],
 		"verdict": bombing + " " + ending,
 		"won": not lost and at_home and flat >= 2,
@@ -356,6 +359,7 @@ func update(delta: float) -> void:
 	var s: FlightState = game.flight.shown
 	if _scenery:
 		_scenery.show_near(s)
+		_scenery.aim_guns(s, game.flak)
 	var hit := false
 	for i in range(falling.size() - 1, -1, -1):
 		var bomb := falling[i]
@@ -443,6 +447,8 @@ func briefing() -> Array:
 		"Navigator: Tell the pilot what to steer.",
 		"Engineer: Keep the engines running.",
 		"Gunners: Expect fighters once we leave the island.",
+		"",
+		"Flak: Four batteries around the works. Weave on the way in, then hold steady to bomb.",
 	]
 
 
@@ -481,6 +487,8 @@ func objective(station: String) -> String:
 				if not game.sight.open:
 					return "Bomb run: %s to go. Take the bombsight with F" % far
 				return "Bomb run: %s to go. Steer the line over the works, and click when the mark reaches them" % far
+			if pilot and bombs > 0 and Land.target_distance(s) > 3500.0 and game.flak.in_reach(s):
+				return "Flak. Weave to spoil their aim, back on %03d by 2 miles. %s to go" % [roundi(way) % 360, far]
 			if pilot:
 				return "Bomb run: heading %03d, %s. Hold steady and let the bombardier steer" % [roundi(way) % 360, far]
 			return "Bomb run: %s to the target" % far

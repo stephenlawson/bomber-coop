@@ -101,6 +101,9 @@ const WORKS := [
 	[220.0, 320.0, 34.0, 13.0, 34.0, "tank"], [270.0, 320.0, 34.0, 13.0, 34.0, "tank"],
 ]
 
+## Anti-aircraft guns, four in each place, measured from TARGET.
+const BATTERIES := [Vector2(-760.0, -560.0), Vector2(720.0, -640.0), Vector2(-900.0, 370.0), Vector2(860.0, 430.0)]
+
 
 static func home_distance(s: FlightState) -> float:
 	return sqrt(s.x * s.x + s.z * s.z)

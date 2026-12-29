@@ -2,6 +2,7 @@ extends Node
 ## Watches a mission flown by the test bot and says how it went.
 ##   godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch
 ##   ... --watch=rules    checks bad landings and starting over
+##   ... --watch=flak --start=9985,-21290,1219,25    one run over the target
 
 const NAMES := ["take off", "outbound", "bomb run", "homeward", "landing", "over"]
 var game: Node
@@ -12,6 +13,7 @@ var _fastest_sink := 0.0
 
 
 var _bad := 0
+var _aim_then := -1.0
 
 
 func _ready() -> void:
@@ -30,6 +32,15 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	var m: Mission = game.mission
 	var s: FlightState = game.flight.shown
+	if Args.text("watch") == "flak":
+		var f: Flak = game.flak
+		if m.bombs == 0 and _aim_then < 0.0:
+			_aim_then = f.aim
+		if m.step > Mission.BOMB_RUN and not f.in_reach(s) and f.shells.is_empty() or m.step == Mission.OVER or _time > 600.0:
+			var e: PackedFloat32Array = game.combat.engines
+			print("FLAK %3.0f s  shells %d  closest %3.0f m  hits %3d  engines %.2f %.2f %.2f %.2f  aim at release %.2f  destroyed %d" % [_time, f.bursts, f.closest, game.combat.hits_taken, e[0], e[1], e[2], e[3], _aim_then, m.destroyed()])
+			get_tree().quit()
+		return
 	if m.step != _step or _time >= _next:
 		_step = m.step
 		_next = _time + Args.number("every", 60.0)
@@ -107,5 +118,38 @@ func _rules() -> void:
 	s = game.flight.shown
 	_check(m.step == Mission.TAKE_OFF and m.bombs == Mission.LOAD and m.destroyed() == 0 and m.craters.is_empty() and m.result.is_empty(), "starting over clears the damage and reloads the bombs")
 	_check(s.ground == FlightState.ROLLING and s.speed == 0.0 and s.z == Mission.START.y and game.combat.engines[1] == 1.0, "and puts a repaired plane back on the runway")
+	# Flak: steady flying is punished, a burst does harm, bombs silence the guns.
+	var flak: Flak = game.flak
+	FlightModel.solid_ground = false
+	var level := FlightState.new()
+	level.x = Land.TARGET.x
+	level.z = Land.TARGET.y + 4500.0
+	level.altitude = Mission.BRIEFED
+	level.speed = 70.0
+	game.flight.begin(level)
+	m.step = Mission.BOMB_RUN
+	await get_tree().create_timer(14.0).timeout
+	_check(flak.fired > 8 and flak.in_reach(game.flight.shown), "the guns open fire, %d shells in 14 seconds" % flak.fired)
+	var calm := flak.aim
+	game.flight.stick.x = 1.0
+	await get_tree().create_timer(4.0).timeout
+	_check(calm > 0.05 and flak.aim < calm, "turning throws off their aim, from %.2f to %.2f" % [calm, flak.aim])
+	flak.shells.clear()
+	flak.on = false
+	var hits: int = game.combat.hits_taken
+	for i in 80:
+		flak._tear(Vector3(9.0, -12.0, -3.0), 0.8)
+	var e: PackedFloat32Array = game.combat.engines
+	var running := 0
+	for i in 4:
+		running += int(e[i] >= 0.35)
+	_check(game.combat.hits_taken > hits + 100 and running == 2, "bursts under the wing stop engines, but two always keep full power")
+	hits = game.combat.hits_taken
+	flak._tear(Vector3(0.0, 0.0, -150.0), 0.0)
+	_check(game.combat.hits_taken == hits, "a burst out of range does nothing")
+	flak.on = true
+	var at: Vector2 = Land.TARGET + Land.BATTERIES[2]
+	m.craters.append(Vector3(at.x + 5.0, at.y, 9.0))
+	_check(flak.silenced(2) and not flak.silenced(1), "a bomb on a battery silences it")
 	print("RULES ", "FAIL" if _bad else "PASS")
 	get_tree().quit(1 if _bad else 0)
