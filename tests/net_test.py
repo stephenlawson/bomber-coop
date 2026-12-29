@@ -30,9 +30,10 @@ SCENARIOS = {
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
     "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds"],
-    # One friend puts out a fire and stands by the next, which still burns when a fourth joins.
-    "fires, bad connection": BAD + ["--fighters=0", "--test-fires", "--puts-out=1"],
-    "fires in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--test-fires", "--puts-out=1"],
+    # One friend puts out a fire and stands by the next, which still burns when a fourth
+    # joins. Two engines burn as well, and the fourth puts out one of them.
+    "fires, bad connection": BAD + ["--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
+    "fires in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -114,7 +115,7 @@ def fire_problems(rows):
         f = r["fires"]
         if r["crew"] != 4:
             out.append(f"{name}: sees {r['crew']} crew, not 4")
-        for key in ("started", "put_out", "held", "shown"):
+        for key in ("started", "put_out", "held", "shown", "engines", "bottles", "engines_started"):
             if f[key] != host[key]:
                 out.append(f"{name}: {key} {f[key]}, the host {host[key]}")
         if f["burning"].keys() != host["burning"].keys() or any(abs(f["burning"][k] - v) > 0.05 for k, v in host["burning"].items()):
@@ -123,7 +124,8 @@ def fire_problems(rows):
             out.append(f"{name}: extinguishers {f['charge']}, the host {host['charge']}")
         if not f["seen_spray"] and name != "late":
             out.append(f"{name}: never saw anybody spray")
-    if len(rows) != 4 or host["put_out"] != 1 or len(host["burning"]) != 1 or host["held"].keys() != {"walker"}:
+    if len(rows) != 4 or host["put_out"] != 1 or len(host["burning"]) != 1 or host["held"].keys() != {"walker"} \
+            or len(host["engines"]) != 1 or host["bottles"] != 2:
         out.append(f"not what should have happened: {host}")
     return out
 
@@ -225,7 +227,7 @@ def main():
         time.sleep(LATE)
         for i, (title, extra) in enumerate(SCENARIOS.items()):
             if "fires" in title:
-                running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=tail"]))
+                running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
@@ -275,7 +277,7 @@ def main():
                 print(f"           wounds {w['times']}  passed out {w['faints']}  treated {w['treated']}  own time passed out {w['flown_down']:.0f} s")
             if "fires" in title:
                 f = r["fires"]
-                print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}")
+                print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}  engines burning {f['engines']}  engine extinguishers {f['bottles']}")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
     print("\nReports:", base)

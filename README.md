@@ -123,13 +123,14 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 
 | Hit | What it does |
 |---|---|
-| Engine | Loses power, then stops for good. Any of them can stop |
+| Engine | Loses power, then stops for good. Any of them can stop. One that is badly shot up can catch fire |
 | Wing | That side drops, the plane answers slower, flies slower and stalls sooner |
 | Tail | The nose gets heavy and answers slower |
 | Fuel tank, in each wing | Leaks. Small holes seal themselves, big ones do not |
 
 - **The pilot's bottom line** shows engines, wings, tail and fuel. So does the engineer's, or the top gunner's in the B-17.
 - **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
+- **An engine on fire** loses health until it stops, and then the wing behind it burns. Nobody can mend it meanwhile. X at the flight engineer's seat (the top gunner's in the B-17) puts it out. There are only three engine extinguishers for the whole flight. Without one, the fire goes out by itself after up to two minutes.
 - **Fuel:** a whole mission uses a little more than half. When one tank is dry, all engines drink from the other. When both are dry, they stop.
 - **How hard it is:** in 22 test missions with a trained AI crew and normal fighters, the B-29 was lost 3 times in 12, and the B-17 came home all 10 times. About half of the planes lost at least one engine. With many fighters, 3 of 4 missions failed.
 
@@ -166,6 +167,20 @@ Bullets and flak splinters that come through the cabin can hit the crew. A wound
 - **Being hurt** makes you slow and unsteady, and weaker at the controls.
 - **Losing too much blood** means passing out. You slump in your chair, or fall if you were standing. Nobody dies, and without help you come to after 75 seconds.
 - **An unconscious pilot:** the plane holds its course. Bring them round with H, or press E to move them aside and take the controls. That works for every seat.
+
+## Fires on board
+
+Bullets and flak splinters can also start a fire in the cabin. Somebody has to leave their gun and put it out.
+
+| Control | What it does |
+|---|---|
+| E, at an extinguisher | Takes it off the wall. E at its bracket hangs it back |
+| Left button, with one in your hands | Sprays. Aim at the bottom of the flames, from up to 3 yards away |
+
+- **Finding one:** the top right of the screen says where it burns and where the nearest extinguisher hangs. The B-29 has one at the back of the front cabin, one at the front of the gunners' cabin and one in the tail. The B-17 has one in the cockpit and one in the waist.
+- **Be quick:** a small fire takes about 3 seconds of spraying, a blaze 6. It is a blaze after 45 seconds. Then it burns the control cables, and later it spreads. Standing right beside it hurts.
+- **An extinguisher lasts 18 seconds,** and fills up again on the wall. It goes back by itself when you sit down or pass out.
+- **The AI crew** sends one of them to each fire, never the pilot. They give a player in the same cabin some time to go first.
 
 ## The B-17
 

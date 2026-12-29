@@ -192,6 +192,8 @@ func _worth(station: String) -> float:
 		return 0.0
 	var m: Mission = game.mission
 	var guns: bool = game.hull.stations[station].has("turrets")
+	if game.hull.stations[station].get("mends", false) and game.engine_fires.needs_somebody():
+		return 3.0
 	match station:
 		"pilot":
 			return 10.0

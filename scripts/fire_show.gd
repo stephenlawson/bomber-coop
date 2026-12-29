@@ -10,7 +10,7 @@ const PUFFS := 0.013           # seconds between two puffs of spray
 var fires: Fires
 var _smoke := CabinSmoke.new()
 var _looks: Dictionary = {}    # spot -> FireLook
-var _soot: Array[Decal] = []
+var _soot: Array[MeshInstance3D] = []
 var _hung: Array[Node3D] = []  # the extinguishers on the wall, in the order of the plan
 var _wall: Node3D
 var _plane: Hull
@@ -121,7 +121,7 @@ func update(delta: float) -> void:
 		_looks[spot].update(fires.burning[spot], _smoke, fires.plan.areas[fires.plan.spots[spot].area], delta)
 	for spot: int in _looks.keys():
 		if not fires.burning.has(spot):
-			var mark: Decal = _looks[spot].leave_soot()
+			var mark: MeshInstance3D = _looks[spot].leave_soot()
 			mark.reparent(self)
 			_soot.append(mark)
 			_looks[spot].queue_free()

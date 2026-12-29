@@ -37,7 +37,7 @@ void fragment() {
 		float lit = 0.80 + (grain - 0.5) * 0.9 - p.y * 0.10;
 		if (kind == 0) {
 			ALBEDO = mix(vec3(0.040, 0.038, 0.034), vec3(0.20, 0.065, 0.018), look.w * look.w) * lit;
-			ALPHA = soft * 0.50 * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.55, t);
+			ALPHA = soft * 0.60 * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.55, t);
 		} else {
 			ALBEDO = mix(vec3(0.42, 0.45, 0.46), vec3(0.95, 0.62, 0.36), look.w) * lit;
 			ALPHA = soft * (kind == 1 ? 0.34 + 0.30 * smoothstep(0.12, 0.0, t) : 0.20) * (kind == 1 ? 1.0 : smoothstep(0.0, 0.05, t)) * pow(max(1.0 - t, 0.0), 1.2);

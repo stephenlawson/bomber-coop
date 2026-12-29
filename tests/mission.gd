@@ -209,6 +209,7 @@ func _damage() -> void:
 	told.unpack(d.pack())
 	_check(told.torn == d.torn and told.fuel == d.fuel and told.leaks == d.leaks, "everyone else gets the same numbers")
 	c.damage.reset()
+	game.engine_fires.clear()      # the flak above may have lit some, and those cannot be mended
 	c.engines[2] = 0.0
 	c.engines[1] = 0.5
 	c._mend(10.0)

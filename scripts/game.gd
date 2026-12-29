@@ -19,6 +19,7 @@ var mission := Mission.new()
 var flak := Flak.new()
 var wounds := Wounds.new()
 var fires := Fires.new()
+var engine_fires := EngineFires.new()
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var roster: Dictionary = {}     # id -> name
@@ -73,6 +74,9 @@ func _ready() -> void:
 	fires.name = "Fires"
 	fires.game = self
 	add_child(fires)
+	engine_fires.name = "EngineFires"
+	engine_fires.game = self
+	add_child(engine_fires)
 	sight.game = self
 	add_child(sight)
 	add_child(_papers)
@@ -132,7 +136,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "fires"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "fires", "engines"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -307,13 +311,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -323,6 +327,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		wounds.apply(hurt)
 		combat.show_struck(struck)
 		fires.apply(ablaze)
+		engine_fires.apply(engines_ablaze)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -564,6 +569,7 @@ func _process(delta: float) -> void:
 	combat.update(delta)
 	wounds.update(delta)
 	fires.update(delta)
+	engine_fires.update(delta)
 	flight.engines = combat.running()
 	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
 	_check_ground()
@@ -661,6 +667,9 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	out.append_array(fires.choices(mine))
 	for choice in out:
 		choice.off = _off_center(mine, choice.spot)
+		# An extinguisher next to a door or a seat only counts when you look at it.
+		if choice.has("tool") and choice.off > 0.6:
+			choice.off += TAU
 	return out
 
 
@@ -788,6 +797,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					fires.use(mine, what.tool)
 				elif what.has("passage"):
 					_go_through(mine, what.passage)
+			KEY_X:
+				engine_fires.use(mine)
 			KEY_F:
 				if mine.station == "bombardier":
 					sight.set_open(not sight.open)
@@ -934,7 +945,7 @@ func _update_hud(mine: CrewMember) -> void:
 			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
 	var chart_open := _chart != null and _chart.visible
 	_hud.corner("F fold the chart away\nE leave seat" if chart_open and not _report_open else "")
-	_hud.crew(fires.alarm(mine) + wounds.crew_list())
+	_hud.crew(engine_fires.alarm(mine) + fires.alarm(mine) + wounds.crew_list())
 	_hud.table(_crew_table() if _list_open and not _report_open else "")
 	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
@@ -951,6 +962,8 @@ func _update_hud(mine: CrewMember) -> void:
 		if by != "" and wounds.down(seats.get(by, 0)):
 			text += "\nE   " + ("Move them aside and take the controls" if by == "pilot" else "Move them aside and sit as %s" % hull.stations[by].label)
 		_hud.prompt(text)
+	elif engine_fires.prompt(mine) != "":
+		_hud.prompt(engine_fires.prompt(mine))
 	elif mine.seated:
 		_hud.prompt(_why_blocked(mine) if combat.blocked else fires.prompt(mine))
 	else:
@@ -990,6 +1003,8 @@ func _update_hud(mine: CrewMember) -> void:
 		elif mends:
 			help = "Your work mends damaged engines and leaking tanks   E leave seat"
 		var report := _engine_report() if mends else ""
+		if mends and engine_fires.started > 0 and engine_fires.burning.is_empty():
+			report += "    " + engine_fires._left().to_lower()
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
 		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), _guns(mine) + report, help])

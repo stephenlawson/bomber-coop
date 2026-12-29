@@ -9,6 +9,7 @@ extends Node
 ## --bot=bomber   the bombardier for a mission
 ## --bot=medic    goes to whoever is hurt and helps them
 ## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
+## --bot=engineer  sits where the engines are looked after and puts out the first --engines-out=1 that burn
 ## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
 ## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
@@ -46,6 +47,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_help(mine, delta)
 		"fireman":
 			_fight_fire(mine)
+		"engineer":
+			_tend(mine, delta)
 		"bomber":
 			_bomb(mine, delta)
 		_:
@@ -85,6 +88,16 @@ func _help(mine: CrewMember, delta: float) -> void:
 	if w._away(mine.id, best) > Wounds.REACH * 0.8:
 		mine.climb_to(patient.hull.stations[patient.station].exit if patient.seated else patient.shown_position())
 	w.hold(_hurt_for > 0.5)
+
+
+func _tend(mine: CrewMember, delta: float) -> void:
+	for station: String in game.hull.stations:
+		if game.hull.stations[station].get("mends", false):
+			_sit(mine, station, delta)
+	mine.firing = false
+	if mine.seated and game.engine_fires.put_out < Args.number("engines-out", 0) and _time - _asked_at > 2.0:
+		_asked_at = _time
+		game.engine_fires.use(mine)
 
 
 ## Like the medic it does not walk, but appears where it is needed.

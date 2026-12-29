@@ -85,7 +85,7 @@ func _finish() -> void:
 	print("AI %s %4.0f s  fighters %d, shot down %d  rounds %d, hit %.1f%%  plane hit %d, %s" % [game.hull.title, _time, c.spawned, shot, rounds, 100.0 * hits / maxi(rounds, 1), c.hits_taken, c.damage_report()])
 	print("   guns: ", ", ".join(guns))
 	print("   wounds %d, passed out %d (%.0f s in all), treated %d   seats empty: %s" % [game.wounds.hits, game.wounds.faints, _down, game.wounds.treated, _tidy(_empty)])
-	print("   fires %s" % game.fires.report())
+	print("   fires %s   engine fires %s, %d bottles left" % [game.fires.report(), game.engine_fires.report(), game.engine_fires.bottles])
 	if m.on:
 		print("   bombs left %d, destroyed %d (harm %.1f) of %d, passes missed %d, landing %s" % [m.bombs, m.destroyed(), Array(m.harm).reduce(func(a: float, b: float) -> float: return a + b, 0.0), m.harm.size(), game.ai._runs, m.result.lines[5][1] if m.result else "none"])
 		print("   MISSION ", "PASS" if m.result.get("won", false) else "FAIL")
@@ -282,6 +282,26 @@ func _rules() -> void:
 	took = await _until(func() -> bool: return f.burning.is_empty(), 90.0)
 	_check(took >= 0.0, "but not for ever, %.0f s more" % took)
 	f.clear()
+
+	# Engine fires: the one at the button uses it, and an empty seat gets filled.
+	var e: EngineFires = game.engine_fires
+	game.ask_for_seat.rpc_id(1, "")
+	await _wait(8.0)
+	game.combat.engines[1] = 0.45
+	e.ignite(1)
+	took = await _until(func() -> bool: return e.burning.is_empty(), 60.0)
+	_check(took > 2.0 and took < 12.0 and e.bottles == EngineFires.BOTTLES - 1, "the AI puts out a burning engine, after %.1f s" % took)
+	var button: String = game.hull.stations.keys().filter(func(s: String) -> bool: return game.hull.stations[s].get("mends", false))[0]
+	game.ask_for_seat.rpc_id(1, button)
+	await _wait(0.5)
+	game.combat.engines[1] = 0.45
+	e.ignite(1)
+	await _wait(12.0)
+	_check(e.burning.has(1) and me.station == button, "but leaves the button to me while I sit there")
+	game.ask_for_seat.rpc_id(1, "")
+	took = await _until(func() -> bool: return e.burning.is_empty(), 60.0)
+	_check(took >= 0.0 and took < 40.0, "and when I leave, somebody sits down and presses it, after %.1f s" % took)
+	e.clear()
 
 	# Friends come and go.
 	var before := ai.minds.size()

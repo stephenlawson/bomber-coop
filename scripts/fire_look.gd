@@ -7,12 +7,13 @@ const TONGUES := 15
 
 static var _bundle: MultiMesh
 static var _paint: ShaderMaterial
-static var _soot: Texture2D
+static var _soot: ShaderMaterial
+static var _patch: BoxMesh
 
 var size := 0.0
 var _flames := MultiMeshInstance3D.new()
 var _light := OmniLight3D.new()
-var _scorch := Decal.new()
+var _scorch := MeshInstance3D.new()
 var _voice := AudioStreamPlayer3D.new()
 var _time := randf() * 50.0
 var _smoke_due := 0.0
@@ -33,11 +34,9 @@ func _init(tall: float) -> void:
 	_light.omni_attenuation = 1.3
 	_light.light_specular = 0.4
 	add_child(_light)
-	_scorch.texture_albedo = _soot
-	_scorch.cull_mask = 1
-	_scorch.normal_fade = 0.0
-	_scorch.upper_fade = 0.3
-	_scorch.lower_fade = 0.3
+	_scorch.mesh = _patch
+	_scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_scorch.scale = Vector3(0.1, 1.0, 0.1)
 	add_child(_scorch)
 	_voice.stream = FireSound.crackle()
 	_voice.unit_size = 3.0
@@ -62,19 +61,15 @@ static func _make() -> void:
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://shaders/flames.gdshader")
 	_paint.set_shader_parameter("noise", Materials.noise())
-	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var p := Vector2(x - 31.5, y - 31.5) / 31.5
-			var a := p.angle()
-			var r := p.length() * (1.0 + 0.10 * sin(a * 3.0 + 2.0) + 0.07 * sin(a * 7.0))
-			image.set_pixel(x, y, Color(0.012, 0.010, 0.008, 0.92 * (1.0 - smoothstep(0.25, 0.95, r))))
-	image.generate_mipmaps()
-	_soot = ImageTexture.create_from_image(image)
+	_soot = ShaderMaterial.new()
+	_soot.shader = preload("res://shaders/soot.gdshader")
+	_soot.render_priority = -1      # under the flames
+	_patch = BoxMesh.new()
+	_patch.material = _soot
 
 
 ## Takes the scorched patch out, to be left behind.
-func leave_soot() -> Decal:
+func leave_soot() -> MeshInstance3D:
 	return _scorch
 
 
@@ -88,12 +83,12 @@ func update(now: float, smoke: CabinSmoke, area: Dictionary, delta: float) -> vo
 	_light.omni_range = 1.7 + 1.9 * size
 	_light.position = Vector3(0.03 * sin(_time * 7.0), 0.25 + 0.45 * size, 0.03 * sin(_time * 9.0))
 	var wide := 0.5 + 1.1 * size
-	if wide > _scorch.size.x:       # soot stays
-		_scorch.size = Vector3(wide, 1.0, wide)
+	if wide > _scorch.scale.x:       # soot stays
+		_scorch.scale = Vector3(wide, 1.0, wide)
 	_voice.volume_db = lerpf(-14.0, 2.0, sqrt(size))
 	_smoke_due -= delta
 	if _smoke_due <= 0.0:
-		_smoke_due = lerpf(0.42, 0.115, size)
+		_smoke_due = lerpf(0.42, 0.165, size)
 		var from := global_position + Vector3(randfn(0.0, 0.10) * size, 0.20 + 0.55 * size, randfn(0.0, 0.12) * size)
 		smoke.puff(CabinSmoke.SMOKE, from, Vector3(0, 0.55, 0), lerpf(3.2, 8.0, size), 0.22 + 0.25 * size, 0.8 + 1.0 * size, 0.9, area)
 	_spark_due -= delta

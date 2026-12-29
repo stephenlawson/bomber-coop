@@ -69,7 +69,8 @@ func _process(delta: float) -> void:
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size()}
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
-			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
+			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
+			"seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
 	if Args.has("test-fires") and Net.is_host():
 		_light_fires()
 	if Args.has("test-wounds") and Net.is_host():
@@ -213,6 +214,9 @@ func _light_fires() -> void:
 	var f: Fires = game.fires
 	if _lit == 0 and _settled > 3.0 or _lit == 1 and _settled > 12.0:
 		f._begin(f.plan.nearest(Vector3(0, -0.5, -9.0 if _lit == 0 else 2.6), []), Fires.STARTED)
+		if _lit == 1:
+			game.engine_fires.ignite(1)
+			game.engine_fires.ignite(2)
 		_lit += 1
 
 

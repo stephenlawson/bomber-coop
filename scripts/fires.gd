@@ -8,7 +8,7 @@ extends Node
 ## up, take an extinguisher from the wall and spray. "Trigger down" of someone
 ## who carries one means spraying, so that travels with where they are.
 
-const CHANCE := 0.011          # that a bullet or splinter through the body starts one
+const CHANCE := 0.0045         # that a bullet or splinter through the body starts one
 const APART := 80.0            # seconds without a new one after that
 const MOST := 2
 const SMALL := 0.15            # how big a fire starts. 1 is a full blaze

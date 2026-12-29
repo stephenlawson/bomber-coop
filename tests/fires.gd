@@ -107,7 +107,7 @@ func _run() -> void:
 	var stand := helper.stand_by(1)
 	me.climb_to(stand)
 	_face(f.plan.tools[1].at)
-	await _wait(0.2)
+	await _wait(0.8)         # until the eyes have caught up
 	_check(game.choice(me).get("tool", -1) == 1, "E offers the extinguisher: %s" % game.choice(me).get("label", "nothing"))
 	_check(f.alarm(me).contains("fire in %s" % f.area_of(spot)) or f.alarm(me).contains("Fire in"), "the alarm says '%s'" % f.alarm(me).strip_edges().replace("\n", " / "))
 	await _tap(KEY_E)
@@ -145,7 +145,7 @@ func _run() -> void:
 	_check(f.charge[1] == 0.0 and f.prompt(me).contains("empty"), "it runs dry: '%s'" % f.prompt(me))
 	me.climb_to(helper.stand_by(1))
 	_face(f.plan.tools[1].at)
-	await _wait(0.2)
+	await _wait(0.8)         # until the eyes have caught up
 	await _tap(KEY_E)
 	_check(f.held.is_empty() and f.holder(1) == 0, "E at the bracket hangs it back")
 	await _wait(Fires.REFILLS + 0.5)

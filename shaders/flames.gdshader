@@ -3,6 +3,8 @@ shader_type spatial;
 // from the middle, how far out, seed, how tall this one is.
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+#include "res://shaders/outside_only.gdshaderinc"
+
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
 instance uniform float size = 0.5;     // 0 out, 1 a full blaze
@@ -25,6 +27,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (!in_the_cabin((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
+		discard;
+	}
 	float y = 1.0 - UV.y;
 	float x = (UV.x - 0.5) * 2.0;
 	float t = TIME * (0.42 + 0.16 * look.z);
