@@ -47,10 +47,21 @@ All 14 have the right size and direction. The B-17 batch looks the best so far.
 |---|---|
 | `side_gunner_seat`, `navigator_table`, `crew_bunk`, `bomb_500lb` | In the B-29 |
 | `waist_gun` | In both planes. The B-29's turrets use its barrel too |
-| `instrument_panel`, `control_column`, `throttle_stand`, `pilot_seat`, `radio_desk` | In the B-17 |
+| `radio_desk` | In the B-17 |
+| `instrument_panel`, `control_column`, `throttle_stand`, `pilot_seat` | Replaced by the flight deck below |
 | `tail_gunner_station` | Good, but not used. The plane has no tail gunner's room yet |
 | `norden_bombsight` | Good, but not used. The B-17 has no bombardier's seat yet |
 | `ball_turret`, `top_turret` | Not used. The B-17's outside already has both, and theirs are over the triangle limit |
+
+## B-17 flight deck: how it went
+
+`B17-flightdeck.glb` is in the B-17, and it is the best piece so far. Size, direction and all 46 hinges are right. The needles, wheels, throttles and horizons work. `python tools/prepare_deck.py assets/incoming` prepares it and keeps its textures.
+
+The window frames and roof are left out. They stick out of the round nose by up to 30 cm, and the plane has windows of its own. `B17-batched.glb` is the same thing with the fixed parts joined, so it is not needed.
+
+To improve it, tell ChatGPT:
+
+> Update B17-flightdeck.glb. Keep the look, size, origin and node names. Leave out the Windscreen, Windows, Roof and AftArch nodes, because the airplane has its own. The right windscreen is inside the Pedals-1 node by mistake, so remove it there. Keep the roof console as its own node that hangs from a single bracket, no wider than 0.35 m. Nothing above 1.20 m from the deck may be more than 0.60 m from the center line. Climb dial: zero at the 9 o'clock position, climb above it and descent below it, up to 2,000 feet per minute each way. Artificial horizons: make the moving disc its own node with its origin in the middle of the dial, one node for each pilot. Altimeter: add a second, shorter needle for ten thousands of feet as its own node.
 
 ## Next batch for ChatGPT
 
@@ -66,7 +77,7 @@ Paste this first, then one item at a time:
 
 ### Only if the B-17 gets more seats
 
-> Update these B-17 models. Keep their look and size. Move each moving node's origin onto its hinge: Wheel in control_column, all twelve levers in throttle_stand, Eyepiece in norden_bombsight, Crown in top_turret, Ball in ball_turret. Bring ball_turret (39,260 triangles) and top_turret (29,248) under 20,000 by simplifying small bolts and hidden inside parts, not the outline. Paint ball_turret the same olive green as the other pieces instead of light gray. In throttle_stand, join the fixed pieces that share a material into one mesh.
+> Update these B-17 models. Keep their look and size. Move each moving node's origin onto its hinge: Eyepiece in norden_bombsight, Crown in top_turret, Ball in ball_turret. Bring ball_turret (39,260 triangles) and top_turret (29,248) under 20,000 by simplifying small bolts and hidden inside parts, not the outline. Paint ball_turret the same olive green as the other pieces instead of light gray.
 
 ### Crewman, if you want a better one
 
@@ -87,10 +98,6 @@ The B-17 is kept as a possible second plane. Its models are already good enough,
 
 | File | Triangles | Prompt |
 |---|---|---|
-| `pilot_seat.glb` | 8,000 | WWII bomber pilot seat, olive green stamped steel bucket seat with a tall armored back plate, worn brown leather cushion, canvas lap belt, mounted on a short steel pedestal. |
-| `control_column.glb` | 6,000 | WWII heavy bomber control column, black steel post rising from the floor, topped with a black half-circle control wheel open at the top, two grips with worn paint, small center hub. |
-| `throttle_stand.glb` | 8,000 | WWII four-engine bomber throttle pedestal, black wrinkle-painted metal box with rows of levers on top, four throttle levers with round black knobs side by side, smaller colored levers below. |
-| `instrument_panel.glb` | 10,000 | WWII bomber cockpit instrument panel, wide black wrinkle-painted metal plate with rounded top, twelve empty round holes for gauges, toggle switches and small lamps between them, visible screws. |
 | `norden_bombsight.glb` | 15,000 | Norden-style WWII bombsight, black and bare metal precision instrument, round gyro housing on top, angled eyepiece, knurled adjustment knobs on the right side, mounted on a flat stabilizer base. |
 | `top_turret.glb` | 20,000 | WWII bomber top gun turret, round clear dome with a metal frame, two heavy machine guns side by side pointing out, gunner's sight between them, ring gear and support column underneath. |
 | `ball_turret.glb` | 20,000 | WWII bomber ball turret, spherical olive aluminium turret with a round front window, two heavy machine guns on either side, curved yoke arms holding it, small oval hatch on the back. |

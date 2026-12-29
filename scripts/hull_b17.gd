@@ -21,6 +21,10 @@ const SEAT_EXIT := Vector3(0.0, DECK + 0.05, -8.17)
 const WINDOW := Vector4(1.77, 0.425, 0.86, 0.70)    # middle along, middle up, long, tall
 const WAIST_GUN := Vector3(0.70, 0.30, 1.78)
 
+var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
+var _controls: Dictionary = {}     # wheels and throttles
+var _engine_health := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
+
 
 func _init() -> void:
 	title = "b17"
@@ -102,7 +106,7 @@ func _close_roof() -> void:
 # --- interior --------------------------------------------------------------
 
 func _add_ribs() -> void:
-	var z := -9.1
+	var z := -7.7      # further forward it is all windows
 	while z < FLOOR_BACK:
 		for i in SIDES:
 			var a0 := i * TAU / SIDES - PI
@@ -149,26 +153,68 @@ func _add_floor() -> void:
 	_kit.box("alloy", Vector3(0, DECK - 0.02, (RAMP_FRONT + COCKPIT_FRONT - 0.4) * 0.5), Vector3(2.3, 0.04, RAMP_FRONT - COCKPIT_FRONT + 0.4))
 
 
+## The flight deck that ChatGPT made, prepared by tools/prepare_deck.py. Its
+## wheels, levers and needles are separate parts that turn on their own hinges.
 func _add_cockpit() -> void:
-	# Main panel with live instruments.
-	var o := Vector3(0, 0.40, -3.55)
-	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-14.0))
-	_kit.box("leather", o + Vector3(0, 0.885, -5.90), Vector3(1.50, 0.05, 0.24), tilt)
-	# One panel for each pilot, with twelve round holes. The gauges sit inside.
-	var shows := ["speed", "horizon", "altitude", "climb", "throttle", "throttle", "", "heading", "", "", "", ""]
-	for side: float in [-1.0, 1.0]:
-		var panel := o + Vector3(0.475 * side, 0.34, -5.95)
-		_prop("instrument_panel", panel, tilt)
-		_kit.box("panel", panel + tilt * Vector3(0, 0.23, -0.055), Vector3(0.90, 0.44, 0.02), tilt)
-		for i in 12:
-			var spot := Vector3(-0.38 + (i % 6) * 0.152, 0.304 - (i / 6) * 0.152, -0.012)
-			_add_gauge(shows[i], panel + tilt * spot, 0.062, tilt, 0.25 + 0.09 * ((i * 5) % 7))
-	_prop("throttle_stand", o + Vector3(0, DECK - 0.40, -5.60), Basis.IDENTITY, 0.85)
-	for seat: Vector3 in [PILOT_SEAT, COPILOT_SEAT]:
-		_prop("pilot_seat", seat, Basis(Vector3.UP, PI))
-		_prop("control_column", seat + Vector3(0, 0, -0.72), Basis.IDENTITY, 1.1)
-	for x: float in [-1.06, 1.06]:
-		_kit.box("panel", Vector3(x, 0.42, -8.65), Vector3(0.14, 0.26, 0.8))
+	var deck: Node3D = (load("res://assets/models/b17_deck.glb") as PackedScene).instantiate()
+	add_child(deck)
+	deck.position = Vector3(0, DECK + 0.006, -8.60)
+	for part: MeshInstance3D in deck.find_children("*", "MeshInstance3D", true, false):
+		var key := String(part.name)
+		for i in part.mesh.get_surface_count():
+			var paint: StandardMaterial3D = part.mesh.surface_get_material(i)
+			if paint.resource_name in ["green", "edge", "enamel", "olive"]:
+				paint = paint.duplicate()
+				paint.albedo_color = Color(0.36, 0.40, 0.27)      # like the rest of the cabin
+				part.set_surface_override_material(i, paint)
+			elif paint.resource_name == "cream" and "_" in key:
+				_needles[key] = [part, _points_at(part, i)]
+		if key.ends_with("Wheel") or key.begins_with("QuadrantPower"):
+			_controls[key] = part
+	# The painted horizons cannot move, so working ones go on top.
+	for x: float in [-0.451, 0.451]:
+		_add_gauge("horizon", deck.position + Vector3(x, 1.0, -0.858), 0.047, Basis.IDENTITY)
+
+
+## Which way a needle was drawn, clockwise from the top.
+func _points_at(part: MeshInstance3D, surface: int) -> float:
+	var tip := Vector3.ZERO
+	for v: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+		if Vector2(v.x, v.y).length() > Vector2(tip.x, tip.y).length():
+			tip = v
+	return atan2(tip.x, tip.y)
+
+
+func update_gauges(s: FlightState) -> void:
+	super(s)
+	var feet := s.altitude * 3.2808
+	var climb := s.speed * sin(s.pitch) * 196.85      # feet per minute
+	var half := deg_to_rad(150.0)                     # most scales start at the lower left
+	for key: String in _needles:
+		var angle: float
+		var engine := int(key.substr(6, 1)) - 1 if key.begins_with("Engine") else -1
+		var running := 1.0 if engine < 0 else _engine_health[engine]
+		match key.get_slice("_", 1):
+			"AIRSPEED": angle = lerpf(-half, half, clampf(s.speed * 2.237 / 400.0, 0.0, 1.0))
+			"ALTITUDE": angle = fposmod(feet / 10000.0, 1.0) * TAU
+			"CLIMB": angle = lerpf(-half, half, clampf(climb / 2000.0, 0.0, 1.0))
+			"HEADING": angle = s.heading
+			"TURN": angle = clampf(s.bank, -1.2, 1.2)
+			"RPM": angle = lerpf(-half, half, (0.20 + 0.45 * s.throttle) * signf(running))
+			"MANIFOLD": angle = lerpf(-half, half, (0.22 + 0.36 * s.throttle) * running)
+			"OILTEMP": angle = lerpf(-half, half, 0.62 + 0.3 * (1.0 - running))
+			_: continue
+		(_needles[key][0] as Node3D).rotation.z = float(_needles[key][1]) - angle
+	for key: String in _controls:
+		if key.ends_with("Wheel"):
+			_controls[key].rotation.z = -clampf(s.bank_rate * 2.2, -1.3, 1.3)
+		else:
+			_controls[key].rotation.x = lerpf(0.35, -0.35, s.throttle)
+
+
+func show_engines(health: PackedFloat32Array) -> void:
+	super(health)
+	_engine_health = health
 
 
 func _add_bomb_bay() -> void:
@@ -281,6 +327,15 @@ func _add_lights() -> void:
 		lamp.omni_attenuation = 1.4
 		lamp.light_cull_mask = 1    # the outer skin is on layer 2
 		add_child(lamp)
+	# The cockpit windows let in light from the whole sky, not just the sun.
+	var sky := OmniLight3D.new()
+	sky.position = Vector3(0, 1.62, -8.75)
+	sky.light_color = Color(0.80, 0.90, 1.0)
+	sky.light_energy = 0.5
+	sky.light_specular = 0.2
+	sky.omni_range = 3.0
+	sky.light_cull_mask = 1
+	add_child(sky)
 	# Inside the hull there is no open sky overhead, so replace the outdoor
 	# ambient light with a dim one.
 	var probe := ReflectionProbe.new()

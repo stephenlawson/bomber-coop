@@ -57,6 +57,8 @@ When two gunners could use the same turret, it goes to whoever is shooting. Guns
 
 The first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
 
+![B-17 cockpit](docs/images/b17_cockpit.jpg)
+
 **The B-17 is still here.** The host can fly it instead by starting with `--plane=b17`, and everyone who joins switches to it. Only its pilot's seat works so far, so no fighters come for it.
 
 ```

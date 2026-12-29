@@ -26,6 +26,7 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/prepare_b29.py <downloads>` | B-29 outside and cockpit, fitted together |
 | `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT |
 | `tools/prepare_fighter.py <downloads>` | The Zero |
+| `tools/prepare_deck.py assets/incoming` | The B-17's flight deck |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 
 For example:

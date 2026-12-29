@@ -24,6 +24,6 @@ Made with ChatGPT for this project:
 
 - **B-29:** gunsights, top gunner's chair, side gunners' seats, engineer's panel, radar and radio stations, navigator's table, bunks, bombs and oxygen bottles
 - **Both planes:** the window guns. The B-29's turrets use the same barrel
-- **B-17:** instrument panels, control columns, throttle stand, pilots' seats and radio desk
+- **B-17:** the whole flight deck and the radio desk
 
 Everything else in the game, including the rest of both interiors, was made for this project.

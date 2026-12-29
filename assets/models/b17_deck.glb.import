@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://6q8k3r7gek5v"
-path="res://.godot/imported/prop_instrument_panel.glb-f13d1379c8a8c8515f7235cc88adb30b.scn"
+uid="uid://hfvcv7fdaf0j"
+path="res://.godot/imported/b17_deck.glb-ae076c10f6acce0489851939e2fb76ab.scn"
 
 [deps]
 
-source_file="res://assets/models/prop_instrument_panel.glb"
-dest_files=["res://.godot/imported/prop_instrument_panel.glb-f13d1379c8a8c8515f7235cc88adb30b.scn"]
+source_file="res://assets/models/b17_deck.glb"
+dest_files=["res://.godot/imported/b17_deck.glb-ae076c10f6acce0489851939e2fb76ab.scn"]
 
 [params]
 

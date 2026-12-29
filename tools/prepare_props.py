@@ -56,7 +56,7 @@ def convert(path):
 
 if __name__ == "__main__":
     wanted = ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle",
-              "waist_gun", "pilot_seat", "control_column", "throttle_stand", "instrument_panel", "radio_desk",
+              "waist_gun", "radio_desk",
               "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat"]
     for title in wanted:
         convert(next(Path(sys.argv[1]).rglob(title + ".glb")))
