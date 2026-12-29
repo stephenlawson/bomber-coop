@@ -6,7 +6,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 ## Download
 
-### [Download the game for Windows](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip) (about 250 MB)
+### [Download the game for Windows](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip) (about 270 MB)
 
 1. Right-click the zip and pick **Extract All**.
 2. Open the folder and double-click **Bomber Co-op.exe**. Nothing needs to be installed.
