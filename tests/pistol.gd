@@ -112,7 +112,7 @@ func _run() -> void:
 			var way := -figure.pistol.global_basis.z.normalized()
 			var wanted := Vector3(-sin(turn) * cos(pitch), sin(pitch), -cos(turn) * cos(pitch))
 			var off := rad_to_deg(way.angle_to(wanted))
-			_check(off < 14.0, "an airman looking %.1f, %.1f points it %.0f degrees from there" % [turn, pitch, off])
+			_check(off < 5.0, "an airman looking %.1f, %.1f points it %.0f degrees from there" % [turn, pitch, off])
 	figure.queue_free()
 
 	# When it isn't possible.

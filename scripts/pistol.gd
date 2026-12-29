@@ -6,12 +6,12 @@ extends Node3D
 const MUZZLE := Vector3(0.0, 0.0509, -0.186)
 const PORT := Vector3(0.012, 0.055, -0.045)       # where the empty cases fly out
 const SIGHTS := 0.0655         # height of the line over the sights
-const LEAN := 0.262            # the barrel points this much above the forearm
+const LEAN := -0.152           # the barrel points this much above the forearm, so really below it
 const TRAVEL := 0.046          # of the slide
 const HAMMER := Vector3(0.0, 0.0345, 0.0105)
 ## How it sits in the airman model's hand, before the arm moves.
-const HAND_TURN := Basis(Vector3(0.6986, 0.71547, -0.00826), Vector3(-0.23398, 0.21302, -0.94854), Vector3(-0.68526, 0.65601, 0.31632))
-const HAND_AT := Vector3(0.62001, 0.98202, 0.11203)
+const HAND_TURN := Basis(Vector3(0.90357, 0.43674, -0.0283), Vector3(0.04389, -0.15026, -0.98742), Vector3(-0.44046, 0.87995, -0.15509))
+const HAND_AT := Vector3(0.62358, 0.98678, 0.12047)
 const IN_HAND := Transform3D(HAND_TURN, HAND_AT)
 
 static var _shine: Material

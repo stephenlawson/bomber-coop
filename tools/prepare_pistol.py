@@ -88,21 +88,30 @@ def main(path):
 # towards the thumb, and out of its back.
 MIDDLE = np.array((0.65389412, 0.98639641, 0.11687015))
 AXES = np.array(((0.72246521, -0.68879513, -0.06004409), (-0.0486505, 0.03597754, -0.99809067), (0.69859896, 0.71546574, -0.00826226)))
-# Knuckle, two joints and tip of each finger, and how far each joint bends:
-# sideways at the knuckle, then towards the palm at all three, in degrees.
+# Knuckle, two joints and tip of each finger.
 FINGERS = {
-    "index": (((-1.6, 2.1), (2.7, 2.6), (5.0, 3.0), (7.2, 3.4)), 7, (12, 50, 36)),
-    "middle": (((-1.0, -0.5), (3.6, -0.4), (6.2, -0.4), (8.6, -0.4)), 0, (78, 88, 38)),
-    "ring": (((-1.2, -2.9), (2.2, -3.7), (4.6, -4.25), (6.6, -4.9)), -12, (80, 88, 38)),
-    "little": (((-2.0, -4.8), (0.4, -5.55), (2.4, -6.3), (4.0, -6.8)), -16, (80, 84, 38)),
-    "thumb": (((-8.0, 3.2), (-4.9, 5.3), (-2.0, 6.9), (0.8, 8.4)), 0, (0, 0, 0)),
+    "index": ((-1.6, 2.1), (2.7, 2.6), (5.0, 3.0), (7.2, 3.4)),
+    "middle": ((-1.0, -0.5), (3.6, -0.4), (6.2, -0.4), (8.6, -0.4)),
+    "ring": ((-1.2, -2.9), (2.2, -3.7), (4.6, -4.25), (6.6, -4.9)),
+    "little": ((-2.0, -4.8), (0.4, -5.55), (2.4, -6.3), (4.0, -6.8)),
+    "thumb": ((-8.0, 3.2), (-4.9, 5.3), (-2.0, 6.9), (0.8, 8.4)),
 }
-THUMB = ((-8.0, 3.0, -0.2), (-5.4, 4.0, -2.6), (-2.7, 3.7, -4.45), (0.4, 3.3, -4.75))     # over to the other side
-LEAN = np.radians(15)            # of the grip
-HOLD = np.array((0.0265, -0.0115, -0.0185))      # where the middle knuckle's zero goes, in the pistol
+# How the hand meets the pistol: turned across it, tipped up, and where the
+# middle finger's knuckle goes. Centimeters: right, up, back from the middle of
+# the grip, which is 2.9 wide and leans 16.6 degrees.
+ACROSS, UP = -20, 12
+KNUCKLE = (2.45, -0.2, -0.45)
+# Where each joint after the knuckle wants to go. First how far the knuckle moves.
+WRAP = {
+    "index": ((0, 0, 0), (2.2, 0.9, -4.6), (0.9, 0.9, -6.2), (-1.2, 0.8, -5.6)),
+    "middle": ((0, 0, 0), (2.0, -1.5, -4.1), (-1.0, -1.7, -4.4), (-2.15, -1.6, -1.6)),
+    "ring": ((0, 0.3, -0.2), (2.0, -3.3, -3.5), (-1.0, -3.5, -3.8), (-2.15, -3.4, -1.0)),
+    "little": ((-0.1, 0.9, -0.7), (1.95, -4.65, -3.0), (-0.9, -5.0, -3.3), (-2.05, -4.95, -0.6)),
+    "thumb": ((0, 0, -0.3), (-0.6, 1.3, 2.9), (-2.15, 1.5, -0.3), (-2.45, 0.5, -3.9)),
+}
 
 
-WRIST = (62, 20)                 # degrees down, and out to the side
+WRIST = (44, 66)                 # degrees down, and out to the side
 JOINT = np.array((0.027, 0.004, 0.080))
 
 
@@ -141,80 +150,113 @@ def rounded(shape):
     return out
 
 
-def hand():
-    lifts = np.array((0.0, 0.0, 1.0))
-    joints = {}
-    for title, (line, aside, bends) in FINGERS.items():
-        line = [np.array((*p, 0.1)) for p in line]
-        turn, at, chain = np.eye(3), line[0], []
+def smooth(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def closed(points, faces, hold):
+    """The open hand (centimeters, in its own axes) bent round the grip. hold turns
+    its axes into the pistol's and says where the middle knuckle goes."""
+    basis, origin = hold
+    into = lambda p: (np.array(p, float) - origin) @ basis.T
+    moves = [(np.eye(3), np.zeros(3), np.zeros(3))]
+    weights = np.zeros((len(points), 1 + 3 * len(FINGERS)))
+    away = np.full((len(points), len(FINGERS)), 9.0)
+    lines = []
+    for k, (title, line) in enumerate(FINGERS.items()):
+        line = [np.array((*p, -0.15 if title == "thumb" else 0.1)) for p in line]
+        shift, *goals = WRAP[title]
+        at, turn = line[0] + np.array(shift, float) @ basis.T, np.eye(3)
         for i in range(3):
             along = line[i + 1] - line[i]
-            across = np.cross(along, lifts)
-            if i == 0:
-                turn = turn @ turning(lifts, np.radians(-aside))
-            if title == "thumb":
-                now, goal = turn @ along, np.array(THUMB[i + 1]) - at
-                angle = np.arccos(np.clip(now @ goal / np.linalg.norm(now) / np.linalg.norm(goal), -1, 1))
-                turn = turning(np.cross(now, goal), angle) @ turn
-            else:
-                turn = turn @ turning(across, -np.radians(bends[i]))
-            chain.append((turn, at, line[i]))
+            now, goal = turn @ along, into(goals[i]) - at
+            angle = np.arccos(np.clip(now @ goal / np.linalg.norm(now) / np.linalg.norm(goal), -1, 1))
+            turn = turning(np.cross(now, goal), angle) @ turn
+            moves.append((turn, at, line[i]))
             at = at + turn @ along
-        joints[title] = (line, chain)
-
-    def bend(point, normal):
-        """Where a point of the open hand goes, blending over each joint."""
-        best, off = None, 1.35
-        for title, (line, chain) in joints.items():
-            for i in range(3):
-                a, b = line[i], line[i + 1]
-                t = np.clip((point - a) @ (b - a) / ((b - a) @ (b - a)), -0.2 if i == 0 else 0, 1.6 if i == 2 else 1)
-                d = np.linalg.norm((point - a - t * (b - a))[:2])
-                if d < off:
-                    best, off = title, d
-        if best is None:
-            return point, normal
-        line, chain = joints[best]
-        share, moves = [1.0], [(np.eye(3), np.zeros(3), np.zeros(3))]
-        for i, move in enumerate(chain):
+            print(f"   {title:7} joint {i + 1} at", (at @ basis + origin).round(2), "bent", round(np.degrees(angle)))
+            a, b = line[i], line[i + 1]
+            t = np.clip((points - a) @ (b - a) / ((b - a) @ (b - a)), -0.2 if i == 0 else 0, 1.6 if i == 2 else 1)
+            away[:, k] = np.minimum(away[:, k], np.linalg.norm((points - a - t[:, None] * (b - a))[:, :2], axis=1))
+        lines.append(line)
+    nearest = away.argmin(1)
+    for k, line in enumerate(lines):
+        mine = (nearest == k) * smooth((1.7 - away[:, k]) / 0.6)
+        weights[:, 0] += (nearest == k) * (1 - mine)
+        share = mine
+        for i in range(3):
             along = line[i + 1] - line[i]
-            reach = (point - line[i]) @ along / np.linalg.norm(along)
-            wide = (1.6 if best == "thumb" else 1.0) if i == 0 else 0.45
-            w = np.clip((reach + wide) / (2 * wide), 0, 1)
-            w = w * w * (3 - 2 * w)
-            share[-1:] = [share[-1] * (1 - w), share[-1] * w]
-            moves.append(move)
-        there = sum(w * (m[0] @ (point - m[2]) + m[1]) for w, m in zip(share, moves))
-        turned = sum(w * (m[0] @ normal) for w, m in zip(share, moves))
-        return there, turned / max(np.linalg.norm(turned), 1e-6)
+            reach = (points - line[i]) @ along / np.linalg.norm(along)
+            wide = (1.8 if k == 4 else 0.9) if i == 0 else 0.45
+            w = smooth((reach + wide) / (2 * wide))
+            weights[:, 3 * k + i if i else 0] += share * (1 - w)
+            share = share * w
+        weights[:, 3 * k + 3] += share
+    # Even out over the neighbors, so that the skin folds and does not tear.
+    places, same = np.unique(points.round(4), axis=0, return_inverse=True)
+    same = same.ravel()
+    even = np.zeros((len(places), weights.shape[1]))
+    even[same] = weights
+    ends = same[np.concatenate([faces[:, (0, 1)], faces[:, (1, 2)], faces[:, (2, 0)]])]
+    count = np.bincount(ends.ravel(), minlength=len(places))[:, None]
+    for _ in range(8):
+        total = np.zeros_like(even)
+        np.add.at(total, ends[:, 0], even[ends[:, 1]])
+        np.add.at(total, ends[:, 1], even[ends[:, 0]])
+        even = (even + total / count) / 2
+    weights = even[same]
+    return sum(weights[:, k:k + 1] * ((points - m[2]) @ m[0].T + m[1]) for k, m in enumerate(moves))
 
-    # Along the hand is forward and a little down, the thumb is up along the grip.
-    pistol = np.array(((0, -np.sin(LEAN), -np.cos(LEAN)), (0, np.cos(LEAN), -np.sin(LEAN)), (1, 0, 0)))
+
+def facing(points, faces):
+    """Normals of a bent surface."""
+    _, same = np.unique(points.round(4), axis=0, return_inverse=True)
+    same = same.ravel()
+    flat = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]])
+    total = np.zeros((same.max() + 1, 3))
+    for k in range(3):
+        np.add.at(total, same[faces[:, k]], flat)
+    out = total[same]
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def hand():
+    # Along the hand, towards the thumb, out of its back, in the pistol's axes.
+    lifted = turning(np.array((1.0, 0, 0)), np.radians(UP))
+    basis = np.array(((0, 0, -1.0), (0, 1.0, 0), (1.0, 0, 0))) @ turning(np.array((0, 1.0, 0)), np.radians(ACROSS)).T @ lifted.T
+    middle = np.array((*FINGERS["middle"][0], 0.1))
+    origin = np.array(KNUCKLE) - middle @ basis
     shapes, arm = {}, {}
     for _node, look, points, normals, uvs, index in Glb(MODELS / "airman.glb").parts(lambda p, w: p):
         if look not in ("airman_skin", "airman_suit"):
             continue
         out = Shape()
         out.add(points, normals, uvs, index, lambda t: min(p[0] for p in t) > (0.5 if look == "airman_skin" else 0.40))
-        for i in range(len(out.points)):
-            p, n = AXES @ (np.array(out.points[i]) - MIDDLE) * 100, AXES @ np.array(out.normals[i])
-            if look == "airman_skin":
-                p, n = bend(p, n)
-            out.points[i], out.normals[i] = tuple(p / 100 @ pistol + HOLD), tuple(n @ pistol)
+        out = rounded(rounded(out))
+        faces = np.array(out.index).reshape(-1, 3)
+        p = (np.array(out.points) - MIDDLE) @ AXES.T * 100
+        n = np.array(out.normals) @ AXES.T
+        outward = np.sign((facing(p, faces) * n).sum())
         if look == "airman_skin":
-            shapes[look] = rounded(rounded(out))      # the airmen have their own sleeves
+            p = closed(p, faces, (basis, origin))
+        p = p @ basis + origin
+        out.points, out.normals = (p / 100).tolist(), (facing(p, faces) * outward).tolist()
+        if look == "airman_skin":
+            shapes[look] = out      # the airmen have their own sleeves
         # For the player's own eyes the wrist is bent, or the forearm would be in them.
-        for i in range(len(out.points)):
-            behind = -((np.array(out.points[i]) - HOLD) @ pistol.T)[0] * 100
-            w = np.clip((behind - 6.5) / 6.0, 0, 1)
+        behind = -((p - origin) @ basis.T)[:, 0]
+        bent = p / 100
+        for i, w in enumerate(np.clip((behind - 6.5) / 6.0, 0, 1)):
             turn = turning(np.array((0, 1.0, 0)), np.radians(WRIST[1]) * w) @ turning(np.array((1.0, 0, 0)), np.radians(WRIST[0]) * w)
-            out.points[i] = tuple(turn @ (np.array(out.points[i]) - JOINT) + JOINT)
-            out.normals[i] = tuple(turn @ np.array(out.normals[i]))
-        arm[look] = rounded(rounded(out))
+            bent[i] = turn @ (bent[i] - JOINT) + JOINT
+        arm[look] = Shape()
+        arm[look].points, arm[look].normals = bent.tolist(), (facing(bent * 100, faces) * outward).tolist()
+        arm[look].uvs, arm[look].index = out.uvs, out.index
     write_glb(MODELS / "colt_hand.glb", shapes)
     write_glb(MODELS / "colt_arm.glb", arm)
     # Where the pistol goes when the crew's own arm holds it, for pistol.gd.
-    print("in the airman: basis", (AXES.T @ pistol).round(5).tolist(), "origin", (MIDDLE - AXES.T @ pistol @ HOLD).round(5).tolist())
+    print("in the airman: basis", (AXES.T @ basis).round(5).tolist(), "origin", (MIDDLE - AXES.T @ basis @ origin / 100).round(5).tolist())
 
 
 if __name__ == "__main__":

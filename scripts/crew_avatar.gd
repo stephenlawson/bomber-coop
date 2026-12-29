@@ -186,7 +186,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			arm = 0.62 if side < 0.0 else 0.42
 			elbow = 1.02 if side < 0.0 else 1.10
 		if armed and side > 0.0 and not crawl:
-			# The barrel points a little above the forearm.
+			# So that the barrel points where the eyes look.
 			arm = 1.20 + clampf(pitch, -0.9, 0.9)
 			elbow = PI * 0.5 - Pistol.LEAN + clampf(pitch, -0.9, 0.9) - arm
 		if crawl:
@@ -200,7 +200,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
 		var inward := Basis(Vector3.UP, 0.42 * side) if carrying and not crawl or aiming and (seated or standing) else Basis(Vector3.UP, 0.62 * side * _duck)
 		if armed and side > 0.0:
-			inward = Basis(Vector3.UP, clampf(glance, -0.5, 1.1))
+			inward = Basis(Vector3.UP, clampf(glance, -0.5, 1.1) - 0.23)
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
 

@@ -298,10 +298,10 @@ func _show_mine(mine: CrewMember, delta: float) -> void:
 	var t := Net.now()
 	var walk := clampf(mine.velocity.length() / 2.0, 0.0, 1.0) if not mine.seated else 0.0
 	_sway += delta * (4.0 + 3.0 * walk)
-	var hip := Vector3(0.125, -0.150, -0.36) + Vector3(sin(_sway) * 0.007, absf(cos(_sway)) * -0.009, 0.0) * walk
-	var aim := Vector3(0.0, -Pistol.SIGHTS, -0.42) + Vector3(sin(t * 0.9), cos(t * 1.3), 0.0) * 0.0009
+	var hip := Vector3(0.105, -0.128, -0.295) + Vector3(sin(_sway) * 0.007, absf(cos(_sway)) * -0.009, 0.0) * walk
+	var aim := Vector3(0.0, -Pistol.SIGHTS, -0.36) + Vector3(sin(t * 0.9), cos(t * 1.3), 0.0) * 0.0009
 	var at := hip.lerp(aim, _aimed)
-	var turn := Vector3(0.012, 0.030, 0.0) * (1.0 - _aimed)
+	var turn := Vector3(0.03, 0.05, 0.03) * (1.0 - _aimed)
 	# Recoil: back and up, then down again.
 	var kick := _kick * _kick
 	at += Vector3(0.0, 0.010, 0.050) * kick
