@@ -4,7 +4,6 @@ extends Node3D
 ## guns yet, so nothing here moves. Turrets follow the B-17G: Sperry top and ball
 ## turrets, Bendix chin turret, and the early tail with its two-gun stinger.
 
-const FORWARD := PI                 # the gun models face the other way
 const TOP := Vector3(0.0, 1.895, -7.38)
 const BALL := Vector3(0.0, -1.405, -0.10)
 const BALL_SIZE := 0.93
@@ -19,7 +18,9 @@ const CHIN_GUNS := 0.23             # each side of the middle
 const NOSE_BACK := -11.42           # where the metal ends and the glass begins
 const NOSE_LONG := 0.76
 const NOSE_FLOOR := -0.46
+const NOSE_ROOM := -9.70            # the back wall of the bombardier's room
 const TAIL_GUNS := 0.097
+const TAIL_ROOM := Vector3(0, -0.35, 9.75)
 
 var _hull: Hull
 var _outer := MeshKit.new()
@@ -60,6 +61,10 @@ func _setup_materials() -> void:
 	var glass := ShaderMaterial.new()
 	glass.shader = preload("res://shaders/turret_glass.gdshader")
 	_outer.material("glass", glass)
+	var nose := glass.duplicate()       # so big and clear that it needs more shine to be seen
+	nose.set_shader_parameter("tint", 0.17)
+	nose.set_shader_parameter("edge_tint", 0.60)
+	_outer.material("nose_glass", nose)
 	var thick := glass.duplicate()
 	thick.set_shader_parameter("tint", 0.30)
 	_outer.material("thick_glass", thick)
@@ -132,7 +137,7 @@ func _roof(x: float, z: float) -> float:
 # --- top turret --------------------------------------------------------------
 
 func _add_top() -> void:
-	_model("b17_top", TOP - Vector3(0, 0.79, 0), Basis(Vector3.UP, FORWARD), 1.0,
+	_model("b17_top", TOP - Vector3(0, 0.79, 0), Basis.IDENTITY, 1.0,
 		{"green": "drab", "edge": "drab", "glass": "glass"})
 	# A metal skirt that follows the curve of the roof.
 	var rows: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
@@ -155,7 +160,7 @@ func _add_top() -> void:
 # --- ball turret ---------------------------------------------------------------
 
 func _add_ball() -> void:
-	_model("b17_ball", BALL - Vector3(0, 0.65 * BALL_SIZE, 0), Basis(Vector3.UP, FORWARD), BALL_SIZE,
+	_model("b17_ball", BALL - Vector3(0, 0.65 * BALL_SIZE, 0), Basis.IDENTITY, BALL_SIZE,
 		{"green": "ball", "edge": "ball", "rim": "ball", "seam": "ball", "glass": "glass"})
 	# The two arms it hangs from.
 	for side: float in [-1.0, 1.0]:
@@ -276,7 +281,7 @@ func _add_nose_glass() -> void:
 			var over := _pane.distance_to(p)
 			row.append(p - way * over if over > 0.0 else p)
 		rows.append(row)
-	_surface("glass", rows)
+	_surface("nose_glass", rows)
 	# The flat window is thicker, so it looks a little darker.
 	var up := Vector3.RIGHT.cross(way)
 	var edge := PackedVector3Array()
@@ -344,37 +349,7 @@ func _add_nose_room() -> void:
 		_inner.box("frame", Vector3(x, 0.10, back - 0.045), Vector3(0.04, 1.06, 0.04))
 	_inner.box("frame", Vector3(0.30, 0.63, back - 0.045), Vector3(0.56, 0.04, 0.04))
 	_inner.tube("steel", Vector3(0.12, 0.10, back - 0.05), Vector3(0.12, 0.10, back - 0.10), 0.012)
-	var bottle := Vector3(-0.72, 0.42, back - 0.16)
-	_inner.pill("yellow", bottle, bottle + Vector3(0, 0.30, 0), 0.10)
-	for up: float in [0.04, 0.26]:
-		_inner.tube("steel", bottle + Vector3(0, up, 0), bottle + Vector3(0, up + 0.02, 0), 0.103, -1.0, 24)
-	_hull._prop("navigator_table", Vector3(-0.47, NOSE_FLOOR, -10.33), Basis(Vector3.UP, PI * 0.5), 0.72)
-	_hull._place("ammo_case", Vector3(0.62, NOSE_FLOOR + 0.095, -10.15))
-	_hull._place("ammo_case", Vector3(0.61, NOSE_FLOOR + 0.285, -10.13), Basis(Vector3.UP, 0.10))
-	# The bombardier's stool and sight.
-	var seat := Vector3(0, NOSE_FLOOR, -11.02)
-	_inner.tube("steel", seat, seat + Vector3(0, 0.02, 0), 0.14, -1.0, 24)
-	_inner.tube("steel", seat, seat + Vector3(0, 0.38, 0), 0.030, -1.0, 16)
-	_inner.tube("olive", seat + Vector3(0, 0.38, 0), seat + Vector3(0, 0.41, 0), 0.18, 0.19, 28)
-	_inner.ball("leather", seat + Vector3(0, 0.425, 0), Vector3(0.37, 0.09, 0.37))
-	_inner.bar("olive", seat + Vector3(0, 0.55, 0.20), seat + Vector3(0, 0.86, 0.24), 0.30, 0.02, Vector3(0, 0, 1))
-	for x: float in [-0.10, 0.10]:
-		_inner.tube("steel", seat + Vector3(x, 0.39, 0.12), seat + Vector3(x, 0.62, 0.215), 0.010)
-	var stand := Vector3(0, NOSE_FLOOR, NOSE_BACK - 0.02)
-	_inner.box("olive", stand + Vector3(0, 0.10, 0), Vector3(0.34, 0.20, 0.24))
-	_hull._prop("bombsight", stand + Vector3(0, 0.20, -0.02), Basis.IDENTITY, 0.85)
-	# Bomb controls on the left wall, and the chin guns' control on its arm.
-	var wall := Vector3(-0.66, 0.02, -11.10)
-	_inner.box("panel", wall + Vector3(0.03, 0.0, 0), Vector3(0.07, 0.34, 0.26))
-	for y: float in [-0.09, 0.0, 0.09]:
-		for dz: float in [-0.06, 0.06]:
-			_inner.tube("alloy", wall + Vector3(0.06, y, dz), wall + Vector3(0.075, y, dz), 0.030, 0.028, 18)
-			_inner.tube("panel", wall + Vector3(0.074, y, dz), wall + Vector3(0.077, y, dz), 0.025, -1.0, 18)
-	var arm := PackedVector3Array([Vector3(0.42, NOSE_FLOOR, -11.28), Vector3(0.42, -0.10, -11.30), Vector3(0.36, 0.10, -11.32), Vector3(0.20, 0.16, -11.32)])
-	_inner.hose("steel", arm, 0.016)
-	_inner.box("panel", Vector3(0.18, 0.16, -11.32), Vector3(0.12, 0.08, 0.08))
-	for x: float in [0.11, 0.25]:
-		_inner.pill("rubber", Vector3(x, 0.12, -11.30), Vector3(x, 0.21, -11.29), 0.016)
+	_hull._prop("b17_nose", Vector3(0, NOSE_FLOOR, NOSE_ROOM), Basis.IDENTITY, 0.95)
 
 
 func _add_cheek_guns() -> void:
@@ -423,6 +398,4 @@ func _add_tail() -> void:
 		_outer.tube("rubber", at - way * 0.05, at + way * 0.05, 0.046, 0.040, 20)
 	# What shows through the gunner's windows.
 	_hull._add_bulkhead(9.45, -0.65, false)
-	_hull._prop("tail_seat", Vector3(0, -0.14, 10.12), Basis.IDENTITY, 0.68)
-	_hull._prop("tail_sight", Vector3(-0.05, -0.12, 10.22), Basis.IDENTITY, 0.68)
-	_inner.box("olive", Vector3(0, -0.12, 10.1), Vector3(0.70, 0.03, 1.3))
+	_hull._prop("b17_tail", TAIL_ROOM, Basis.IDENTITY, 0.68)     # the tail is a narrow place

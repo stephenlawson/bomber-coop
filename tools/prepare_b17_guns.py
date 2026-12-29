@@ -1,14 +1,16 @@
-"""Turns the B-17 turrets and bombsight made with ChatGPT into game files.
+"""Turns the B-17 turrets, nose and tail made with ChatGPT into game files.
 
     python tools/prepare_b17_guns.py assets/incoming
 
-Like prepare_props.py, it keeps the shapes and drops the textures. Forward is
-+Z in these files, and scripts/b17_guns.gd turns them around.
+Like prepare_props.py, it keeps the shapes and drops the textures. The turrets
+come in an older version too, in B17-detailed, so the newest file is used.
 """
 import math, sys
 from pathlib import Path
 
 from prepare_models import MODELS, Glb, Shape, write_glb
+
+BARREL_ENDS = 1.32       # the tail's own barrels carry on from here
 
 
 def wanted(title, node, look, corners):
@@ -17,8 +19,12 @@ def wanted(title, node, look, corners):
         return node != "Suspension"        # it would come up through the cabin floor
     if title == "top_turret":
         # The column stands in the cockpit, and the gear ring was never outside.
-        gears = look == "ink" and high < 0.90 and min(math.hypot(p[0], p[2]) for p in corners) > 0.55
-        return node == "Crown" and low > 0.78 and not gears
+        gears = look in ("ink", "black", "steel", "rim") and high < 0.90 and min(math.hypot(p[0], p[2]) for p in corners) > 0.55
+        return node != "Column" and low > 0.78 and not gears
+    if title == "B17-nose":
+        return node != "Deck"              # the plane has a floor, cut to its own shape
+    if title == "B17-tail" and node == "Guns":
+        return max(p[2] for p in corners) < BARREL_ENDS
     return True
 
 
@@ -31,5 +37,6 @@ def convert(path, ours):
 
 
 if __name__ == "__main__":
-    for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("norden_bombsight", "bombsight")):
-        convert(next(Path(sys.argv[1]).rglob(title + ".glb")), ours)
+    for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-nose", "b17_nose"), ("B17-tail", "b17_tail")):
+        found = [p for p in Path(sys.argv[1]).rglob(title + ".glb")]
+        convert(max(found, key=lambda p: p.stat().st_mtime), ours)

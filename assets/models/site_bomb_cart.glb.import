@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://do0mq5731ywul"
-path="res://.godot/imported/prop_bombsight.glb-a9be70edbd4d37532d85b586eeddaa63.scn"
+uid="uid://cotipeauomuaq"
+path="res://.godot/imported/site_bomb_cart.glb-43eb8b6e5ba2c059470bbd95279c33c4.scn"
 
 [deps]
 
-source_file="res://assets/models/prop_bombsight.glb"
-dest_files=["res://.godot/imported/prop_bombsight.glb-a9be70edbd4d37532d85b586eeddaa63.scn"]
+source_file="res://assets/models/site_bomb_cart.glb"
+dest_files=["res://.godot/imported/site_bomb_cart.glb-43eb8b6e5ba2c059470bbd95279c33c4.scn"]
 
 [params]
 
