@@ -59,25 +59,46 @@ All 14 have the right size and direction. The B-17 batch looks the best so far.
 
 The window frames and roof are left out. They stick out of the round nose by up to 30 cm, and the plane has windows of its own. `B17-batched.glb` is the same thing with the fixed parts joined, so it is not needed.
 
-To improve it, tell ChatGPT:
-
-> Update B17-flightdeck.glb. Keep the look, size, origin and node names. Leave out the Windscreen, Windows, Roof and AftArch nodes, because the airplane has its own. The right windscreen is inside the Pedals-1 node by mistake, so remove it there. Keep the roof console as its own node that hangs from a single bracket, no wider than 0.35 m. Nothing above 1.20 m from the deck may be more than 0.60 m from the center line. Climb dial: zero at the 9 o'clock position, climb above it and descent below it, up to 2,000 feet per minute each way. Artificial horizons: make the moving disc its own node with its origin in the middle of the dial, one node for each pilot. Altimeter: add a second, shorter needle for ten thousands of feet as its own node.
+ChatGPT's second version fixed everything on our list: roof console on one bracket, a climb dial that also shows descent, turning horizons and a third altimeter needle. All of it works in the game. Nothing left to change.
 
 ## Next batch for ChatGPT
 
-Paste this first, then one item at a time:
+Paste this first, in the same chat that made the flight deck:
 
-> Make another static prop in exactly the same style and format as the B-29 props you made before: GLB, meters, Y up, front facing +Z, origin on the floor in the middle, real-world size, normals included. Use one mesh per material and reuse the same material names: green, edge, steel, rim, ink, black, wood, brown, belt, cloth, yellow, red, brass, ivory, blued, alloy. Every part that moves must be its own node, and that node's origin must sit exactly on its hinge, not at 0,0,0. Bevel the edges and model the bolts, seams and latches. No textures needed, no text or logos, no loose or floating pieces, nothing hidden inside. Stay under 20,000 triangles.
+> Make more models in exactly the same style, quality and format as B17-flightdeck.glb: GLB, meters, Y up, front facing -Z, embedded textures, normals and tangents included, the same material names and the same worn green, black and steel paint. Every part that moves is its own node, with the node's origin exactly on its hinge. Bevel edges, model bolts, seams and latches. No loose or floating pieces, nothing inside out, no hidden inside parts. No people, no company names, no logos. Leave out the airplane's skin, windows, roof and window frames, because the airplane has its own. Make one file at a time and show me a picture of each.
 
-| File | Ask for |
-|---|---|
-| `waist_gun.glb` | Update the B-17 waist gun you made. Keep its look and size. Three nodes: Post (fixed), Yoke (turns left and right), Gun (tilts, a child of Yoke). Put the origins of Yoke and Gun at the hinge, 0.4225 m above the base. Remove the ammo box on the floor and its long belt. Instead hang a small ammo can on the left side of the receiver, 0.10 m wide, 0.15 m tall and 0.19 m long, with a short belt into the gun, as part of the Gun node. Nothing on the Gun node may be more than 0.19 m from its center line. Plain dark brown wooden grips without stripes. |
-| `turret.glb` | B-29 remote-controlled gun turret, as fitted on the roof. Low, round, polished aluminum dome, exactly circular, 1.24 m wide and 0.36 m tall, with panel lines and flush rivets, on a thin fixed ring. Two .50 caliber barrels with perforated cooling jackets, 0.24 m apart, reaching 1.32 m from the middle of the dome. Each barrel leaves through a narrow slot running from the front edge to just past the top, with a dark rubber seal, so the guns can tilt from level to 85 degrees up. Four nodes: Ring (fixed), Dome (turns), Guns (tilts, a child of Dome, hinge 0.17 m above the base on the center line), and Seals. The barrels must continue inside the dome to the hinge. |
-| `tail_turret.glb` | B-29 tail gun mount: a rounded metal housing 0.40 m wide and 0.30 m tall that closes the end of the fuselage, with two .50 caliber barrels side by side, 0.20 m apart, reaching 0.85 m past the housing. Guns as their own node with the hinge inside the housing. Flexible dark cover where the barrels come out. |
+### 1. Airfield, for the first mission (most useful now)
 
-### Only if the B-17 gets more seats
+These stand around while you take off and land. The game has simple versions built in code, and good models would replace them.
 
-> Update these B-17 models. Keep their look and size. Move each moving node's origin onto its hinge: Eyepiece in norden_bombsight, Crown in top_turret, Ball in ball_turret. Bring ball_turret (39,260 triangles) and top_turret (29,248) under 20,000 by simplifying small bolts and hidden inside parts, not the outline. Paint ball_turret the same olive green as the other pieces instead of light gray.
+| File | Triangles | Ask for |
+|---|---|---|
+| `fuel_truck.glb` | 25,000 | 1943 US Army fuel semi-trailer truck for refueling heavy bombers, olive drab, white star on the doors, 13.0 m long, 2.4 m wide, 2.8 m tall. Origin on the ground in the middle. Wheels are their own nodes. |
+| `jeep.glb` | 15,000 | 1943 US Army 1/4 ton open utility car, olive drab, windshield up, 3.36 m long, 1.57 m wide, 1.8 m tall. Origin on the ground in the middle. Wheels and steering wheel are their own nodes. |
+| `bomb_cart.glb` | 12,000 | US Army M5 bomb trailer carrying four 500 lb olive drab bombs with yellow bands on wooden chocks, 4.5 m long, 2.0 m wide. Origin on the ground in the middle. |
+| `control_tower.glb` | 20,000 | Wooden airfield control tower on a Pacific island, 1945: open timber frame, stairs with rails, square cabin with windows all round and a balcony, radio antennas, weathered bare wood and olive paint. 7 m square, 14 m tall. Origin on the ground in the middle. |
+| `quonset_hut.glb` | 6,000 | Corrugated steel half-round hut with a door and two windows in each end wall, vents on the roof, rust streaks, sandbags along the sides. 6.1 m wide, 14.6 m long, 3.05 m tall, long side along Z. Origin on the ground in the middle. |
+| `work_stand.glb` | 8,000 | Rolling steel maintenance stand for aircraft engines, with steps, rails and a platform 3.0 m up, a toolbox and an oil drum beside it, yellow paint mostly worn off. Origin on the ground in the middle. |
+
+### 2. Target, seen from high up
+
+| File | Triangles | Ask for |
+|---|---|---|
+| `cargo_ship.glb` | 25,000 | 1940s steam freighter, dark hull, rust, white superstructure in the middle, one funnel, four cargo holds with hatches, masts with loading booms. 110 m long, 15 m wide. Bow facing -Z. Origin at the waterline in the middle, hull reaching 5 m below it. No flag. |
+| `dock_crane.glb` | 12,000 | 1930s riveted steel harbor crane on four legs on rails, 24 m tall, jib 22 m long. The upper part that turns is its own node. Origin on the ground in the middle. |
+
+### 3. B-17 rooms (only needed when the B-17 gets more seats)
+
+The front, tail and turrets of the B-17 are still empty inside. The B-29's rooms are all filled.
+
+| File | Triangles | Ask for |
+|---|---|---|
+| `B17-nose.glb` | 120,000 | B-17G nose compartment for the bombardier and navigator, 2.0 m long. Origin on the floor, in the middle, at the back wall; the room runs toward -Z. Wooden floor. Bombardier's small seat and a Norden bombsight at the front (eyepiece as its own node), bomb control panel on the left wall with switches and a bomb release lever (own node), chin turret control yoke that swings away to the right (own node). Navigator's desk with a map, dividers and lamp on the left at the back, stool, drift meter, compass, ammo boxes and oxygen hoses. Room to walk down the middle, 0.45 m wide. The hull is round and narrows to the front: nothing may be further from the center line than 0.85 m at the back wall and 0.55 m at the front end, measured 0.6 m above the floor, and 0.55 m and 0.35 m at floor level. Nothing taller than 1.45 m at the back and 1.0 m at the front. Leave the front end open. |
+| `B17-tail.glb` | 60,000 | B-17G tail gunner's position (Cheyenne turret), 1.9 m long. Origin on the floor, in the middle, at the front end; the gunner faces +Z, to the rear. Bicycle style seat, two padded knee rests, twin .50 caliber gun grips with a reflector sight (guns and sight as one node that turns and tilts at the gun mount), armor plate, ammo boxes and feed chutes along both sides, oxygen regulator and hose. Nothing further from the center line than 0.45 m, nothing taller than 1.2 m. |
+
+For the turrets, update the two you already made:
+
+> Update ball_turret.glb and top_turret.glb. Keep the look and size. Move each moving node's origin onto its hinge: Ball in ball_turret, Crown in top_turret, and make both guns one node that tilts. Give both the same textured paint as B17-flightdeck.glb: ball turret in worn bare aluminum with olive bands, top turret in olive with clear glass between thin metal frames. Add the inside that the gunner sees: seat, foot rests, hand grips with triggers and gun sight. Stay under 40,000 triangles each.
 
 ### Crewman, if you want a better one
 
