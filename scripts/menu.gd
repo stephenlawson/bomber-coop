@@ -18,6 +18,7 @@ var _plane := OptionButton.new()
 var _ai := OptionButton.new()
 var _foes := OptionButton.new()
 var _marks := OptionButton.new()
+var _reach := OptionButton.new()
 var _buttons: Array[Button] = []
 
 
@@ -33,11 +34,11 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 380
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 	box.add_child(_label("BOMBER CO-OP", 40, Color(0.93, 0.90, 0.80)))
 	box.add_child(_label("Working title. Early prototype.", 16, Color(0.7, 0.69, 0.6)))
-	box.add_child(_gap(18))
+	box.add_child(_gap(6))
 	box.add_child(_label("Your name", 15, Color(0.75, 0.74, 0.65)))
 	_name.text = Args.text("name", "Airman")
 	_name.max_length = 16
@@ -68,10 +69,15 @@ func _ready() -> void:
 	_marks.tooltip_text = "Only for you, also when you join a friend. M switches it during the flight."
 	_marks.item_selected.connect(func(which: int) -> void: marks_picked.emit(which == 0))
 	box.add_child(_marks)
+	_reach.add_item("Friends join over the internet")
+	_reach.add_item("Friends join by Wi-Fi or Tailscale only")
+	_reach.custom_minimum_size.y = 42
+	_reach.tooltip_text = "Over the internet: asks your router to let friends in while you host, and closes it again when you quit. Press C in the plane for the address to send them."
+	box.add_child(_reach)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
-	_address.placeholder_text = "for example 192.168.1.20"
+	_address.placeholder_text = "the host finds it with C"
 	_address.text_submitted.connect(func(_t: String) -> void: _join())
 	box.add_child(_address)
 	box.add_child(_button("Join a flight", _join))
@@ -103,6 +109,11 @@ func show_marks(yes: bool) -> void:
 ## 0 to 2, or -1 for none.
 func ai_skill() -> int:
 	return _ai.selected if _ai.selected < 3 else -1
+
+
+## Whether the host wants the router opened for friends elsewhere.
+func for_internet() -> bool:
+	return _reach.selected == 0
 
 
 ## How many fighters come, compared with normal.

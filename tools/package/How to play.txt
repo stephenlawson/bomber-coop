@@ -7,18 +7,21 @@ START
   Nothing needs to be installed.
 
 JOIN A FRIEND
-  Over the internet:
-  1. Install Tailscale (free, https://tailscale.com) and sign in.
-  2. Open the link the host sent you to share their PC, and accept it.
-  3. In the game, type the host's Tailscale address (it starts with 100.)
-     and pick "Join a flight".
-  On the same Wi-Fi: no Tailscale. Type the host's local address instead,
-  for example 192.168.1.20.
+  Type the address the host sent you and pick "Join a flight".
 
 HOST A FLIGHT
-  1. Pick "Host a flight". If Windows asks about network access, allow it.
-  2. Give your friends your address. Up to 6 people can play.
+  1. Turn off any VPN.
+  2. Pick "Host a flight". If Windows asks about network access, allow it.
+  3. In the plane, press C. It shows the address to send your friends.
+     Up to 6 people can play.
   If you quit, the flight ends for everyone.
+
+  If C says friends cannot get in over the internet, do one of these:
+  - Turn on UPnP in your router's settings, then host again.
+  - Forward UDP port 24545 to your PC in your router's settings. Friends
+    then use the address that a "what is my IP" site shows you.
+  - Use Tailscale (free, https://tailscale.com). You and your friends install
+    it, you share your PC with them, and they join at your Tailscale address.
 
 Everyone needs the same version. Yours is at the top of this file.
 

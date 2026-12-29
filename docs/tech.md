@@ -75,6 +75,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - E picks the seat or passage you look at most directly, out of those within reach (`choices` in `scripts/game.gd`).
 - Wear on the wings and tail, fuel and leaks are in `scripts/damage.gd`. The host works them out and sends them with every battle update. How hard each hit is stands at the top of `scripts/combat.gd`, and what torn wings do to the handling is in `FlightModel.step`.
 - Who gets a turret is decided by `who_aims` in `scripts/hull.gd`, the same way on every PC: whoever shoots, then whoever picked just that turret with Q, then the turret's `order`.
+- `scripts/way_in.gd` asks the host's router for a way in (UPnP) on a separate thread, on each real network card so a VPN cannot swallow the question. It lists the addresses for the crew table. In tests, `--host --internet` does the same and prints the result.
 - Guns marked `loose` (the B-17's side guns) have no cutoff. Their rounds are checked against the plane's real model (`own_hit`), and the gunner's PC reports hits to the host. AI gunners hold their fire there.
 - Smoke, tracers and flak are drawn outside the hull only: `shaders/outside_only.gdshaderinc` drops every pixel inside the skin, whose shape `hull.gd` hands to the shaders at the start.
 - Every turret knows which directions point at its own plane or a gunner's dome, and rides over them (`keep_clear` in `scripts/hull.gd`).

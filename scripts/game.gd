@@ -30,6 +30,7 @@ var camera_taken := false       # set by the screenshot test
 var marks_fighters := true           # frames and arrows that show where they are
 var _camera := Camera3D.new()
 var _menu: Menu
+var way_in: WayIn             # only on the host
 var _hud: Hud
 var _papers := CanvasLayer.new()    # the chart and the typed sheets
 var _chart: Chart
@@ -101,7 +102,9 @@ func _ready() -> void:
 		add_child(_sound)
 	_my_name = Args.text("name", "Airman")
 	if Args.has("host"):
-		Net.host(int(Args.number("port", Net.DEFAULT_PORT)))
+		var port := int(Args.number("port", Net.DEFAULT_PORT))
+		if Net.host(port) and (Args.has("internet") or Args.has("way-in")):
+			_find_way_in(Args.has("internet"), port)
 	elif Args.has("join"):
 		Net.join(Args.text("join"), int(Args.number("port", Net.DEFAULT_PORT)))
 	elif Args.has("solo"):
@@ -151,8 +154,10 @@ func _open_menu(message := "") -> void:
 	_menu.say(message)
 	_menu.host_pressed.connect(func(player: String) -> void:
 		_my_name = player
+		var internet := _menu.for_internet()
 		_read_menu()
-		Net.host())
+		if Net.host():
+			_find_way_in(internet, Net.DEFAULT_PORT))
 	_menu.plane_picked.connect(_use_plane)
 	_menu.show_marks(marks_fighters)
 	_menu.marks_picked.connect(func(yes: bool) -> void:
@@ -167,6 +172,19 @@ func _open_menu(message := "") -> void:
 		_my_name = player
 		_read_menu()
 		_on_started())
+
+
+## Lists the addresses friends can use, and opens the router if the host wants that.
+func _find_way_in(internet: bool, port: int) -> void:
+	way_in = WayIn.new()
+	add_child(way_in)
+	way_in.done.connect(func(note: String) -> void:
+		if _hud:
+			_hud.notice(note)
+		if Args.has("internet"):
+			print(note, "\n", way_in.lines()))
+	if internet:
+		way_in.open(port)
 
 
 func _read_menu() -> void:
@@ -654,6 +672,8 @@ func _crew_table() -> String:
 	for id: int in crew:
 		if seats.find_key(id) == null and id != Net.my_id():
 			out += "     On their feet:  %s\n" % _who(id)
+	if way_in:
+		out += "\n" + way_in.lines()
 	return out + "\nPress a number to change places.  C closes this"
 
 

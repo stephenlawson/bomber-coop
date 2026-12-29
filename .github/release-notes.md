@@ -12,14 +12,20 @@ To try it alone, pick **Fly without other players**. AI crewmates take the other
 
 ## Join a friend
 
-1. Install [Tailscale](https://tailscale.com/download) (free) and sign in. Skip this if you are on the same Wi-Fi.
-2. Open the link the host sent you to share their PC, and accept it.
-3. In the game, type the host's address (with Tailscale it starts with `100.`) and pick **Join a flight**.
+Type the address the host sent you under **Host's address** and pick **Join a flight**. There is nothing else to set up.
 
 ## Host
 
-1. In Tailscale's [list of machines](https://login.tailscale.com/admin/machines), share your PC with each friend.
-2. In the game, pick **Host a flight**. If Windows asks about network access, allow it.
-3. Send your friends your PC's Tailscale address. Up to 6 people can play.
+1. Turn off any VPN.
+2. Pick **Host a flight**. If Windows asks about network access, allow it.
+3. In the plane, press **C**. It shows the address to send your friends. Up to 6 people can play.
+
+The game asks your router to let friends in, and closes the way in again when you quit. If C says that did not work, do one of these:
+
+- **Turn on UPnP** in your router's settings, then host again.
+- **Forward UDP port 24545** to your PC in your router's settings. Friends then use the address that a "what is my IP" site shows you.
+- **Use [Tailscale](https://tailscale.com/download)** (free). You and your friends install it, you share your PC with them, and they join at your Tailscale address.
+
+Only the host ever needs to do any of this, except with Tailscale.
 
 Everyone needs the same version. Yours is at the top of `How to play.txt`.

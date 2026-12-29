@@ -48,11 +48,11 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 
 1. Clone this repo.
 2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.
-3. One person picks **Host a flight**. The others type the host's address and pick **Join a flight**.
+3. One person picks **Host a flight** and presses C in the plane for the address. The others type it and pick **Join a flight**.
 
 **Alone:** pick **Fly without other players**. The AI crew takes the other seats, see below.
 
-**Playing over the internet:** the easiest free way is [Tailscale](https://tailscale.com/). Everyone installs it, the host shares their PC, and friends join using the host's Tailscale address. Without it, the host must forward UDP port 24545 on their router. Windows may ask the host to allow the game or Godot through the firewall.
+**Playing over the internet:** the game asks the host's router to let friends in (UPnP, UDP port 24545) and closes it again when the host quits. In the plane, C shows the address to send. If the router does not play along, C says why, and the [release page](https://github.com/stephenlawson/bomber-coop/releases/latest) lists three ways around it. A VPN on the host's PC gets in the way.
 
 | Key | Walking | Flying |
 |---|---|---|
