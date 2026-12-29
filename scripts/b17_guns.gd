@@ -1,6 +1,6 @@
 class_name B17Guns
 extends Node3D
-## Builds the B-17's turrets, guns, nose and tail room. They follow the B-17G:
+## Builds the B-17's turrets, guns, nose glass and tail room. b17_nose.gd does the room behind the glass. They follow the B-17G:
 ## Sperry top and ball turrets, Bendix chin turret, and the early tail with its
 ## two-gun stinger. The parts that move hang from the hull's pivots, and hull.gd
 ## turns those.
@@ -41,9 +41,7 @@ func build() -> void:
 	_add_ball()
 	_add_chin()
 	_add_nose_glass()
-	_add_nose_room()
 	_add_star_dome()
-	_add_cheek_guns()
 	_add_tail()
 	var skin := Node3D.new()
 	add_child(skin)
@@ -62,7 +60,6 @@ func _setup_materials() -> void:
 	_outer.material("ball", Materials.painted(Color(0.56, 0.565, 0.56), 0.20, 0.18, 0.56))
 	_outer.material("shade", Materials.painted(Color(0.30, 0.33, 0.23), 0.06, 0.05, 0.75))
 	_outer.material("lining", Materials.painted(Color(0.60, 0.62, 0.50), 0.08, 0.05, 0.75))
-	_inner.material("chute", Materials.painted(Color(0.30, 0.30, 0.28), 0.15, 0.55, 0.45))
 	_outer.material("trim", Materials.painted(Color(0.40, 0.41, 0.33), 0.35, 0.35, 0.55))
 	_outer.material("boot", Materials.painted(Color(0.115, 0.118, 0.080), 0.0, 0.0, 0.95))
 	_outer.material("dark", Materials.painted(Color(0.055, 0.055, 0.055), 0.0, 0.0, 0.85))
@@ -660,71 +657,10 @@ func _add_aiming_window(middle: Vector3, way: Vector3, up: Vector3) -> void:
 				_outer.bar("trim", strip[i], strip[i + 1], 0.020, 0.007, out)
 
 
-## What shows through the glass: the bombardier's corner and the navigator's table.
-func _add_nose_room() -> void:
-	var back := -9.74
-	var z := back
-	while z > NOSE_BACK + 0.05:
-		var next := maxf(z - 0.24, NOSE_BACK)
-		var half := minf(_hull._half_width(NOSE_FLOOR, z), _hull._half_width(NOSE_FLOOR, next))
-		_inner.box("wood", Vector3(0, NOSE_FLOOR - 0.02, (z + next) * 0.5), Vector3(half * 2.0, 0.04, z - next - 0.004))
-		z = next
-	for x: float in [-0.24, 0.24]:
-		_inner.box("alloy", Vector3(x, NOSE_FLOOR + 0.002, (back + NOSE_BACK) * 0.5), Vector3(0.03, 0.006, back - NOSE_BACK - 0.05))
-	for rib: float in [-9.95, -10.33, -11.02, NOSE_BACK + 0.03]:
-		var inset := 0.085 if rib == -11.02 else 0.030      # clear of the cheek windows' bulge
-		for i in Hull.SIDES:
-			var a0 := i * TAU / Hull.SIDES - PI
-			var a1 := a0 + TAU / Hull.SIDES
-			if _hull.skin(rib, a0).y > NOSE_FLOOR and not _hull.is_window(rib, (a0 + a1) * 0.5):
-				_inner.bar("frame", _hull.skin(rib, a0, inset), _hull.skin(rib, a1, inset), 0.035, 0.05, Vector3(sin(a0), cos(a0), 0))
-	for degrees: float in [0.0, 22.0, 42.0, 62.0, 112.0]:
-		for side: float in [-1.0, 1.0]:
-			var a := deg_to_rad(degrees * side)
-			z = back
-			while z > NOSE_BACK + 0.05:
-				var next := maxf(z - 0.2, NOSE_BACK)
-				if not _hull.is_window(z, a) and not _hull.is_window(next, a):
-					_inner.bar("frame", _hull.skin(z, a, 0.022), _hull.skin(next, a, 0.022), 0.022, 0.022, Vector3(sin(a), cos(a), 0))
-				z = next
-	# The hatch at the back, on the way up to the cockpit.
-	_inner.box("olive", Vector3(0.30, 0.10, back - 0.035), Vector3(0.50, 1.02, 0.02))
-	for x: float in [0.04, 0.56]:
-		_inner.box("frame", Vector3(x, 0.10, back - 0.045), Vector3(0.04, 1.06, 0.04))
-	_inner.box("frame", Vector3(0.30, 0.63, back - 0.045), Vector3(0.56, 0.04, 0.04))
-	_inner.tube("steel", Vector3(0.12, 0.10, back - 0.05), Vector3(0.12, 0.10, back - 0.10), 0.012)
-	_hull._prop("b17_nose", Vector3(0, NOSE_FLOOR, NOSE_ROOM), Basis.IDENTITY, 0.95)
-
-
-## A gun in the window on either side of the nose. They are only there to be seen:
-## the bombardier has the far better chin turret.
-func _add_cheek_guns() -> void:
-	for side: float in [-1.0, 1.0]:
-		var at := HullB17.CHEEK_GUN * Vector3(side, 1, 1)
-		var turn := Basis.from_euler(Vector3(0, -0.52 * side, 0))
-		_hull._prop("waist_gun_top", at + turn * Vector3(0, -Hull.GUN_TILTS_AT, 0.25), turn * Basis(Vector3.UP, PI))
-		var way := Vector3(sin(0.52) * side, 0.0, -cos(0.52))
-		# Its ammunition comes up from a box on the wall through a bendy metal chute.
-		var box := _hull.skin(-10.90, 1.86 * side, 0.12)
-		_inner.box("olive", box, Vector3(0.12, 0.17, 0.24))
-		_inner.box("frame", box + Vector3(0, 0.088, 0), Vector3(0.128, 0.010, 0.248))
-		_inner.box("steel", box + Vector3(-0.063 * side, 0.060, 0), Vector3(0.006, 0.034, 0.030))
-		var from := box + Vector3(0, 0.09, -0.04)
-		var to := at + turn * Vector3(-0.060 * side, -0.005, 0.24)
-		var before := from
-		for i in range(1, 23):
-			var t := i / 22.0
-			var here := from.bezier_interpolate(from + Vector3(-0.10 * side, 0.20, 0.0), to + turn * Vector3(-0.17 * side, -0.02, 0.02), to, t)
-			_inner.bar("chute", before, here + (here - before) * 0.15, 0.088, 0.026 if i % 2 else 0.022, turn * Vector3(-side, 0.35, 0))
-			before = here
-		_outer.ball("steel", at, Vector3.ONE * 0.105)
-		_outer.tube("steel", at - way * 0.028, at + way * 0.028, 0.066, 0.060, 28)
-
-
 ## The clear bubble the navigator took star sights from.
 func _add_star_dome() -> void:
 	var middle := Vector3(0, 1.165, -10.672)
-	var turn := Basis(Vector3.RIGHT, 0.25)      # the nose slopes down here
+	var turn := Basis(Vector3.RIGHT, -0.24)     # the nose slopes down here
 	var rows: Array[PackedVector3Array] = []
 	for r in 13:
 		var a := r / 12.0 * PI * 0.5
@@ -734,8 +670,16 @@ func _add_star_dome() -> void:
 			row.append(middle + turn * Vector3(sin(b) * sin(a) * 0.205, cos(a) * 0.165, cos(b) * sin(a) * 0.205))
 		rows.append(row)
 	_surface("glass", rows)
-	_outer.tube("drab", middle - turn.y * 0.06, middle + turn.y * 0.004, 0.232, 0.214, 48)
-	_outer.tube("dark", middle - turn.y * 0.02, middle + turn.y * 0.006, 0.200, -1.0, 48)
+	# Its rim. The middle is open: the skin has a hole there.
+	var rim: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(0.232, -0.06), Vector2(0.216, 0.0), Vector2(0.210, 0.005), Vector2(0.194, 0.004), Vector2(0.190, -0.055)]:
+		var row := PackedVector3Array()
+		for i in 48:
+			var b := i * TAU / 48.0
+			row.append(middle + turn * Vector3(sin(b) * step.x, step.y, cos(b) * step.x))
+		rim.append(row)
+	rim.reverse()
+	_surface("drab", rim)
 
 
 # --- tail ---------------------------------------------------------------------------

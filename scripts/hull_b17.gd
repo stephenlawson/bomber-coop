@@ -29,7 +29,6 @@ const TAIL_END := 9.98         # as far back as you can crawl
 const TAIL_SIGHT := Vector3(0.0, 0.535, 10.985)   # where the tail gunner's sight hinges, outside the rear window
 const TAIL_RING := 0.056       # the middle of its ring is this far above
 const TAIL_EYE := 0.52         # and the gunner's eyes this far in front of that
-const CHEEK_GUN := Vector3(0.955, 0.285, -11.23)  # where the right one comes out of its window
 const HATCH := Vector3(0.0, DECK, -7.97)         # down to the nose
 const TOP_GUNS := Vector3(0.0, 2.126, -7.38)     # where the turrets' guns tilt
 const CHIN_GUNS := Vector3(0.0, -1.10, -10.52)
@@ -41,7 +40,7 @@ const BAY := (COCKPIT_WALL + RADIO_WALL) * 0.5      # the middle of the bomb bay
 const BAY_LONG := 2.60
 const BAY_WIDE := 0.66         # how far round the belly each door reaches, in radians
 const NAVIGATOR := Vector3(0.05, -0.70, -10.0)
-const SIGHT_SOCKET := Vector3(-0.20, NOSE_FLOOR + 0.06, -11.28)     # the arm of the bombardier's sight
+const SIGHT_SOCKET := Vector3(-0.20, NOSE_FLOOR + B17Nose.PLATE + 0.06, -11.28)     # the arm of the bombardier's sight
 const SIGHT_ARM: Array[float] = [0.60, 0.62]
 const HOLE := 0.60             # half the width of the top turret's opening in the roof
 
@@ -49,6 +48,7 @@ var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
 var _controls: Dictionary = {}     # wheels and throttles
 var _horizons: Array[MeshInstance3D] = []
 var _gear: B17Gear
+var _nose := B17Nose.new(self)
 var _step: Node3D              # the top gunner stands on it
 var _engine_health := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 
@@ -135,6 +135,14 @@ static func _ramp(z: float) -> float:
 	return lerpf(FLOOR, DECK, clampf((RAMP_BACK - z) / (RAMP_BACK - RAMP_FRONT), 0.0, 1.0))
 
 
+## The nose has a finer table of its shape, for the bulged gun windows.
+func skin(z: float, angle: float, inset := 0.0) -> Vector3:
+	if not _nose.covers(z):
+		return super(z, angle, inset)
+	var far := _nose.reach(z, angle) - inset
+	return Vector3(sin(angle) * far, middle(z) + cos(angle) * far, z)
+
+
 ## The plank to the tail climbs, because the belly does.
 static func _crawlway(z: float) -> float:
 	return lerpf(-0.70, -0.40, (z - FLOOR_BACK) / (TAIL_WALL - FLOOR_BACK))
@@ -172,6 +180,7 @@ func _ready() -> void:
 	var guns := B17Guns.new(self)
 	add_child(guns)
 	guns.build()
+	_nose.build()
 	_kit.finish(self)
 	_add_lights()
 	_tuck_in(["prop_radio_desk", "canvas", "alloy", "wood", "frame", "b17_deck"], _racks)      # the racks for the fins of the lowest bombs
@@ -204,6 +213,8 @@ func _add_airframe() -> void:
 			var inside := Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58)
 			inside.shader = preload("res://shaders/hull_inside.gdshader")
 			inside.set_shader_parameter("glass_map", glass_map)
+			inside.set_shader_parameter("front_paint", B17Nose.DARK)
+			inside.set_shader_parameter("front_until", B17Nose.WALL)
 			_second_look(part, inside, 1)
 			var window := Vector4(WINDOW.x, WINDOW.y, WINDOW.z * 0.5, WINDOW.w * 0.5)
 			var under_turret := Vector3(TOP_GUNS.z, HOLE, 1.0)

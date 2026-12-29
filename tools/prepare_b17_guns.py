@@ -23,7 +23,11 @@ def wanted(title, node, look, corners):
         # The column would stand in the cockpit, and build_b17_turrets.py makes the dome.
         return node not in ("Column", "Crown") and low > 0.78
     if title == "B17-nose":
-        return node != "Deck"              # the plane has a floor, cut to its own shape
+        # b17_nose.gd builds the floor, table, seats, oxygen and the arm of the yoke.
+        # The switchboard has its own file, without its legs, and hangs on the wall.
+        if node in ("Switchboard", "BombRelease"):
+            return low > 0.52 and look not in ("copper", "rubber")
+        return node not in ("Deck", "NavTable", "TableSupport", "Seat", "Oxygen", "ChinMount")
     if title == "B17-tail" and node == "Armor":
         return False                       # it would stand outside; b17_tail_room.gd makes the plate
     if title == "B17-tail" and node == "Guns":
@@ -32,11 +36,14 @@ def wanted(title, node, look, corners):
     return True
 
 
-def convert(path, ours, guns=None):
-    """guns: True for only the guns, which swing by themselves, and False for the rest."""
+def convert(path, ours, guns=None, only=None, but=()):
+    """guns: True for only the guns, which swing by themselves, and False for the rest.
+    only and but: names of parts to take or leave out."""
     shapes = {}
     for node, look, points, normals, uvs, index in Glb(path).parts(lambda p, w: p):
         if guns is not None and guns != (node == "Guns"):
+            continue
+        if only and node not in only or node in but:
             continue
         shapes.setdefault("prop_" + look, Shape()).add(points, normals, [(0.0, 0.0)] * len(points), index,
                                                        lambda t: wanted(path.stem, node, look, t))
@@ -45,7 +52,10 @@ def convert(path, ours, guns=None):
 
 if __name__ == "__main__":
     find = lambda title: next(Path(sys.argv[1]).rglob(title + ".glb"))
-    convert(find("B17-nose"), "b17_nose")
+    panel = ("Switchboard", "BombRelease")
+    convert(find("B17-nose"), "b17_nose", but=panel + ("DriftMeter",))
+    convert(find("B17-nose"), "b17_nose_panel", only=panel)
+    convert(find("B17-nose"), "b17_nose_drift", only=("DriftMeter",))
     for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-tail", "b17_tail")):
         convert(find(title), ours, False)
         convert(find(title), ours + "_guns", True)
