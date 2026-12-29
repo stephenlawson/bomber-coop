@@ -12,6 +12,10 @@ var holding := false    # hands on a gun at the window, which is higher
 
 var cramped := false    # legs stretched out, where the seat is close to the floor
 
+var down := false       # passed out, flat on the back
+var dressed := false    # a bandage round the arm
+
+var _bandage: Node3D
 var _body: Node3D
 var _bones: Skeleton3D
 var _head := Node3D.new()
@@ -29,6 +33,7 @@ func _ready() -> void:
 	neck.add_child(_head)
 	_head.add_child(Models.make("airman_head"))
 	_add_hose()
+	_add_bandage()
 
 	var label := Label3D.new()
 	label.text = title
@@ -55,6 +60,15 @@ func _add_hose() -> void:
 	kit.finish(_head)
 
 
+func _add_bandage() -> void:
+	var arm := BoneAttachment3D.new()
+	arm.bone_name = "elbow_l"
+	_bones.add_child(arm)
+	_bandage = Node3D.new()
+	_bandage.visible = false
+	arm.add_child(_bandage)
+
+
 func _turn(bone: String, turn: Basis) -> void:
 	_bones.set_bone_pose_rotation(_bones.find_bone(bone), turn.get_rotation_quaternion())
 
@@ -75,6 +89,10 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_body.position = Vector3(0, 0.16, 0) + Basis(Vector3.UP, body) * Vector3(0, 0, 1.35)
 		_head.rotation = Vector3(1.0 + clampf(pitch, -0.6, 0.4), 0, 0)
 		_stride += delta * speed * 2.5
+	_bandage.visible = dressed
+	if down:
+		_lie(crawl)
+		return
 	_turn("trunk", Basis(Vector3.RIGHT, 0.08 if seated else -0.05 * _pace))
 	for side: float in [-1.0, 1.0]:
 		var key := "l" if side < 0.0 else "r"
@@ -110,3 +128,18 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and seated else Basis.IDENTITY
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
+
+
+## Out cold along the aisle, limp and not quite straight.
+func _lie(crawl: bool) -> void:
+	_body.rotation = Vector3(-PI * 0.5 if crawl else PI * 0.5, 0.0, 0.0)
+	_body.position = Vector3(0.0, 0.14, 0.9 if crawl else -0.9)
+	_head.rotation = Vector3(0.1, 0.55, 0.0)
+	_turn("trunk", Basis(Vector3.BACK, 0.06))
+	for side: float in [-1.0, 1.0]:
+		var key := "l" if side < 0.0 else "r"
+		_turn("hip_" + key, Basis(Vector3.BACK, 0.10 * side) * Basis(Vector3.RIGHT, 0.10 if side < 0.0 else 0.42))
+		_turn("knee_" + key, Basis(Vector3.RIGHT, -0.12 if side < 0.0 else -0.85))
+		var lower := Basis(Vector3.BACK, -ARM_DROP * side * (0.75 if side < 0.0 else 0.95))
+		_turn("shoulder_" + key, Basis(Vector3.RIGHT, 0.0) * lower)
+		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, 0.15 if side < 0.0 else 1.1) * lower)

@@ -135,7 +135,7 @@ func _mend(delta: float) -> void:
 	for i in 4:
 		if engines[i] < engines[worst]:
 			worst = i
-	engines[worst] = minf(1.0, engines[worst] + 0.012 * delta)
+	engines[worst] = minf(1.0, engines[worst] + 0.012 * delta * game.wounds.strength(game.seats.engineer))
 
 
 ## They give up when the plane is nearly home.
@@ -499,6 +499,8 @@ func _stopped(from: Vector3, to: Vector3, kind: int) -> bool:
 			if where != null:
 				if Net.is_host():
 					_take_hit(box.part, where)
+					if box.part == "body":
+						game.wounds.pierce(where, b - a, randf_range(16.0, 38.0))
 				return true
 		return false
 	for number: int in fighters:

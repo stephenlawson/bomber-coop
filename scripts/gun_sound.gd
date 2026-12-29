@@ -16,6 +16,8 @@ static func prepare() -> void:
 	boom()
 	flak(true)
 	flak(false)
+	body()
+	heart()
 	for i in 4:
 		strike(i)
 
@@ -63,6 +65,32 @@ static func boom() -> AudioStreamWAV:
 			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
 			lower += (low - lower) * 0.06
 			out.append((low * 1.2 * exp(-t * 7.0) + lower * 7.0 * exp(-t * 2.6)) * minf(1.0, t * 90.0))
+		return _wav(out, false))
+
+
+## Something hits a person: a dull thud in thick clothing.
+static func body() -> AudioStreamWAV:
+	return _once("body", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 71
+		var out := PackedFloat32Array()
+		var low := 0.0
+		for i in int(RATE * 0.30):
+			var t := float(i) / RATE
+			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
+			out.append((low * 2.4 * exp(-t * 34.0) + sin(TAU * (96.0 - 90.0 * t) * t) * exp(-t * 22.0) * 0.9) * minf(1.0, t * 700.0))
+		return _wav(out, false))
+
+
+## Two beats, felt more than heard.
+static func heart() -> AudioStreamWAV:
+	return _once("heart", func() -> AudioStreamWAV:
+		var out := PackedFloat32Array()
+		for i in int(RATE * 0.42):
+			var t := float(i) / RATE
+			var v := sin(TAU * 52.0 * t) * exp(-t * 26.0) * minf(1.0, t * 120.0)
+			var late := maxf(t - 0.19, 0.0)
+			out.append(v + sin(TAU * 60.0 * late) * exp(-late * 30.0) * minf(1.0, late * 120.0) * 0.7)
 		return _wav(out, false))
 
 

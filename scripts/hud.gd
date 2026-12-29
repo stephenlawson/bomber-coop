@@ -7,6 +7,7 @@ var _debug := Label.new()
 var _notice := Label.new()
 var _task := Label.new()
 var _corner := Label.new()
+var _crew := Label.new()
 var _notice_left := 0.0
 
 
@@ -24,6 +25,9 @@ func _ready() -> void:
 	_corner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_style(_crew, 17, HORIZONTAL_ALIGNMENT_RIGHT)
+	_crew.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 24)
+	_crew.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_debug.position = Vector2(28, 62)
 	_debug.visible = Args.has("debug")
 	_style(_notice, 20, HORIZONTAL_ALIGNMENT_CENTER)
@@ -62,6 +66,11 @@ func notice(text: String) -> void:
 ## The current step of the mission.
 func task(text: String) -> void:
 	_task.text = text
+
+
+## Crewmates who need help.
+func crew(text: String) -> void:
+	_crew.text = text
 
 
 ## A hint that stays clear of the chart.

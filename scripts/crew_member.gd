@@ -24,6 +24,9 @@ var wish := Vector2.ZERO  # x right, y forward
 var hurrying := false
 var firing := false        # holding the trigger
 var fell_count := 0
+var down := false          # passed out, on the floor
+var dressed := false       # wears a bandage
+var pace := 1.0            # slower when hurt
 
 var _buffer := SnapshotBuffer.new()
 var _previous := Vector3.ZERO
@@ -93,6 +96,19 @@ func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
 		_buffer.push(sent_at, data, Net.now())
 
 
+## Passes out, or wakes up again.
+func set_down(yes: bool) -> void:
+	if yes == down:
+		return
+	var eyes := eye_transform().origin
+	down = yes
+	firing = false
+	wish = Vector2.ZERO
+	if is_me:
+		_ease = 1.0
+		_ease_from = eyes - _eye_spot()
+
+
 ## Takes a seat, or gets up if the name is empty.
 func set_station(which: String) -> void:
 	if which == station:
@@ -139,6 +155,7 @@ func _physics_process(delta: float) -> void:
 		return
 	position = _current
 	var speed := CRAWL_SPEED if crawling else (HURRY_SPEED if hurrying else WALK_SPEED)
+	speed *= 0.0 if down else pace
 	var want := Basis(Vector3.UP, look_yaw) * Vector3(wish.x, 0, -wish.y).limit_length() * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 14.0 * delta)
@@ -187,6 +204,8 @@ func update_shown(delta: float) -> void:
 		_avatar.aiming = seated and hull.stations[station].has("turrets")
 		_avatar.cramped = seated and hull.stations[station].get("cramped", false)
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
+		_avatar.down = down
+		_avatar.dressed = dressed
 		_avatar.animate(look_yaw, look_pitch, body, seated, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
@@ -198,9 +217,11 @@ func shown_position() -> Vector3:
 func _eye_spot() -> Vector3:
 	if seated:
 		return hull.eye(station, Vector2(look_yaw, look_pitch))
+	if down:
+		return _shown + Vector3(0, 0.24, 0)
 	return _shown + Vector3(0, CRAWL_EYE if crawling else EYE, 0)
 
 
 func eye_transform() -> Transform3D:
-	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0))
+	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0.9 if down else 0.0))
 	return Transform3D(turn, _eye_spot() + _ease_from * smoothstep(0.0, 1.0, _ease))

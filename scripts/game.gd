@@ -14,6 +14,7 @@ var outside := OutsideWorld.new()
 var combat := Combat.new()
 var mission := Mission.new()
 var flak := Flak.new()
+var wounds := Wounds.new()
 var sight := BombSight.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
@@ -57,6 +58,9 @@ func _ready() -> void:
 	flak.name = "Flak"
 	flak.game = self
 	add_child(flak)
+	wounds.name = "Wounds"
+	wounds.game = self
+	add_child(wounds)
 	sight.game = self
 	add_child(sight)
 	add_child(_papers)
@@ -240,18 +244,19 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack())
 		roster_changed.rpc(roster))
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
 		flight.begin(FlightState.unpack(state))
 		combat.kills = kills
 		mission.apply(mission_state)
+		wounds.apply(hurt)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -272,6 +277,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 				_hud.notice("Someone left the plane")
 			crew[id].queue_free()
 			crew.erase(id)
+			wounds.forget(id)
 	for id: int in roster:
 		if not crew.has(id):
 			var member := CrewMember.new()
@@ -281,6 +287,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 			if _hud and id != Net.my_id():
 				_hud.notice("%s is aboard" % roster[id])
 	_refresh_seats()
+	wounds.show_all()
 
 
 # --- seats -----------------------------------------------------------------
@@ -290,7 +297,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 func ask_for_seat(station: String) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
-		if not Net.is_host() or not roster.has(sender):
+		if not Net.is_host() or not roster.has(sender) or wounds.down(sender):
 			return
 		if station == "" or (hull.stations.has(station) and not seats.has(station)):
 			_give_seat(sender, station))
@@ -382,10 +389,24 @@ func _physics_process(delta: float) -> void:
 	var mine := me()
 	if mine == null:
 		return
-	if bot:
-		bot.drive(mine, delta)
+	if wounds.down(mine.id):
+		mine.wish = Vector2.ZERO
+		mine.firing = false
+		wounds.hold(false)
 	else:
-		_read_controls(mine)
+		if bot:
+			bot.drive(mine, delta)
+		else:
+			_read_controls(mine)
+		if wounds.busy():
+			mine.wish = Vector2.ZERO
+			mine.firing = false
+			if mine.station == "pilot":
+				flight.stick = Vector2.ZERO
+				flight.throttle_change = 0.0
+		elif mine.station == "pilot":
+			flight.stick *= lerpf(0.55, 1.0, wounds.strength(mine.id))
+		wounds.sway(mine, delta)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
@@ -401,6 +422,7 @@ func _process(delta: float) -> void:
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
 	combat.update(delta)
+	wounds.update(delta)
 	flight.engines = combat.engines
 	_check_ground()
 	if _sound:
@@ -451,6 +473,7 @@ func _read_controls(mine: CrewMember) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
+	wounds.hold(active and _key(KEY_H) > 0.0)
 	mine.firing = active and mine.seated and not sight.open and hull.stations[mine.station].has("turrets") \
 		and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if mine.station == "pilot":
@@ -503,6 +526,8 @@ func use_passage(mine: CrewMember) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	var mine := me()
 	if mine == null or bot:
+		return
+	if wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G]):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
 		sight.move(event.screen_relative)
@@ -638,6 +663,7 @@ func _update_hud(mine: CrewMember) -> void:
 			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
 	var chart_open := _chart != null and _chart.visible
 	_hud.corner("F fold the chart away\nE leave seat" if chart_open and not _report_open else "")
+	_hud.crew(wounds.crew_list())
 	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
 		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
@@ -645,6 +671,8 @@ func _update_hud(mine: CrewMember) -> void:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
+	elif wounds.prompt() != "":
+		_hud.prompt(wounds.prompt())
 	elif mine.seated:
 		_hud.prompt("Your guns cannot point there" if combat.blocked else "")
 	elif near_seat(mine) != "":
