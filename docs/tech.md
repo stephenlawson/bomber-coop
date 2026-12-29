@@ -106,7 +106,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Write simple bots for each seat early. They become the AI crew later.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
 - `python tests/net_test.py` flies six three-player sessions at once and takes about 40 seconds. One is a fight. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
-- `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome.
+- `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 

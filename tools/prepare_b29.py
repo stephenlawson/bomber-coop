@@ -21,6 +21,11 @@ CUT_FROM, CUT_LONG, CUT_SIZE = -15.0, 21.0, (4096, 1024)
 SHELL_END = -12.38          # the cockpit file's own walls are used up to here
 INSET = 0.988               # the cockpit sits just inside the skin
 SIDE_BLISTER, TOP_BLISTER, ASTRODOME = (0.11, 1.75, 0.40), (1.47, 0.33), (-8.70, 0.19)
+HEAD = (0.0, 0.87, 14.05)    # the tail gunner's head: his windows are drawn as seen from here
+TAIL_FROM, TAIL_END = 13.0, 14.85
+TAIL_CUT = (1024, 512)
+# His windows, as angles: left, right, down, up.
+TAIL_PANES = [(-2.05, -1.08, -0.44, 0.42), (-1.02, -0.55, -0.44, 0.44), (-0.49, 0.49, -0.35, 0.38), (0.55, 1.02, -0.44, 0.44), (1.08, 2.05, -0.44, 0.42)]
 TURRETS = {"upper_front": (1.17, -10.65), "lower_front": (-1.66, -10.50), "upper_back": (1.18, 3.17), "lower_back": (-0.54, 8.90)}
 
 
@@ -79,7 +84,7 @@ def add(shapes, name, triangles):
             s.uvs.append(tuple(round(v, 5) for v in uv))
 
 
-def rings(triangles, first, count):
+def rings(triangles, first, count, center=lambda z: CENTER):
     """Distance from the center line to the outermost surface, all around."""
     rows, reaching = [], [[] for _ in range(count)]
     for t in triangles:
@@ -94,7 +99,7 @@ def rings(triangles, first, count):
                 p, q = t[a], t[b]
                 if (p[2] - z) * (q[2] - z) < 0:
                     w = (z - p[2]) / (q[2] - p[2])
-                    hit.append((p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1]) - CENTER))
+                    hit.append((p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1]) - center(z)))
             if len(hit) == 2:
                 cuts.append(hit)
         row = []
@@ -116,6 +121,9 @@ def rings(triangles, first, count):
 def outside(folder, shapes):
     glb = Glb(folder / OUTSIDE)
     found = pieces(glb, lambda p, w: (-p[0], p[1] - 2.7 * w, -p[2]))
+    for p in found:
+        if p.high[2] > 9.5 and p.low[1] < 0.66:
+            p.__init__(p.material, [(deeper(a), b, c) for a, b, c in p.corners])
     hubs = [(x, y, z) for x, y, z in ((-4.27, -0.22, -8.99), (4.27, -0.22, -8.99), (-9.42, 0.44, -8.64), (9.42, 0.44, -8.64))]
     skin, left_out = [], collections.Counter()
     palette = glb.image(0).convert("RGB")
@@ -137,6 +145,10 @@ def outside(folder, shapes):
             if z > -14 and abs(x) < 1.0:
                 add(shapes, "b29_dome", roomier(p.triangles()) if z > 0 else p.triangles())
             continue
+        if 13.6 < p.low[2] and 0.70 < p.low[1] and p.high[1] < 1.1:      # the tail gunner's painted windows
+            continue
+        if p.low[2] > 14.7 and 0.4 < p.low[1] and p.high[1] < 0.70:     # the gun housing, out of his view
+            p.__init__(p.material, [((a[0], a[1] - 0.09, a[2]), b, c) for a, b, c in p.corners])
         why = drop(p, hubs)
         if why:
             left_out[why] += 1
@@ -166,6 +178,16 @@ def outside(folder, shapes):
                 # Hard paint edges turn blotchy as jpg.
                 image.save(TEXTURES / f"{name}.png") if key == "color" else image.save(TEXTURES / f"{name}.jpg", quality=92)
     return skin, hubs
+
+
+def deeper(p):
+    """The model's tail is too shallow for a seated man's legs, so its belly is
+    lowered a little. Nothing above the windows' lower edge moves."""
+    if p[2] < 9.5 or p[1] > 0.66:
+        return p
+    t = min(1.0, (p[2] - 9.5) / 3.5)
+    end = min(1.0, max(0.0, (p[2] - 13.4) / 0.9)) * min(1.0, (0.66 - p[1]) / 0.2)
+    return (p[0], 0.66 + (p[1] - 0.66) * (1.0 + 0.38 * t * t * (3 - 2 * t)) - 0.07 * end, p[2])
 
 
 def lift(triangles):
@@ -352,11 +374,96 @@ def cut_map(glass):
     return grown
 
 
+# --- the tail gunner's windows ----------------------------------------------
+
+def tail_center(z):
+    """The middle of the fuselage, which rises toward the tail."""
+    return CENTER + (0.62 - CENTER) * min(1.0, max(0.0, (z - 5.0) / 8.0))
+
+
+def seen(p):
+    """Left-right and up-down angle from the gunner's head. Straight back is 0."""
+    x, y, z = (a - b for a, b in zip(p, HEAD))
+    return math.atan2(x, z), math.atan2(y, math.hypot(x, z))
+
+
+def on_skin(skin, yaw, pitch):
+    """Where a look in this direction meets the skin, and the skin's normal."""
+    d = (math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+    best = None
+    for a, b, c in skin:
+        e, f = [q - p for p, q in zip(a, b)], [q - p for p, q in zip(a, c)]
+        h = (d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0])
+        det = sum(p * q for p, q in zip(e, h))
+        if abs(det) < 1e-12:
+            continue
+        s = [p - q for p, q in zip(HEAD, a)]
+        u = sum(p * q for p, q in zip(s, h)) / det
+        q = (s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0])
+        v = sum(p * k for p, k in zip(d, q)) / det
+        t = sum(p * k for p, k in zip(f, q)) / det
+        if u >= -1e-6 and v >= -1e-6 and u + v <= 1 + 1e-6 and t > 0.05 and (best is None or t < best[0]):
+            n = unit((e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]))
+            best = (t, n)
+    t, n = best
+    if sum(p * q for p, q in zip(n, d)) < 0:
+        n = tuple(-v for v in n)
+    return tuple(h + k * t for h, k in zip(HEAD, d)), n
+
+
+def tail_windows(skin, shapes):
+    """Cuts five windows where the model only had painted ones, somewhat taller
+    so there is something to see. Returns their outlines, for the frames."""
+    near = [tuple(c[0] for c in t) for t in skin if max(c[0][2] for c in t) > 13.2]
+    image = Image.new("L", TAIL_CUT, 0)
+    pen = ImageDraw.Draw(image)
+    outlines = []
+    for left, right, down, up in TAIL_PANES:
+        ring, r = [], 0.075
+        for cx, cy, start in ((right - r, up - r, 0), (left + r, up - r, 1), (left + r, down + r, 2), (right - r, down + r, 3)):
+            ring += [(cx + math.cos(a) * r, cy + math.sin(a) * r) for a in ((start + k / 6) * math.pi / 2 for k in range(7))]
+        smooth = []
+        for k, a in enumerate(ring):        # points along the straight edges too
+            b = ring[(k + 1) % len(ring)]
+            many = max(1, round(math.dist(a, b) / 0.06))
+            smooth += [(a[0] + (b[0] - a[0]) * i / many, a[1] + (b[1] - a[1]) * i / many) for i in range(many)]
+        pen.polygon([((a / math.tau + 0.5) * TAIL_CUT[0] * 1.0, (0.5 - b / math.pi) * TAIL_CUT[1]) for a, b in smooth], fill=255)
+        outlines.append([[round(v, 4) for v in on_skin(near, *a)[0]] for a in smooth])
+        # The pane itself, in rings from the middle out.
+        middle, glass = ((left + right) / 2, (up + down) / 2), []
+        rows = [[on_skin(near, middle[0] + (a[0] - middle[0]) * k / 5, middle[1] + (a[1] - middle[1]) * k / 5) for a in smooth] for k in range(6)]
+        for inner, outer in zip(rows, rows[1:]):
+            for i in range(len(smooth)):
+                n = (i + 1) % len(smooth)
+                for trio in ((inner[i], outer[i], outer[n]), (inner[i], outer[n], inner[n])):
+                    if len({t[0] for t in trio}) == 3:
+                        glass.append([(q, m, (0.0, 0.0)) for q, m in trio])
+        add(shapes, "b29_dome", glass)
+    image.filter(ImageFilter.GaussianBlur(0.8)).save(TEXTURES / "b29_tail_cut.png")
+    return outlines, image.load()
+
+
+def raise_fin(shapes, rows):
+    """The fin's root hangs down into the rear body. Ends it in the roof."""
+    for name in ("b29_side", "b29_parts"):
+        s = shapes[name]
+        for i, (x, y, z) in enumerate(s.points):
+            if z < 5.2 or z > TAIL_END or abs(x) > 0.3 or y < 0.9 or y > 1.2:
+                continue
+            row = rows[round((z - FIRST) / STEP)]
+            far = row[round(math.atan2(x, y - tail_center(z)) / math.tau * SIDES) + SIDES // 2]
+            roof = tail_center(z) + math.sqrt(max(0.0, far * far - x * x)) - 0.006
+            if y < roof:
+                s.points[i] = (x, round(roof, 4), z)
+
+
 def main():
     folder = Path(sys.argv[1])
     shapes = {}
     skin, hubs = outside(folder, shapes)
-    rows = rings(skin, FIRST, int((6.0 - FIRST) / STEP) + 1)
+    rows = rings(skin, FIRST, int((TAIL_END - FIRST) / STEP) + 1, tail_center)
+    raise_fin(shapes, rows)
+    outlines, tail_glass = tail_windows(skin, shapes)
     glass = cockpit(folder, rows, shapes)
     cut = cut_map(glass)
     pixels, table = cut.load(), []
@@ -366,10 +473,17 @@ def main():
         for r in row:
             last = r or last
             radius.append(round(last, 3))
-        x = min(CUT_SIZE[0] - 1, max(0, int((FIRST + i * STEP - CUT_FROM) / CUT_LONG * CUT_SIZE[0])))
-        flags = "".join("1" if pixels[x, int(k / SIDES * CUT_SIZE[1])] > 127 else "0" for k in range(SIDES))
-        table.append({"y": CENTER, "r": radius, "glass": flags})
-    (MODELS / "b29_shape.json").write_text(json.dumps({"first": FIRST, "step": STEP, "engines": hubs, "rows": table}, separators=(",", ":")))
+        z = FIRST + i * STEP
+        x = min(CUT_SIZE[0] - 1, max(0, int((z - CUT_FROM) / CUT_LONG * CUT_SIZE[0])))
+        flags = "".join("1" if z < 6.0 and pixels[x, int(k / SIDES * CUT_SIZE[1])] > 127 else "0" for k in range(SIDES))
+        if z > TAIL_FROM:
+            flags = ""
+            for k, r in enumerate(radius):
+                a = k * math.tau / SIDES - math.pi
+                yaw, pitch = seen((math.sin(a) * r, tail_center(z) + math.cos(a) * r, z))
+                flags += "1" if tail_glass[int((yaw / math.tau + 0.5) * TAIL_CUT[0]) % TAIL_CUT[0], int((0.5 - pitch / math.pi) * TAIL_CUT[1])] else "0"
+        table.append({"y": round(tail_center(z), 4), "r": radius, "glass": flags})
+    (MODELS / "b29_shape.json").write_text(json.dumps({"first": FIRST, "step": STEP, "engines": hubs, "tail_windows": outlines, "rows": table}, separators=(",", ":")))
     shapes = {n: weld(s) for n, s in shapes.items()}
     write_glb(MODELS / "b29.glb", {n: s for n, s in shapes.items() if n.startswith(("b29_", "turret_")) and n != "b29_glass"})
     write_glb(MODELS / "b29_cockpit.glb", {n: s for n, s in shapes.items() if n.startswith("cockpit_") or n == "b29_glass"})

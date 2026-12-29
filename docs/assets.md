@@ -39,7 +39,7 @@ They need Python with Pillow. The bomber scripts also measure the hull's shape a
 
 Downloaded but not used. These are German, so they suit the B-17 over Europe: [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), both by manilov.ap, CC BY. The Fw 190 has a swastika on its tail, which has to be painted out first.
 
-Still missing: a room for the tail gunner (their seat and sight are made) and US flight clothing. See [asset prompts](asset-prompts.md).
+Still missing: US flight clothing. See [asset prompts](asset-prompts.md).
 
 ## Bombers
 

@@ -93,8 +93,8 @@ func _walk(mine: CrewMember) -> void:
 	var at := mine.shown_position()
 	var goal: Dictionary = path[_goal]
 	var way: Vector3 = goal.at - at
-	# In the tunnel, just keep going until it ends.
-	if Vector2(way.x, way.z).length() < 0.25 and not mine.crawling:
+	# In the tunnel, just keep going until it ends. In the tail, turn back.
+	if Vector2(way.x, way.z).length() < 0.25 and (not mine.crawling or goal.get("turn", false)):
 		mine.wish = Vector2.ZERO
 		if goal.get("use", false) and not game.use_passage(mine):
 			return

@@ -73,7 +73,9 @@ func _run() -> void:
 	var back := -2.0 if b17 else HullB29.FRONT_WALL - 0.55
 	there = await _until(KEY_S, func() -> bool: return me.shown_position().z > back, 6.0)
 	_check(there and me.fell_count == 0, "walk back out, reached %s" % me.shown_position())
-	if not b17:
+	if Args.text("keys") == "tail":
+		await _to_the_tail(me)
+	elif not b17:
 		await _through_the_tunnel(me)
 	get_tree().quit(1 if _bad else 0)
 
@@ -103,6 +105,59 @@ func _through_the_tunnel(me: CrewMember) -> void:
 		_window_gun(me)
 		game.ask_for_seat.rpc_id(1, "")
 		await _wait(0.4)
+
+
+## Crawls to the tail, sits down, looks everywhere, and crawls back.
+func _to_the_tail(me: CrewMember) -> void:
+	var hull: HullB29 = game.hull
+	me.climb_to(Vector3(0.0, HullB29.AFT + 0.03, 3.95))
+	await _wait(0.2)
+	await _tap(KEY_E)
+	_check(me.crawling and me.shown_position().z > HullB29.BACK_WALL, "E goes through the door to the tail, at %s" % me.shown_position())
+	var there: bool = await _until(KEY_W, func() -> bool: return me.shown_position().z > 13.0, 14.0)
+	_check(there and not hull.is_outside(me.shown_position()), "crawl to the tail, reached %s" % me.shown_position())
+	await _tap(KEY_E)
+	_check(me.station == "tail", "E sits down as tail gunner, got '%s'" % me.station)
+	await _wait(1.0)      # until the view has settled in the seat
+	var cut := Models.texture("b29_tail_cut").get_image()
+	if cut.is_compressed():
+		cut.decompress()
+	var blind := 0
+	var stuck := 0
+	var where: Array[String] = []
+	var looks := 0
+	for i in 72:
+		for out: float in [0.0, 0.5, 1.0]:
+			me.look_yaw = PI + sin(i * TAU / 72.0) * hull.stations.tail.turns * out
+			me.look_pitch = cos(i * TAU / 72.0) * hull.stations.tail.up * out
+			me.limit_look()
+			var eye := me.eye_transform()
+			var center := hull.middle(eye.origin.z)
+			var roof := hull.skin(eye.origin.z, atan2(eye.origin.x, eye.origin.y - center))
+			if Vector2(eye.origin.x, eye.origin.y - center).length() > Vector2(roof.x, roof.y - center).length() - 0.10:
+				stuck += 1
+			# Follow the look out to the skin, and see whether there is a window.
+			var p := eye.origin
+			while p.z < 14.9:
+				var wall := hull.skin(p.z, atan2(p.x, p.y - hull.middle(p.z)))
+				if Vector2(p.x, p.y - hull.middle(p.z)).length() > Vector2(wall.x, wall.y - hull.middle(p.z)).length():
+					break
+				p -= eye.basis.z * 0.005
+			var way := p - Vector3(0, 0.87, 14.05)
+			var spot := Vector2(atan2(way.x, way.z) / TAU + 0.5, 0.5 - atan2(way.y, Vector2(way.x, way.z).length()) / PI)
+			looks += 1
+			if cut.get_pixelv(Vector2i(spot * Vector2(cut.get_size()))).r < 0.5:
+				blind += 1
+				where.append("%.2f %.2f" % [angle_difference(PI, me.look_yaw), me.look_pitch])
+	_check(stuck == 0, "the tail gunner's head stays clear of the roof, %d of %d too close" % [stuck, looks])
+	_check(blind == 0, "the tail gunner always looks out through glass, %d of %d looks meet a frame %s" % [blind, looks, where.slice(0, 12)])
+	_check(hull.who_aims(["tail", "top", "left"], ["top", "left"]).tail == "tail", "the tail guns belong to the tail gunner")
+	await _tap(KEY_E)
+	_check(not me.seated and me.crawling and not hull.is_outside(me.shown_position()), "E gets up again, at %s" % me.shown_position())
+	me.look_yaw = 0.0
+	there = await _until(KEY_W, func() -> bool: return not me.crawling, 14.0)
+	_check(there and me.shown_position().z < HullB29.BACK_WALL and me.shown_position().y < HullB29.AFT + 0.1, "crawl back out, reached %s" % me.shown_position())
+	_check(me.fell_count == 0, "never fell out of the tail")
 
 
 ## Swings a window gun as far as it goes in every direction, and measures every

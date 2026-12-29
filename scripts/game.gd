@@ -404,12 +404,12 @@ func _read_controls(mine: CrewMember) -> void:
 func near_seat(mine: CrewMember) -> String:
 	var best := ""
 	var closest := SEAT_REACH
-	if mine.crawling:
-		return best
 	var at := mine.shown_position()
 	for station: String in hull.stations:
 		var seat: Vector3 = hull.stations[station].seat
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
+		if mine.crawling != hull.is_crawl(seat):
+			continue      # on the other side of a wall
 		if away < closest:
 			closest = away
 			best = station

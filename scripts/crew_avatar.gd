@@ -10,6 +10,8 @@ var title := ""
 var aiming := false     # hands up on a gunsight
 var holding := false    # hands on a gun at the window, which is higher
 
+var cramped := false    # legs stretched out, where the seat is close to the floor
+
 var _body: Node3D
 var _bones: Skeleton3D
 var _head := Node3D.new()
@@ -63,6 +65,8 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 	_stride += delta * speed * 3.9
 	_body.rotation = Vector3(0, body, 0)
 	_body.position = Vector3(0, SEAT_LIFT if seated else absf(sin(_stride)) * 0.022 * _pace, 0)
+	if cramped and seated:
+		_body.position += Basis(Vector3.UP, body) * Vector3(0, 0, 0.20)      # leaning back from the sight
 	var glance := clampf(angle_difference(body, yaw), -1.3, 1.3)
 	_head.rotation = Vector3(clampf(pitch, -0.6, 0.6), glance, 0)
 	if crawl:
@@ -88,6 +92,9 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			if aiming:
 				arm = 1.02
 				elbow = 0.62
+			if cramped:
+				hip = 2.38
+				knee = -1.16
 			if holding:
 				arm = 1.22
 				elbow = 0.72
@@ -96,7 +103,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			knee = -1.0
 			arm = 1.5 - swing * 0.35 * _pace
 			elbow = 0.9
-		_turn("hip_" + key, Basis(Vector3.RIGHT, hip))
+		_turn("hip_" + key, Basis(Vector3.UP, 0.06 * side if cramped and seated else 0.0) * Basis(Vector3.RIGHT, hip))
 		_turn("knee_" + key, Basis(Vector3.RIGHT, knee))
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)

@@ -185,8 +185,9 @@ func update_shown(delta: float) -> void:
 		if seated and not hull.stations[station].get("swivel", false):
 			body = hull.stations[station].get("face", 0.0)
 		_avatar.aiming = seated and hull.stations[station].has("turrets")
+		_avatar.cramped = seated and hull.stations[station].get("cramped", false)
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
-		_avatar.animate(look_yaw, look_pitch, body, seated, hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
+		_avatar.animate(look_yaw, look_pitch, body, seated, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
 

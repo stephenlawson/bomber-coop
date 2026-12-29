@@ -91,6 +91,8 @@ func who_aims(manned: Array, shooting: Array = []) -> Dictionary:
 		var guns: Array = stations[station].get("turrets", [])
 		for i in guns.size():
 			var place := i - (10 if station in shooting else 0)
+			if stations[station].get("own", false):
+				place -= 100      # nobody else gets these guns while someone sits here
 			if not out.has(guns[i]) or place < rank[guns[i]]:
 				out[guns[i]] = station
 				rank[guns[i]] = place
@@ -180,6 +182,13 @@ func shape() -> Dictionary:
 	if _shape.is_empty():
 		_shape = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/%s.json" % shape_file))
 	return _shape
+
+
+## How high the middle of the fuselage is.
+func middle(z: float) -> float:
+	var rows: Array = shape().rows
+	var along := clampf((z - shape().first) / shape().step, 0.0, rows.size() - 1.001)
+	return lerpf(rows[int(along)].y, rows[int(along) + 1].y, along - floorf(along))
 
 
 ## Point on the skin. Angle 0 is the top, positive goes to the right wing.

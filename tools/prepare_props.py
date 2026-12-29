@@ -22,6 +22,9 @@ def pieces(name, node, y):
         return "chair_seat" if y > 0.5 else "chair_base"
     if name == "waist_gun":
         return {"Display": "waist_gun_top", "Mount": "waist_gun_yoke", "Belt": "waist_gun_belt"}.get(node, "waist_gun_post")
+    if name == "tail_gunner_station":
+        # The tail is too shallow for its legs, so the seat hangs from the hull.
+        return "tail_sight" if node.startswith("Sight") else ("tail_seat" if y > 0.36 else None)
     return name
 
 
@@ -44,7 +47,10 @@ def convert(path):
             three = index[t:t + 3]
             if node == "Sight" and in_the_way([points[k] for k in three], look):
                 continue
-            split.setdefault(pieces(name, node, max(points[k][1] for k in three)), []).extend(three)
+            piece = pieces(name, node, max(points[k][1] for k in three))
+            if piece is None or piece == "tail_seat" and min(points[k][1] for k in three) < 0.27:
+                continue
+            split.setdefault(piece, []).extend(three)
             if node == "Display" and min(points[k][2] for k in three) > 0.262:
                 split.setdefault("gun_barrel", []).extend(three)      # the turrets use the same barrel
         points = [(x, y + (lift if y > 0.22 else 0.0), z) for x, y, z in points]
@@ -57,6 +63,6 @@ def convert(path):
 if __name__ == "__main__":
     wanted = ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle",
               "waist_gun", "radio_desk",
-              "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat"]
+              "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat", "tail_gunner_station"]
     for title in wanted:
         convert(next(Path(sys.argv[1]).rglob(title + ".glb")))

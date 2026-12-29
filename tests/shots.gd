@@ -22,6 +22,20 @@ const VIEWS_B29 := [
 	["bunk", Vector3(-0.45, 0.55, 2.3), PI + 0.75, -0.30, 0.0],
 	["gunner_seat", Vector3(0.35, 0.30, 0.75), PI + 0.55, -0.35, 0.0],
 	["bombs", Vector3(0.0, 0.1, -5.0), 0.25, -0.15, 0.0],
+	["crawl_door", Vector3(0.15, 0.55, 3.0), PI - 0.02, -0.28, 0.0],
+	["crawlway", Vector3(0.0, 0.02, 5.0), PI, 0.02, 0.0],
+	["crawl_end", Vector3(0.0, 0.33, 12.7), PI, 0.12, 0.0],
+	["tail_eye", Vector3(0.0, 0.87, 14.05), PI, 0.0, 0.0],
+	["tail_eye_side", Vector3(0.0, 0.87, 14.05), PI - 0.9, -0.1, 0.0],
+	["tail_eye_down", Vector3(0.0, 0.87, 14.0), PI, -1.0, 0.0],
+	["crew_tail", Vector3(0.0, 0.62, 12.75), PI, -0.05, 0.0],
+	["crew_tail_out", Vector3(1.5, 1.35, 15.7), 0.75, -0.22, 0.0],
+	["crew_tail_low", Vector3(1.6, -1.0, 15.6), 0.75, 0.42, 0.0],
+	["crew_tail_side", Vector3(0.36, 0.5, 13.45), PI - 0.35, -0.25, 0.0],
+	["tail_out", Vector3(2.6, 1.7, 16.6), 0.86, -0.32, 0.0],
+	["tail_side", Vector3(3.6, 0.8, 13.6), 1.5708, -0.02, 0.0],
+	["tail_back", Vector3(0.0, 1.1, 18.2), 0.0, -0.10, 0.0],
+	["tail_top", Vector3(0.0, 4.2, 15.6), 0.0, -1.0, 0.0],
 	["blister", Vector3(-0.30, 0.25, 1.75), PI * 0.5, -0.05, 0.0],
 	["blister_out", Vector3(-3.2, 0.5, 0.9), -2.1, -0.10, 0.0],
 	["radar", Vector3(-0.35, 0.40, 3.9), 0.25, -0.20, 0.0],
@@ -46,7 +60,7 @@ const VIEWS_B29 := [
 const PEOPLE_B29 := [
 	[Vector3(-0.70, -1.02, -12.60), 0.0, "seat"], [Vector3(0.80, -0.75, -11.72), PI, "seat"], [Vector3(-0.1, -0.70, -11.9), PI, "walk"],
 	[Vector3(0.0, -0.13, 1.47), PI + 0.4, "seat"], [Vector3(-0.84, -1.12, 1.75), PI * 0.5, "seat"], [Vector3(0.84, -1.12, 1.75), -PI * 0.5, "seat"],
-	[Vector3(0.0, 0.37, -3.8), 0.0, "crawl"],
+	[Vector3(0.0, 0.37, -3.8), 0.0, "crawl"], [Vector3(0.0, -0.55, 14.05), PI, "seat"],
 ]
 const PEOPLE_B17 := [[Vector3(-0.1, -0.75, 1.4), PI + 0.35, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(-0.44, 0.05, -8.60), 0.0, "seat"]]
 const VIEWS_B17 := [
@@ -106,6 +120,7 @@ func _run() -> void:
 		person.set_meta("pose", spot)
 		person.aiming = not b17 and spot[2] == "seat" and spot[0].z > 0.0
 		person.holding = person.aiming and absf(spot[0].x) > 0.5
+		person.cramped = spot[0].z > 12.0
 		people.append(person)
 	if only.contains("fight"):
 		_stage()

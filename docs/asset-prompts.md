@@ -49,7 +49,7 @@ All 14 have the right size and direction. The B-17 batch looks the best so far.
 | `waist_gun` | In both planes. The B-29's turrets use its barrel too |
 | `radio_desk` | In the B-17 |
 | `instrument_panel`, `control_column`, `throttle_stand`, `pilot_seat` | Replaced by the flight deck below |
-| `tail_gunner_station` | Good, but not used. The plane has no tail gunner's room yet |
+| `tail_gunner_station` | In the game. The seat's legs were cut off, because the tail is too low for them |
 | `norden_bombsight` | Good, but not used. The B-17 has no bombardier's seat yet |
 | `ball_turret`, `top_turret` | Not used. The B-17's outside already has both, and theirs are over the triangle limit |
 

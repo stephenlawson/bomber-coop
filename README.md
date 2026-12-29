@@ -2,13 +2,17 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel, and take six crew seats: pilot, bombardier, engineer, and top, left and right gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. There is no mission yet, and the bomber cannot be shot down.
+**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take seven crew seats: pilot, bombardier, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. There is no mission yet, and the bomber cannot be shot down.
 
 ![The bomber](docs/images/outside.jpg)
 
 ![Fighters attacking](docs/images/fight.jpg)
 
 ![A side gunner firing](docs/images/side_gun.jpg)
+
+![The tail gunner's view](docs/images/tail_gunner.jpg)
+
+![The tail from outside](docs/images/tail.jpg)
 
 ![Gunners' cabin](docs/images/gunners.jpg)
 
@@ -35,7 +39,7 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | A / D | Step left / right | Bank left / right |
 | Shift | Hurry | More throttle |
 | Ctrl | | Less throttle |
-| E | Sit down, or climb into the tunnel (when close) | Leave the seat |
+| E | Sit down, or climb into the tunnel or the tail (when close) | Leave the seat |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
@@ -49,8 +53,9 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 
 | Seat | Guns |
 |---|---|
-| Left and right gunner | The gun at the window. The belly turret and tail guns follow along |
-| Top gunner | Both top turrets, plus the tail guns |
+| Left and right gunner | The gun at the window. The belly turret follows along, and the tail guns too if nobody sits there |
+| Top gunner | Both top turrets, plus the tail guns if nobody sits there |
+| Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin |
 | Bombardier | Both front turrets |
 
 When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.

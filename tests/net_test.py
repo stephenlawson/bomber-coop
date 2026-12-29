@@ -109,7 +109,7 @@ def main():
         if "fight" in title:
             # A friend gets the busiest seat, so their hits always get tested.
             procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=top"]))
-            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=bombardier"]))
+            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=tail"]))
             continue
         procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=walker"]))

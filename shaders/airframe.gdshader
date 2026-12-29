@@ -12,9 +12,17 @@ uniform bool cut_by_place = false;
 uniform float cut_from = -15.0;
 uniform float cut_long = 21.0;
 uniform float cut_center = -0.22;
+// The tail gunner's windows are cut as seen from the gunner's head.
+uniform sampler2D tail_map : filter_linear, repeat_disable;
+uniform vec3 tail_head = vec3(0.0, 0.87, 14.05);
 
 bool is_open(vec2 uv, vec3 at) {
 	if (cut_by_place) {
+		if (at.z > 13.0) {
+			vec3 way = at - tail_head;
+			vec2 seen = vec2(atan(way.x, way.z) / TAU + 0.5, 0.5 - atan(way.y, length(way.xz)) / PI);
+			return textureLod(tail_map, seen, 0.0).r > 0.5;
+		}
 		vec2 spot = vec2((at.z - cut_from) / cut_long, atan(at.x, at.y - cut_center) / TAU + 0.5);
 		return spot.x < 1.0 && textureLod(glass_map, spot, 0.0).r > 0.5;
 	}

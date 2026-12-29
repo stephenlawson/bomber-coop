@@ -31,6 +31,7 @@ static func material(title: String) -> Material:
 		m.set_shader_parameter("rough_map", texture(paint + "_rough"))
 		m.set_shader_parameter("normal_map", texture(paint + "_normal"))
 		m.set_shader_parameter("glass_map", texture("b29_cut"))
+		m.set_shader_parameter("tail_map", texture("b29_tail_cut"))
 		m.set_shader_parameter("cut_by_place", true)
 		out = m
 	elif title in ["b29_glass", "b29_dome", "zero_glass"]:
