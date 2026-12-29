@@ -12,7 +12,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 2. Open the folder and double-click **Bomber Co-op.exe**. Nothing needs to be installed.
 3. If Windows shows a blue warning, pick **More info**, then **Run anyway**.
 
-To play together, see [how to host and join](https://github.com/stephenlawson/bomber-coop/releases/latest). Do not use the green **Code** button for playing, it does not contain the exe. If the link says "404", sign in to GitHub first: while this repo is private, only invited accounts can download.
+To play together, see [how to host and join](https://github.com/stephenlawson/bomber-coop/releases/latest). Do not use the green **Code** button for playing, it does not contain the exe.
 
 ![The bomber](docs/images/outside.jpg)
 

@@ -77,11 +77,10 @@ Step 2 matters most. If finding and bombing a target is not fun with grey boxes,
 
 1. Where do missions take place? The B-29 flew against Japan, so the ground, targets and enemy fighters should change to match.
 2. Should the game itself be open source, and under which license?
-3. When does the repo go public? Until then, only invited people can download it.
 
 **Decided:**
 
-- Free download from the repo. Not for sale, and Steam is not a goal.
+- The repo is public, and anyone can download the game from its Releases page. Not for sale, and Steam is not a goal.
 - The host picks a B-29 or a B-17. Both fly the same mission.
 - Serious tone.
 - Grounded, realistic look, roughly PS3 to PS4 era. Polish comes late.
