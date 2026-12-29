@@ -24,7 +24,7 @@ SCENARIOS = {
     # Friends who start with the wrong plane must switch to the host's.
     "B-17, joiners set to B-29": ["--plane=b17"],
     # Three gunners against a full wave.
-    "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
+    "a fight, bad connection": BAD + ["--scarred=40", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # The same with an AI crew in the other five seats.
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
@@ -59,7 +59,7 @@ def start(name, port, folder, extra, role):
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
 
 
-def fight_problems(rows, aboard=3):
+def fight_problems(rows, aboard=3, extra=()):
     """Whether three gunners saw, and won, the same fight."""
     out = []
     host = rows[0][1]
@@ -73,6 +73,7 @@ def fight_problems(rows, aboard=3):
         need(abs(r["fired"] - host["fired"]) <= 15 + host["fired"] * 0.15, f"saw {r['fired']} rounds fired, the host {host['fired']}")
         need(abs(r["kills"] - host["kills"]) <= 1, f"counts {r['kills']} shot down, the host {host['kills']}")
         need(abs(r["bomber_hits"] - host["bomber_hits"]) <= 12, f"counts {r['bomber_hits']} hits on the bomber, the host {host['bomber_hits']}")
+        need(abs(r["holes"] - host["holes"]) <= 12 and (r["holes"] >= 40 or "--scarred=40" not in extra), f"sees {r['holes']} holes in the plane, the host {host['holes']}")
         need(r["fighter_slip_p99"] < 0.6, f"fighters slip, 99th percentile {r['fighter_slip_p99']:.2f} m")
         need(r["fighter_slip_max"] < 4.0, f"worst fighter slip {r['fighter_slip_max']:.2f} m")
         need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")
@@ -214,7 +215,7 @@ def main():
             if not any(x in title for x in ("fight", "mission", "medic")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
-            found += fight_problems(rows, 8 if "AI crew" in title else 3)
+            found += fight_problems(rows, 8 if "AI crew" in title else 3, extra)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
         if "mission" in title and len(rows) == 3:

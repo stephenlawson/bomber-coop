@@ -2,6 +2,8 @@ shader_type spatial;
 // The bomber's painted skin. Windows are cut out here and drawn by glass.gdshader.
 render_mode cull_back;
 
+#include "res://shaders/holes.gdshaderinc"
+
 uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rough_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -77,9 +79,16 @@ void fragment() {
 	if (is_open(UV, local_pos)) {
 		discard;
 	}
+	vec2 hole = hole_at(local_pos);
+	if (hole.x < 1.0 && !for_shadows(PROJECTION_MATRIX)) {
+		discard;
+	}
 	vec4 surface = texture(rough_map, UV);
-	ALBEDO = texture(color_map, UV).rgb;
-	ROUGHNESS = surface.g;
-	METALLIC = surface.b;
+	// Around a hole the paint is gone and the metal is scraped and sooty.
+	float torn = 1.0 - smoothstep(1.25, 1.6, hole.x);
+	float soot = (1.0 - smoothstep(1.4, 3.2, hole.x)) * 0.62;
+	ALBEDO = mix(texture(color_map, UV).rgb * (1.0 - soot), vec3(0.62, 0.62, 0.60), torn);
+	ROUGHNESS = mix(surface.g, 0.45, torn);
+	METALLIC = mix(surface.b, 0.8, torn);
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 }

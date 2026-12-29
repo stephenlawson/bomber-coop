@@ -73,6 +73,8 @@ var _own_shape: Array[Dictionary] = []
 ## More things guns must stay clear of, such as a gunner's head.
 var keep_off: Array[AABB] = []
 
+var holes: BulletHoles         # not on a PC without a screen
+
 var _clear: Dictionary = {}    # turret -> its keep-out outline
 var _pivots: Dictionary = {}   # turret -> {base, guns}
 var _sights: Dictionary = {}   # station -> {node, arm, foot}
@@ -97,6 +99,37 @@ func _enter_tree() -> void:
 
 static func make(which: String) -> Hull:
 	return HullB17.new() if which == "b17" else HullB29.new()
+
+
+## Cut away while the bomb bay is open.
+func is_door(_at: Vector3) -> bool:
+	return false
+
+
+## Parts of the turrets and the bay doors.
+func moves(node: Node) -> bool:
+	for door in _bay_doors:
+		if (door[0] as Node).is_ancestor_of(node):
+			return true
+	for key: String in _pivots:
+		if (_pivots[key].base as Node).is_ancestor_of(node):
+			return true
+	return false
+
+
+## Inside the skin.
+func is_within(at: Vector3) -> bool:
+	var rows: Array = shape().rows
+	if at.z < shape().first or at.z > shape().first + shape().step * (rows.size() - 1):
+		return false
+	var out := Vector2(at.x, at.y - middle(at.z))
+	var edge := skin(at.z, atan2(out.x, out.y))
+	return out.length() < Vector2(edge.x, edge.y - middle(at.z)).length()
+
+
+func _open_to_the_sun() -> void:
+	holes = BulletHoles.new(self)
+	add_child(holes)
 
 
 ## Too low to stand up here.

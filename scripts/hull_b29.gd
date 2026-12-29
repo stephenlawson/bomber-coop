@@ -35,7 +35,6 @@ const BAY_LONG := 2.9
 const BAY_WIDE := 0.52         # how far round the belly each door reaches, in radians
 ## How round a turret's dome is, out to its edge and up to its top. 2 is a ball.
 const DOME_BEND := Vector2(2.5, 1.9)
-const BELLY_PAINT := {"metal": Color(0.10, 0.104, 0.11), "shine": 0.0, "roughness_mid": 0.34}
 const SLOT := 0.050            # half the width of the openings for the guns
 const JACKET := 0.33           # the barrels' jackets start this far from the hinge
 
@@ -46,6 +45,7 @@ const DIALS := [
 	[0.480, 0.084, "throttle"], [0.591, 0.089, "speed"], [0.702, 0.092, "horizon"], [0.815, 0.090, "altitude"], [0.927, 0.098, "heading"], [0.418, -0.017, ""],
 ]
 
+var _wells: MeshInstance3D     # black, behind the wheel doors
 var _gear: Dictionary = {}     # part of the landing gear -> its pivot
 var _chair: Node3D             # the top gunner's seat, which turns with them
 
@@ -147,6 +147,7 @@ func _ready() -> void:
 	_add_details()
 	_kit.finish(self)
 	_add_lights()
+	_open_to_the_sun()
 
 
 ## The plank through the rear body climbs, because the belly does.
@@ -176,6 +177,10 @@ func is_outside(at: Vector3) -> bool:
 	return absf(at.x) > 1.15 or at.z < -13.9 or at.y > 0.6
 
 
+func is_door(at: Vector3) -> bool:
+	return at.y < -0.8 and BAYS.any(func(bay: float) -> bool: return absf(at.z - bay) < BAY_LONG * 0.5 + 0.06) and absf(atan2(at.x, middle(at.z) - at.y)) < BAY_WIDE + 0.06
+
+
 # --- the model --------------------------------------------------------------
 
 func _add_airframe() -> void:
@@ -196,6 +201,8 @@ func _add_airframe() -> void:
 			_second_look(part, inside, 1)
 		if look in ["b29_top", "b29_bottom"]:
 			_clear_body(part)
+		if look == "b29_parts":
+			_split_wells(part)
 		if look.begins_with("gear_"):
 			_hang_gear(part, look)
 	_add_lining(inside, BACK_WALL, 14.78)
@@ -353,9 +360,8 @@ func _add_dome(key: String) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "dome"
 	node.mesh = st.commit()
-	var paint := {} if turret.up and not drum else BELLY_PAINT
-	node.material_override = _turret_metal(paint.merged({"upside": flip, "base": turret.low, "wide": turret.wide, "slot_at": turret.apart * 0.5,
-		"slot_wide": SLOT, "slot_from": limits.x, "slot_to": limits.y, "round_ends": drum}))
+	node.material_override = _turret_metal({"upside": flip, "base": turret.low, "wide": turret.wide, "slot_at": turret.apart * 0.5,
+		"slot_wide": SLOT, "slot_from": limits.x, "slot_to": limits.y, "round_ends": drum})
 	_pivot(key).base.add_child(node)
 	# A rolled edge around each opening, and a dark deck below them.
 	var kit := MeshKit.new()
@@ -460,7 +466,7 @@ func _add_fairing(key: String) -> void:
 			var p := near + way * reach * t
 			p.y = lerpf(edge, _over(p.x, p.z, turret.up, 0.004 if i < 10 else 0.001).y, 1.0 - pow(1.0 - t, 2.4))
 			rows[i + 1].append(p)
-	_add_collar(rows, _turret_metal({"bolts_at": 0.022} if turret.up else {"bolts_at": 0.022}.merged(BELLY_PAINT)))
+	_add_collar(rows, _turret_metal({"bolts_at": 0.022}))
 
 
 ## The guns inside their dome. Only the barrels show, through the slots.
@@ -1141,8 +1147,38 @@ func _hang_gear(part: MeshInstance3D, look: String) -> void:
 	_gear[look] = pivot
 
 
+## The wheel wells behind the engines are black patches on the outside of the
+## model. They come off it, to be shown only while the doors are open.
+func _split_wells(part: MeshInstance3D) -> void:
+	var arrays := part.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var spots: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var wells := PackedInt32Array()
+	var rest := PackedInt32Array()
+	for i in range(0, corners.size(), 3):
+		var trio := corners.slice(i, i + 3)
+		var is_well := int(spots[trio[0]].x * 32.0) == 7
+		for k in trio:
+			is_well = is_well and points[k].y < -0.6 and points[k].z > -5.4
+		(wells if is_well else rest).append_array(trio)
+	var look := part.get_active_material(0)
+	for own: bool in [true, false]:
+		arrays[Mesh.ARRAY_INDEX] = wells if own else rest
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if own:
+			_wells = _second_look(part, look, OUTSIDE_LAYER)
+			_wells.mesh = mesh
+		else:
+			part.mesh = mesh
+			part.set_surface_override_material(0, look)
+
+
 func update_gauges(s: FlightState) -> void:
 	super(s)
+	if _wells:
+		_wells.visible = s.gear > 0.02
 	for key: String in _gear:
 		var pivot: Node3D = _gear[key]
 		# The doors open first, then the wheels come down.
@@ -1159,12 +1195,12 @@ func update_gauges(s: FlightState) -> void:
 			pivot.rotation.z = (1.0 - door) * inward * PI * 0.5
 
 
-## Black and smooth, like the belly.
+## Bare metal, like the belly.
 func _door_paint() -> StandardMaterial3D:
 	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.045, 0.043, 0.042)
-	paint.roughness = 0.38
-	paint.metallic = 0.35
+	paint.albedo_color = Color(0.74, 0.75, 0.76)
+	paint.roughness = 0.28
+	paint.metallic = 0.9
 	return paint
 
 

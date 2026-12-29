@@ -53,7 +53,7 @@ func _ready() -> void:
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not.
-	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch"]:
+	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed"]:
 		if Args.has(test):
 			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
@@ -88,7 +88,7 @@ func _ready() -> void:
 	flight.begin(_in_the_air())
 	# Tests start in the air unless they ask for the mission.
 	_wants_mission = Args.has("mission") or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
-		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report") or Args.has("ai-watch"))
+		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report") or Args.has("ai-watch") or Args.has("speed"))
 
 	Net.started.connect(_on_started)
 	Net.failed.connect(_on_failed)
@@ -139,6 +139,10 @@ func _ready() -> void:
 		var motion: Node = load("res://tests/motion.gd").new()
 		motion.game = self
 		add_child(motion)
+	if Args.has("speed"):
+		var speed: Node = load("res://tests/speed.gd").new()
+		speed.game = self
+		add_child(speed)
 	if Args.has("shots") or Args.has("snap"):
 		var camera_test: Node = load("res://tests/shots.gd").new()
 		camera_test.game = self
@@ -299,13 +303,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -313,6 +317,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		combat.kills = kills
 		mission.apply(mission_state)
 		wounds.apply(hurt)
+		combat.show_struck(struck)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -827,7 +832,7 @@ func _load_settings() -> void:
 
 
 func _under_test() -> bool:
-	for test: String in ["bot", "shots", "snap", "motion", "keys", "battle", "ai-watch"]:
+	for test: String in ["bot", "shots", "snap", "motion", "keys", "battle", "ai-watch", "speed"]:
 		if Args.has(test):
 			return true
 	return false

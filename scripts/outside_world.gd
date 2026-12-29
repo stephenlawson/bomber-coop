@@ -151,6 +151,11 @@ static func wrapped(s: FlightState, size: float) -> Vector2:
 	return Vector2(fposmod(s.x, size), fposmod(s.z, size))
 
 
+## As seen from the plane, which never turns itself.
+func way_to_sun() -> Vector3:
+	return basis * _to_sun
+
+
 func show_from(s: FlightState) -> void:
 	basis = s.basis().inverse()
 	for i in range(_pinned.size() - 1, -1, -1):

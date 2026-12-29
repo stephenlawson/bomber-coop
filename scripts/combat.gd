@@ -66,6 +66,7 @@ var _smoke_timers := [0.0, 0.0, 0.0, 0.0]
 var _leak_timers := [0.0, 0.0]
 var _holes: Array[Node3D] = []
 var _hole_look: Texture2D
+var _scars := PackedVector3Array()   # where the bomber was hit, for people who join later
 var _told: Dictionary = {}           # news already passed on
 var _scold := 0.0                    # no new warning about shooting ourselves for this long
 var _was_dead := [false, false, false, false]
@@ -100,6 +101,9 @@ func reset() -> void:
 		if is_instance_valid(hole):
 			hole.queue_free()
 	_holes.clear()
+	_scars.clear()
+	if game.hull.holes:
+		game.hull.holes.clear()
 
 
 func _reads_bomber() -> void:
@@ -402,6 +406,8 @@ func splinters(places: PackedVector3Array) -> void:
 
 func update(delta: float) -> void:
 	_reads_bomber()
+	if game.hull.holes:
+		game.hull.holes.show_sun(game.outside.way_to_sun())
 	_show_fighters()
 	var looks: Dictionary = {}
 	var points: Dictionary = {}
@@ -786,36 +792,44 @@ func _on_skin(place: Vector3, out := 0.0) -> Vector3:
 	return game.hull.skin(place.z, atan2(place.x, place.y - game.hull.middle(place.z)), -out)
 
 
-## Bullet holes: torn metal, inside and out.
+## A bullet hole. Through the fuselage it is a real one, see bullet_holes.gd. The
+## wings and the tail have nothing inside to look at, so there it is a picture.
 func _add_hole(place: Vector3) -> void:
+	_scars.append(place)
+	if _scars.size() > BulletHoles.MOST + MOST_HOLES:
+		_scars.remove_at(0)
 	if DisplayServer.get_name() == "headless":
+		return
+	var spot := _on_skin(place)
+	if spot != place:
+		game.hull.holes.add(spot)
 		return
 	if _hole_look == null:
 		_hole_look = _draw_hole()
-	var spot := _on_skin(place)
-	var body := spot != place
+	var decal := Decal.new()
+	decal.size = Vector3(0.24, 1.2, 0.24)
+	decal.texture_albedo = _hole_look
+	decal.cull_mask = Hull.OUTSIDE_LAYER
+	decal.upper_fade = 0.01
+	decal.lower_fade = 0.01
 	var turn := Basis(Vector3.RIGHT, PI) if place.y < 0.4 else Basis.IDENTITY
-	if body:
-		var angle := atan2(spot.x, spot.y - game.hull.middle(spot.z))
-		turn = Basis(Vector3(cos(angle), -sin(angle), 0.0), Vector3(sin(angle), cos(angle), 0.0), Vector3.BACK)
-	var hole := Node3D.new()
-	hole.transform = Transform3D(turn * Basis(Vector3.UP, randf() * TAU), spot)
-	for inside: bool in [false, true]:
-		if inside and not body:
-			continue
-		var decal := Decal.new()
-		decal.size = Vector3(0.13, 0.35, 0.13) if inside else Vector3(0.24, 0.35 if body else 1.2, 0.24)
-		decal.texture_albedo = _hole_look
-		decal.cull_mask = 1 if inside else Hull.OUTSIDE_LAYER
-		decal.upper_fade = 0.01
-		decal.lower_fade = 0.01
-		hole.add_child(decal)
-	game.hull.add_child(hole)
-	_holes.append(hole)
+	decal.transform = Transform3D(turn * Basis(Vector3.UP, randf() * TAU), place)
+	game.hull.add_child(decal)
+	_holes.append(decal)
 	if _holes.size() > MOST_HOLES:
-		var old: Node3D = _holes.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
+		var first: Node3D = _holes.pop_front()
+		if is_instance_valid(first):
+			first.queue_free()
+
+
+## For someone who joins a plane that has been shot at.
+func struck() -> PackedVector3Array:
+	return _scars
+
+
+func show_struck(places: PackedVector3Array) -> void:
+	for place in places:
+		_add_hole(place)
 
 
 func _draw_hole() -> Texture2D:

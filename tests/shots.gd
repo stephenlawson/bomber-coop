@@ -9,6 +9,8 @@ extends Node
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
 ##   --people="x,y,z,yaw,walk|seat|crawl|down|downcrawl[,dressed] ..."   airmen to look at instead of the usual ones
+##   --layers=2               only the outside of the plane, to find what pokes through it
+##   --holes=48               that many bullet holes in the body
 ##   --hurt=health,bleeding,passed out   me, and --friend=... for a crewmate standing by
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
@@ -158,6 +160,8 @@ func _wound() -> void:
 func _run() -> void:
 	var camera: Camera3D = game._camera
 	var folder := Args.text("shots")
+	if Args.has("layers"):
+		camera.cull_mask = int(Args.number("layers"))
 	await get_tree().create_timer(3.0).timeout
 	game._hud.visible = false
 	game.camera_taken = true
@@ -205,6 +209,8 @@ func _run() -> void:
 			game.hull._step.visible = only.contains("crew")
 	if only.contains("fight"):
 		_stage()
+	if Args.has("holes"):
+		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
 	if Args.has("look"):
 		views.clear()

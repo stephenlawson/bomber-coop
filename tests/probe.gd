@@ -53,6 +53,8 @@ func _process(delta: float) -> void:
 	# Other people's motion is played back by the real clock, so judge it by that.
 	var elapsed := Net.frame_time - _last_time
 	_last_time = Net.frame_time
+	if Args.has("scarred") and Net.is_host() and _settled < 2.0 and game.combat.struck().is_empty():
+		load("res://tests/speed.gd").shoot_up(game, int(Args.number("scarred")))      # before the friends join
 	if _settled < 2.0:
 		_fired_before = game.combat.rounds_fired   # the host is aboard first
 		_shells_before = game.flak.fired
@@ -63,7 +65,7 @@ func _process(delta: float) -> void:
 	if game.crew.size() == _most_crew:
 		_wounds = {"hits": game.wounds.hits, "faints": game.wounds.faints, "treated": game.wounds.treated,
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
-		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken}
+		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size()}
 	if Args.has("test-wounds") and Net.is_host():
 		_hurt_people()
 	if game.wounds.down(Net.my_id()):
@@ -166,7 +168,7 @@ func _write() -> void:
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"wounds": _wounds.merged({"flown_down": _down}),
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
-		"bomber_hits": _together.get("bomber_hits", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
+		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
 	}
 	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))

@@ -3,6 +3,8 @@ shader_type spatial;
 // green paint. Windows are cut out in the same places.
 render_mode cull_front;
 
+#include "res://shaders/holes.gdshaderinc"
+
 uniform vec3 paint : source_color = vec3(0.24, 0.27, 0.17);
 uniform vec3 bare : source_color = vec3(0.66, 0.67, 0.65);
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
@@ -74,6 +76,10 @@ void fragment() {
 	if (is_open(UV, local_pos)) {
 		discard;
 	}
+	vec2 hole = hole_at(local_pos);
+	if (hole.x < 1.0 && !for_shadows(PROJECTION_MATRIX)) {
+		discard;
+	}
 	vec3 n = normalize(local_normal);
 	float broad = three_way(local_pos, n, 0.35);
 	float fine = three_way(local_pos + 3.7, n, 2.3);
@@ -93,6 +99,10 @@ void fragment() {
 	float head = (1.0 - smoothstep(0.0040, 0.0055 + px, d)) * fade;
 	float ring = (1.0 - smoothstep(0.006, 0.009 + px, d)) * fade;
 	color *= 1.0 - 0.35 * (ring - head) + 0.22 * head;
+	// Paint flakes off around a bullet hole.
+	float torn = 1.0 - smoothstep(1.3, 2.0, hole.x + (tiny - 0.5) * 1.6);
+	color = mix(color * (1.0 - 0.35 * (1.0 - smoothstep(1.6, 3.0, hole.x))), bare * 0.85, torn);
+	metal = mix(metal, 0.7, torn);
 	ALBEDO = color;
 	METALLIC = metal;
 	ROUGHNESS = rough;

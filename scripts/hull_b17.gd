@@ -178,6 +178,11 @@ func _ready() -> void:
 	guns.build()
 	_kit.finish(self)
 	_add_lights()
+	_open_to_the_sun()
+
+
+func is_door(at: Vector3) -> bool:
+	return at.y < middle(BAY) and absf(at.z - BAY) < BAY_LONG * 0.5 + 0.06 and absf(atan2(at.x, middle(BAY) - at.y)) < BAY_WIDE + 0.06
 
 
 # --- the model --------------------------------------------------------------

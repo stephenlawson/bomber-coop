@@ -55,3 +55,15 @@ hull_rows={
 "type": "vec3",
 "value": Vector3(0, 0.1, 0)
 }
+hole_cells={
+"type": "sampler2D",
+"value": ""
+}
+hole_list={
+"type": "sampler2D",
+"value": ""
+}
+hole_grid={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
