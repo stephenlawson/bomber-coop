@@ -7,8 +7,8 @@ extends Node
 
 const BOTTLES := 3             # shots for the whole flight
 const CATCHES := 0.5           # only an engine with less health than this can catch fire
-const RISK := 1.4              # chance for each hit, times the harm it does
-const EATS := 0.014            # health the engine loses in a second. Half of it in 35
+const RISK := 0.33             # chance for each hit, times the harm it does
+const EATS := 0.010            # health the engine loses in a second. Half of it in 50
 const SCORCHES := 0.004        # what it does to the wing meanwhile
 const GROWS := 10.0            # seconds until the flames are at their longest
 const ENDS := 45.0             # seconds after the engine stopped until there is nothing left to burn

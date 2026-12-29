@@ -132,7 +132,7 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 - **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
 - **An engine on fire** loses health until it stops, and then the wing behind it burns. Nobody can mend it meanwhile. X at the flight engineer's seat (the top gunner's in the B-17) puts it out. There are only three engine extinguishers for the whole flight. Without one, the fire goes out by itself after up to two minutes.
 - **Fuel:** a whole mission uses a little more than half. When one tank is dry, all engines drink from the other. When both are dry, they stop.
-- **How hard it is:** in 22 test missions with a trained AI crew and normal fighters, the B-29 was lost 3 times in 12, and the B-17 came home all 10 times. About half of the planes lost at least one engine. With many fighters, 3 of 4 missions failed.
+- **How hard it is:** in 22 test missions with a trained AI crew and normal fighters, the B-29 was lost 3 times in 12, and the B-17 came home all 10 times. About half of the planes lost at least one engine. With many fighters, 3 of 4 missions failed. That was before fires. With them, the B-29 crashed 4 times in 12 and the B-17 not once in 6.
 
 In free flight there is no fuel to watch, and two engines always keep running.
 

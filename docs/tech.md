@@ -177,7 +177,7 @@ Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds un
 
 ### Engine fires
 
-`scripts/engine_fires.gd`. An engine under half its health can catch fire when it is hit again, about every second one that gets shot to pieces. The host counts the damage and the three extinguishers. A new fire, a press of the button and late joiners all get the whole state in a reliable message. `--engine-fire=2,3` lights those engines, `--fires=0` switches these fires off too, and `--solo --keys=engines --fighters=0` tests the button. The network test for fires covers them as well.
+`scripts/engine_fires.gd`. An engine under half its health can catch fire when it is hit again, about every fifth one that gets shot to pieces. The host counts the damage and the three extinguishers. A new fire, a press of the button and late joiners all get the whole state in a reliable message. `--engine-fire=2,3` lights those engines, `--fires=0` switches these fires off too, and `--solo --keys=engines --fighters=0` tests the button. The network test for fires covers them as well.
 
 ## Sources
 

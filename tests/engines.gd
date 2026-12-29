@@ -27,7 +27,7 @@ func _run() -> void:
 			c._hurt("engine1", Combat.ENGINE_DAMAGE)
 			c.engines[1] = 0.0 if c.engines[1] <= Combat.LAST_ENGINES and not game.mission.on and c.engines[1] == Combat.LAST_ENGINES else c.engines[1]
 		lit += e.started
-	_check(lit > 120 and lit < 280, "of 400 engines shot to pieces, %d catch fire" % lit)
+	_check(lit > 35 and lit < 125, "of 400 engines shot to pieces, %d catch fire" % lit)
 
 	# Left alone.
 	e.clear()
@@ -36,7 +36,7 @@ func _run() -> void:
 	e.ignite(1)
 	var before := c.engines.duplicate()
 	await _wait(10.0)
-	_check(c.engines[1] < 0.40 and c.engines[1] > 0.2 and c.engines[0] == before[0], "a burning engine loses health, %.2f after 10 s" % c.engines[1])
+	_check(c.engines[1] < 0.41 and c.engines[1] > 0.2 and c.engines[0] == before[0], "a burning engine loses health, %.2f after 10 s" % c.engines[1])
 	_check(c.damage.torn[c._sides()[1]] > 0.01 and c.damage.torn[1 - c._sides()[1]] == 0.0, "and so does its own wing, %.3f" % c.damage.torn[c._sides()[1]])
 	_check(e.alarm(me).contains("is burning") and e.alarm(me).contains("seat"), "the alarm says '%s'" % e.alarm(me).strip_edges().replace("\n", " / "))
 	await _tap(KEY_X)
