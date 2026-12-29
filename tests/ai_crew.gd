@@ -2,6 +2,7 @@ extends Node
 ## Keeps score of what the AI crew does, with a whole AI crew aboard:
 ##   godot --headless --fixed-fps 60 --path . -- --solo --ai --mission --ai-watch
 ##   ... --ai-watch=rules --fighters=0     checks each thing they should know
+##   ... --ai-watch=fires --fighters=0     a fire at every place there can be one
 ## The player sits at the chart table and does nothing (--sit= for another seat),
 ## or does what --bot says.
 
@@ -20,6 +21,9 @@ func _ready() -> void:
 	if Args.text("ai-watch") == "rules":
 		set_physics_process(false)
 		_rules.call_deferred()
+	if Args.text("ai-watch") == "fires":
+		set_physics_process(false)
+		_fires.call_deferred()
 
 
 func _trouble(what: String) -> void:
@@ -81,6 +85,7 @@ func _finish() -> void:
 	print("AI %s %4.0f s  fighters %d, shot down %d  rounds %d, hit %.1f%%  plane hit %d, %s" % [game.hull.title, _time, c.spawned, shot, rounds, 100.0 * hits / maxi(rounds, 1), c.hits_taken, c.damage_report()])
 	print("   guns: ", ", ".join(guns))
 	print("   wounds %d, passed out %d (%.0f s in all), treated %d   seats empty: %s" % [game.wounds.hits, game.wounds.faints, _down, game.wounds.treated, _tidy(_empty)])
+	print("   fires %s   engine fires %s, %d bottles left" % [game.fires.report(), game.engine_fires.report(), game.engine_fires.bottles])
 	if m.on:
 		print("   bombs left %d, destroyed %d (harm %.1f) of %d, passes missed %d, landing %s" % [m.bombs, m.destroyed(), Array(m.harm).reduce(func(a: float, b: float) -> float: return a + b, 0.0), m.harm.size(), game.ai._runs, m.result.lines[5][1] if m.result else "none"])
 		print("   MISSION ", "PASS" if m.result.get("won", false) else "FAIL")
@@ -118,6 +123,19 @@ func _until(test: Callable, most: float) -> float:
 		gone += get_physics_process_delta_time()
 		await get_tree().physics_frame
 	return gone
+
+
+func _fires() -> void:
+	await _wait(0.5)
+	var f: Fires = game.fires
+	for spot in f.plan.spots.size():
+		await _until(func() -> bool: return f.held.is_empty() and game.seats.size() >= game.hull.crew_seats.size() - 1, 60.0)
+		f.clear()
+		f._begin(spot, Fires.STARTED)
+		var took := await _until(func() -> bool: return f.burning.is_empty(), 90.0)
+		_check(took >= 0.0 and took < 50.0 and game.wounds.hits == 0, "spot %d at %s in %s is out after %.0f s" % [spot, f.plan.spots[spot].at, f.area_of(spot), took])
+	print("AI FIRES ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
 
 
 func _rules() -> void:
@@ -218,6 +236,72 @@ func _rules() -> void:
 	await _wait(0.3)
 	var hiding: Array = game.crew.values().filter(func(c: CrewMember) -> bool: return c.ducked).map(func(c: CrewMember) -> String: return c.station)
 	_check(not hiding.is_empty() and not "pilot" in hiding and not "top" in hiding, "under fire, those without guns keep their heads down: %s of %s" % [hiding, _where()])
+
+	# A fire. One of them fetches an extinguisher, the pilot flies on and the rest stay.
+	var f: Fires = game.fires
+	w.clear()
+	ai._danger = 0.0
+	game.ask_for_seat.rpc_id(1, "")
+	me.place(game.hull.stations.pilot.exit)
+	await _wait(15.0)
+	for z: float in [-9.0, 2.6]:
+		f.clear()
+		var spot := f.plan.nearest(Vector3(0, -0.5, z), [])
+		f._begin(spot, Fires.STARTED)
+		var flew: int = game.pilot_id
+		var fewest := 99
+		var most := 0
+		var on_it := {}
+		var gone := 0.0
+		while f.burning.has(spot) and gone < 90.0:
+			await get_tree().physics_frame
+			gone += get_physics_process_delta_time()
+			fewest = mini(fewest, game.seats.size())
+			var now: int = ai.minds.values().filter(func(m: CrewAI.Mind) -> bool: return m.job == CrewAI.FIRE).size()
+			most = maxi(most, now)
+			for id: int in f.held:
+				on_it[id] = true
+		_check(not f.burning.has(spot) and gone < 60.0, "the AI crew puts out a fire in %s in %.0f s" % [f.area_of(spot), gone])
+		_check(most == 1 and on_it.size() == 1 and game.pilot_id == flew and flew < 0, "one of them does it, and the pilot keeps flying")
+		_check(fewest >= seats.size() - 2, "the others stay where they are, %d of %d seats taken" % [fewest, seats.size()])
+		took = await _until(func() -> bool: return f.held.is_empty() and game.seats.size() >= seats.size() - 1, 60.0)
+		_check(took >= 0.0, "then the extinguisher is back and so are they, after %.0f s" % took)
+
+	var faints_before := w.faints
+	# Two at once, and a player who goes first.
+	f.clear()
+	f._begin(f.plan.nearest(Vector3(0, -0.5, -9.0), []), Fires.STARTED)
+	f._begin(f.plan.nearest(Vector3(0, -0.5, 2.6), []), Fires.STARTED)
+	took = await _until(func() -> bool: return f.burning.is_empty(), 90.0)
+	_check(took >= 0.0 and w.faints == faints_before, "two fires at once are out after %.0f s, and nobody has passed out" % took)
+	await _until(func() -> bool: return f.held.is_empty(), 60.0)
+	f.take(1, 0) if f.in_reach(1, 0) else f.held.set(1, 0)
+	f._begin(f.plan.nearest(f.plan.tools[0].at, []), Fires.STARTED)
+	await _wait(20.0)
+	_check(f.held.size() == 1, "while I hold an extinguisher they let me do it")
+	took = await _until(func() -> bool: return f.burning.is_empty(), 90.0)
+	_check(took >= 0.0, "but not for ever, %.0f s more" % took)
+	f.clear()
+
+	# Engine fires: the one at the button uses it, and an empty seat gets filled.
+	var e: EngineFires = game.engine_fires
+	game.ask_for_seat.rpc_id(1, "")
+	await _wait(8.0)
+	game.combat.engines[1] = 0.45
+	e.ignite(1)
+	took = await _until(func() -> bool: return e.burning.is_empty(), 60.0)
+	_check(took > 2.0 and took < 12.0 and e.bottles == EngineFires.BOTTLES - 1, "the AI puts out a burning engine, after %.1f s" % took)
+	var button: String = game.hull.stations.keys().filter(func(s: String) -> bool: return game.hull.stations[s].get("mends", false))[0]
+	game.ask_for_seat.rpc_id(1, button)
+	await _wait(0.5)
+	game.combat.engines[1] = 0.45
+	e.ignite(1)
+	await _wait(12.0)
+	_check(e.burning.has(1) and me.station == button, "but leaves the button to me while I sit there")
+	game.ask_for_seat.rpc_id(1, "")
+	took = await _until(func() -> bool: return e.burning.is_empty(), 60.0)
+	_check(took >= 0.0 and took < 40.0, "and when I leave, somebody sits down and presses it, after %.1f s" % took)
+	e.clear()
 
 	# Friends come and go.
 	var before := ai.minds.size()

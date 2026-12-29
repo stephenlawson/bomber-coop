@@ -60,7 +60,7 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
-**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, damage to engines, wings, tail and fuel tanks that adds up, and an engineer who slows it down. A plane can now be lost to it. Crew can be wounded, treated by each other and pass out. Missing: fires on board, and losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
+**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, damage to engines, wings, tail and fuel tanks that adds up, and an engineer who slows it down. A plane can now be lost to it. Crew can be wounded, treated by each other and pass out. Fires break out on board, and somebody has to leave their post to put them out. Engines can burn too, until the engineer uses one of three extinguishers. Missing: losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
 
 **Step 4. Fill the seats.** AI crew, seat swapping, rejoining.
 *Pass: two people can finish a mission.*

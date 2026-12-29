@@ -16,7 +16,7 @@ const SKILLS := [0.25, 0.55, 0.85]
 const FIELDS := 7
 const NEAR := 1900.0          # meters. Fighters this close mean a fight
 
-enum { NOTHING, SEAT, AID }
+enum { NOTHING, SEAT, AID, FIRE }
 
 
 class Mind:
@@ -27,6 +27,9 @@ class Mind:
 	var job := NOTHING
 	var seat := ""             # where they are going
 	var patient := 0
+	var fire := -1             # which one to put out, and with which extinguisher
+	var tool := -1
+	var left := ""            # the seat to come back to after that
 	var route: Array[Dictionary] = []
 	var climb := 0.0
 	var aided := 0.0           # seconds beside the patient
@@ -40,6 +43,7 @@ var skill := 1                 # which of SKILLS
 var minds: Dictionary = {}     # id -> Mind
 
 var _pilot: AutoPilot
+var _firemen: FireFighter
 var _tick := 0.0
 var _send := 0.0
 var _calm := 0.0               # seconds since the last fighter was near
@@ -59,6 +63,7 @@ var _over := false
 
 func _ready() -> void:
 	_pilot = AutoPilot.new(game)
+	_firemen = FireFighter.new(self)
 
 
 static func is_ai(id: int) -> bool:
@@ -135,7 +140,7 @@ func rebalance(left_seat := "") -> void:
 		var least := INF
 		var out: Mind
 		for mind: Mind in minds.values():
-			var use := _worth(mind.member.station) + (5.0 if mind.job == AID else 0.0)
+			var use := _worth(mind.member.station) + (5.0 if mind.job in [AID, FIRE] else 0.0)
 			if use < least:
 				least = use
 				out = mind
@@ -187,6 +192,8 @@ func _worth(station: String) -> float:
 		return 0.0
 	var m: Mission = game.mission
 	var guns: bool = game.hull.stations[station].has("turrets")
+	if game.hull.stations[station].get("mends", false) and game.engine_fires.needs_somebody():
+		return 3.0
 	match station:
 		"pilot":
 			return 10.0
@@ -251,8 +258,10 @@ func _direct() -> void:
 			_empty[station] = 0.0
 			_last[station] = who
 	for mind: Mind in minds.values():
-		if game.wounds.down(mind.id) or mind.job == SEAT and not _vacant(mind.seat) or mind.job == AID and not _needs_help(mind.patient):
+		if game.wounds.down(mind.id) or mind.job == SEAT and not _vacant(mind.seat) or mind.job == AID and not _needs_help(mind.patient) \
+				or mind.job == FIRE and not game.fires.burning.has(mind.fire):
 			_drop_job(mind)
+	_firemen.plan()
 	_plan_aid(fight)
 	_plan_seats()
 	if not fight and _calm > 10.0:
@@ -265,6 +274,8 @@ func _drop_job(mind: Mind) -> void:
 	mind.job = NOTHING
 	mind.seat = ""
 	mind.patient = 0
+	mind.fire = -1
+	mind.tool = -1
 	mind.route.clear()
 	mind.climb = 0.0
 	mind.aided = 0.0
@@ -282,6 +293,8 @@ func _able(mind: Mind) -> bool:
 func _doing(mind: Mind) -> float:
 	if mind.job == AID:
 		return 2.0
+	if mind.job == FIRE:
+		return 4.0
 	return _worth(mind.seat if mind.job == SEAT else mind.member.station)
 
 
@@ -302,7 +315,7 @@ func _plan_aid(fight: bool) -> void:
 		# The lightly hurt only get help from somebody close by. They can also help themselves.
 		var least := 60.0 if is_down else (26.0 if not is_ai(id) else 12.0)
 		for mind: Mind in minds.values():
-			if mind.id == id or not _able(mind) or mind.job == AID or mind.member.station == "pilot" or _worth(mind.member.station) >= 5.0 or mind.seat == "pilot":
+			if mind.id == id or not _able(mind) or mind.job in [AID, FIRE] or mind.member.station == "pilot" or _worth(mind.member.station) >= 5.0 or mind.seat == "pilot":
 				continue
 			var cost := _seconds(_way(mind.member, game.crew[id])) + _doing(mind) * (9.0 if fight else 2.0) + (15.0 if game.wounds.of(mind.id).bleed > 0.0 else 0.0)
 			if cost < least:
@@ -340,6 +353,8 @@ func _plan_seats() -> void:
 		if not _vacant(station) or _worth(station) < 0.1:
 			continue
 		if minds.values().any(func(m: Mind) -> bool: return m.job == SEAT and m.seat == station):
+			continue
+		if minds.values().any(func(m: Mind) -> bool: return m.job == FIRE and m.left == station):
 			continue
 		# A player who gets up may come right back.
 		var patience := 1.0
@@ -541,6 +556,8 @@ func _act(mind: Mind, delta: float, busy: Dictionary) -> void:
 					game.crew_says.rpc("%s takes over as %s" % [game.roster[mind.id], game.hull.stations[station].label])
 		AID:
 			_attend(mind, delta)
+		FIRE:
+			_firemen.work(mind, delta)
 		_:
 			if member.seated:
 				_work(mind, delta, busy)

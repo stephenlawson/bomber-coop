@@ -17,6 +17,9 @@ extends Node
 ##   --blood-age=200          makes the blood that much older, in seconds. --blood-wait=20 lets pools grow
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
+##   --fire=-10,2.6           fires at these places along the plane, and --fire-size=0.8 for how big
+##   "x,y,z,yaw,carry" in --people has an extinguisher
+
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
 
 var game: Node
@@ -189,6 +192,7 @@ func _run() -> void:
 		person.holding = person.aiming and absf(spot[0].x) > 0.5
 		person.cramped = spot[0].z > 12.0
 		person.down = spot[2].begins_with("down")
+		person.carrying = spot[2] == "carry"
 		person.dressed = spot.size() > 3 and spot[3]
 		people.append(person)
 	if b17:      # one in every seat

@@ -544,7 +544,6 @@ func _add_details() -> void:
 			_kit.tube("steel", low + Vector3(-0.005, up, 0), low + Vector3(-0.007, up + 0.02, 0), 0.078, -1.0, 24)
 	_add_first_aid(Vector3(-0.66, 0.62, WAIST_WALL + 0.045), 0.0)
 	_add_first_aid(Vector3(0.62, 0.95, COCKPIT_WALL - 0.045), PI)
-	_place("extinguisher", skin(-0.60, deg_to_rad(-88.0), 0.13), Basis(Vector3.UP, PI * 0.5))
 	_kit.pill("canvas", Vector3(-0.55, FLOOR + 0.16, 3.30), Vector3(-0.55, FLOOR + 0.16, 3.60), 0.15)
 	_place("ammo_case", Vector3(0.56, FLOOR + 0.095, -1.35))
 	for z: float in _lamps():

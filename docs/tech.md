@@ -146,7 +146,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Test bots for each seat are in `scripts/bot.gd`.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies thirteen three-player sessions and checks that everyone sees the same. One is a fight, one tests first aid, and four are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies fifteen sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires with a fourth player who joins late, and five are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
@@ -178,6 +178,20 @@ Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds un
 - Nothing lands on glass, bomb bay doors, turrets, bombs or other things that move. The shader also leaves out whatever would reach past the skin.
 - `--keys=blood` tests it on either plane. With a window it also checks that every mark lies on something. `net_test.py medic` and `joiners` compare the places between PCs.
 - `--shots=<folder> --look=... --bleed="x,y,z x,y,z"` lets someone wounded walk there first, `--shoot="left,-0.7,-0.2,0.3"` hits whoever sits at the left window, `--blood-wait=20` lets pools grow and `--blood-age=400` shows old blood. `--speed --blood` measures it with every slot in use.
+
+## Fires
+
+`scripts/fires.gd` holds everything, and only the host decides. A fire is a place from a fixed list and a size from 0 to 1. A bullet or splinter through the body starts one at the nearest place on the list. The list (`fire_plan.gd`) has only places that somebody on the aisle can reach, so none in the bomb bays, the tunnel or the B-17's nose.
+
+- Everyone gets a reliable message with the whole state whenever a fire starts, ends or spreads, or an extinguisher changes hands. Late joiners get the same. Sizes and what is left in the extinguishers follow eight times a second, and may get lost.
+- Spraying is "trigger down" while carrying one, so it travels with where people look. The host checks the angle, the distance and that no wall is in between.
+- `fire_fighter.gd` sends the AI crew. `fire_show.gd`, `fire_look.gd` and `cabin_smoke.gd` draw it, and `fire_sound.gd` makes the sounds.
+- `--fires=2` doubles how often they start, 0 switches them off. `--fire=-10,2.6` starts some at those places along the plane, and `--fire-size=0.8` sets how big.
+- `--solo --keys=fires --fighters=0` tests it with real keys, `--ai --ai-watch=fires --fighters=0` lets the AI crew put out one at every place, and `python tests/net_test.py fires 1` tests it between four PCs, one of which joins late. All work on either plane.
+
+### Engine fires
+
+`scripts/engine_fires.gd`. An engine under half its health can catch fire when it is hit again, about every fifth one that gets shot to pieces. The host counts the damage and the three extinguishers. A new fire, a press of the button and late joiners all get the whole state in a reliable message. `--engine-fire=2,3` lights those engines, `--fires=0` switches these fires off too, and `--solo --keys=engines --fighters=0` tests the button. The network test for fires covers them as well.
 
 ## Sources
 

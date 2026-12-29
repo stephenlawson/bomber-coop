@@ -2,6 +2,7 @@ extends Node
 ## Measures how long pictures take, with a lot of bullet holes in the plane.
 ##   godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48] [--blood]
 ## --blood adds as much blood as there can be.
+##   ... --fire=-10,2.6 --fire-size=1   with fires, after the smoke has filled the cabin
 ## Prints frames per second and the milliseconds on the graphics card for a few fixed views.
 
 const LONG := 1.5      # seconds for each view
@@ -58,7 +59,7 @@ func _bleed() -> void:
 
 
 func _run() -> void:
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(10.0 if Args.has("fire") else 2.0).timeout
 	shoot_up(game, int(Args.number("holes", 48)))
 	if Args.has("blood"):
 		await _bleed()

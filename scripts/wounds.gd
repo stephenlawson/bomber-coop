@@ -22,7 +22,7 @@ const AFTER_SELF := 45.0
 const AFTER_WAKING := 50.0
 const WEAK_BELOW := 75.0
 
-enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO }
+enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED }
 
 var game: Node
 var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times}
@@ -158,18 +158,19 @@ func _spine(member: CrewMember) -> PackedVector3Array:
 	return PackedVector3Array([at + Vector3(0, 0.35, 0), at + Vector3(0, CrewMember.EYE, 0)])
 
 
-func wound(id: int, harm: float) -> void:
+func wound(id: int, harm: float, how := HIT) -> void:
 	var p := of(id)
 	_spared[id] = SPARED
 	p.health -= harm
-	p.bleed = minf(p.bleed + harm * BLEEDS, BLEEDS_MOST)
-	p.dressed = false
-	p.times += 1
-	hits += 1
+	if how != BURNED:           # a burn weakens, but there is nothing to bandage
+		p.bleed = minf(p.bleed + harm * BLEEDS, BLEEDS_MOST)
+		p.dressed = false
+		p.times += 1
+		hits += 1
 	if p.health <= 0.0:
 		_faint(id)
 	else:
-		_tell(id, HIT)
+		_tell(id, how)
 
 
 func _faint(id: int) -> void:
@@ -306,6 +307,8 @@ func _announce(id: int, what: int, by: int) -> void:
 		var at: Vector3 = game.crew[id].shown_position() + Vector3(0, 1.0, 0)
 		if what == HIT or what == FAINTED:
 			game.combat._play_at(GunSound.body(), at, 0.0 if mine else -4.0, 4.0)
+	if mine and what == BURNED and _screen:
+		_screen.flash()
 	if mine and what in [HIT, FAINTED]:
 		game.combat.shake = 1.0
 		if _screen:
@@ -316,6 +319,7 @@ func _announce(id: int, what: int, by: int) -> void:
 	var helper: String = "You" if by == Net.my_id() else str(game.roster.get(by, "Someone"))
 	match what:
 		HIT: game._hud.notice("You are hit" if mine else "%s is hit" % who)
+		BURNED: game._hud.notice("The fire is burning you. Get away from it" if mine else "%s is burned" % who)
 		FAINTED: game._hud.notice("You passed out" if mine else "%s passed out" % who)
 		CAME_TO: game._hud.notice("You came to" if mine else "%s came to" % who)
 		DRESSED:

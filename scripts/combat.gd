@@ -186,11 +186,11 @@ func running() -> PackedFloat32Array:
 
 
 ## The flight engineer, or the B-17's top gunner, nurses the worst engine back to
-## health. One that has stopped stays stopped.
+## health. One that has stopped stays stopped, and one that burns has to be put out first.
 func _mend(delta: float) -> void:
 	var worst := -1
 	for i in 4:
-		if engines[i] > 0.0 and (worst < 0 or engines[i] < engines[worst]):
+		if engines[i] > 0.0 and not game.engine_fires.burning.has(i) and (worst < 0 or engines[i] < engines[worst]):
 			worst = i
 	if worst >= 0:
 		engines[worst] = minf(1.0, engines[worst] + 0.010 * delta)
@@ -248,6 +248,13 @@ func _hurt(part: String, much: float) -> void:
 	if not part.begins_with("engine"):
 		return
 	var i := int(part.trim_prefix("engine"))
+	if engines[i] > 0.0:
+		wear(i, much)
+		game.engine_fires.struck(i, much)
+
+
+## Takes health from an engine.
+func wear(i: int, much: float) -> void:
 	var dead := 0
 	for k in 4:
 		if engines[k] <= 0.0:
@@ -312,6 +319,8 @@ func take_splinters(hits: Array) -> void:
 	for hit: Array in hits:
 		_hurt(hit[0], SPLINTER_DAMAGE)
 		damage.tear(hit[0], hit[1], SPLINTER_TEAR)
+		if hit[0] == "body":
+			game.fires.struck(hit[1])
 		if places.size() < 10:
 			places.append(hit[1])
 	splinters.rpc(places)
@@ -698,6 +707,8 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 			if where != null:
 				if Net.is_host():
 					_take_hit(box.part, where)
+					if box.part == "body":
+						game.fires.struck(where)
 					# A big wave tears up the plane more, but should not mow down the crew.
 					if box.part == "body" and randf() * _still_here() < WOUNDING:
 						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))
@@ -752,17 +763,20 @@ func _make_smoke(delta: float) -> void:
 		_smoke.puff(Smoke.BLACK if down or f.health < 35.0 else Smoke.GRAY, from, air + _scatter(0.8), 3.2 if down else 1.6, 1.6, 7.5 if down else 4.0)
 	var hubs: Array = game.hull.shape().engines
 	for i in 4:
-		if engines[i] > 0.6:
+		var flames: float = game.engine_fires.size(i)
+		if engines[i] > 0.6 and flames == 0.0:
 			continue
 		_smoke_timers[i] -= delta
 		if _smoke_timers[i] > 0.0:
 			continue
 		_smoke_timers[i] = 0.022
-		var burning := engines[i] < 0.3
+		var badly := engines[i] < 0.3 or flames > 0.0
 		var from := _plane * Vector3(hubs[i][0] + randfn(0.0, 0.15), hubs[i][1] + 0.55, hubs[i][2] + 1.9)
-		if burning and engines[i] > 0.0:
-			_smoke.puff(Smoke.FIRE, from, air * 0.55 + _scatter(0.8), 0.12, 0.5, 1.1)
-		_smoke.puff(Smoke.BLACK if burning else Smoke.GRAY, from, air + _scatter(1.2), 1.5, 1.1, 5.0)
+		if flames > 0.0:      # back over the wing
+			for k in 6:
+				_smoke.puff(Smoke.FIRE, from + _plane * Vector3(randfn(0.0, 0.32), randfn(-0.05, 0.15), -randf() * 1.5), air * randf_range(0.04, 0.34) + _scatter(1.2),
+					randf_range(0.08, 0.10 + 0.14 * flames), 0.5 + 0.3 * flames, 0.8 + 1.3 * flames)
+		_smoke.puff(Smoke.BLACK if badly else Smoke.GRAY, from, air + _scatter(1.2), 1.5 + 1.0 * flames, 1.1, 5.0 + 2.5 * flames)
 
 
 ## Fuel streams from a holed wing as a white mist.
