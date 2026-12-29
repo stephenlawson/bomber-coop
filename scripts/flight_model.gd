@@ -9,15 +9,26 @@ const MAX_PITCH := deg_to_rad(20.0)
 const MAX_BANK := deg_to_rad(42.0)
 const STALL := 44.0              # slower than this and it starts to fall
 const LIFT_OFF := 47.0
-const WHEELS := 3.05             # from the ground to the middle, on its wheels
-const WHEELS_AHEAD := 3.76       # how far in front of the middle the main wheels are
-const BELLY := 1.75              # and on its belly
 const HARD := 5.5                # coming down faster than this breaks the plane
 const GEAR_TIME := 7.0
 ## Tests can fly the route faster without changing how the plane handles.
 static var distance_scale := 1.0
+## These belong to the plane in use. measure() sets them.
+static var wheels := 3.05        # from the ground to the middle, on its wheels
+static var wheels_ahead := 3.76  # how far in front of the middle the main wheels are
+static var belly := 1.75         # and on its belly
+static var tail_wheel := Vector2.ZERO    # how far behind the middle it is, and how far below. Zero is a nose wheel
+static var stance := 0.0         # how far the nose points up when it stands on its tail wheel
 ## Whether the ground is solid. Off in free flight.
 static var solid_ground := false
+
+
+static func measure(hull: Hull) -> void:
+	wheels = hull.wheels
+	wheels_ahead = hull.wheels_ahead
+	belly = hull.belly
+	tail_wheel = hull.tail_wheel
+	stance = atan((wheels - tail_wheel.y) / (wheels_ahead + tail_wheel.x)) if tail_wheel != Vector2.ZERO else 0.0
 
 
 ## stick.x: roll right is positive. stick.y: nose up is positive.
@@ -71,9 +82,12 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 ## Height of the plane's middle when it stands on the ground at this angle.
 static func rest_height(s: FlightState) -> float:
 	if s.gear < 0.95 or s.ground == FlightState.SLIDING:
-		return BELLY
+		return belly
 	# The nose lifts around the main wheels, not around the middle.
-	return WHEELS * cos(s.pitch) - WHEELS_AHEAD * sin(s.pitch)
+	var out := wheels * cos(s.pitch) - wheels_ahead * sin(s.pitch)
+	if stance > 0.0 and s.pitch > stance:
+		return tail_wheel.y * cos(s.pitch) + tail_wheel.x * sin(s.pitch)      # tail first
+	return out
 
 
 static func _touch(s: FlightState, falling: float) -> void:
@@ -105,6 +119,9 @@ static func _roll(s: FlightState, stick: Vector2, power: float, uneven: float, b
 	# The wings start to carry it. Pull back to lift the nose.
 	var lift := clampf((s.speed - 28.0) / 18.0, 0.0, 1.0)
 	var nose := deg_to_rad(8.0) * maxf(stick.y, 0.0) * lift
+	if stance > 0.0:
+		# The tail comes up with speed, and settles again after landing.
+		nose = clampf(maxf(nose, stance * (1.0 - smoothstep(20.0, 36.0, s.speed))), 0.0, stance)
 	if s.speed > 60.0 and s.throttle > 0.5:
 		nose = maxf(nose, deg_to_rad(3.5))      # it wants to fly by itself
 	s.pitch_rate = lerpf(s.pitch_rate, clampf((nose - s.pitch) * 1.4, -deg_to_rad(4.0), deg_to_rad(4.0)), 1.0 - exp(-dt / 0.25))
@@ -128,7 +145,7 @@ static func climb_rate(s: FlightState) -> float:
 	var up := s.speed * sin(s.pitch) - s.sink
 	if solid_ground and up < 0.0:
 		# Close to the ground, the air under the wings softens the last bit.
-		up *= lerpf(0.5, 1.0, clampf((s.altitude - WHEELS) / 14.0, 0.0, 1.0))
+		up *= lerpf(0.5, 1.0, clampf((s.altitude - wheels) / 14.0, 0.0, 1.0))
 	return up
 
 

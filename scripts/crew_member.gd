@@ -34,6 +34,7 @@ var _last_shown := Vector3.ZERO
 var _shape := CollisionShape3D.new()
 var _ease_from := Vector3.ZERO    # smooths climbing and sitting for your own eyes
 var _ease := 0.0
+var _allowed := Vector2.ZERO      # the last way your gun could be pointed
 
 
 func setup(new_id: int, title: String, mine: bool, plane: Hull) -> void:
@@ -107,6 +108,7 @@ func set_station(which: String) -> void:
 	if seated:
 		look_yaw = hull.stations[which].get("face", 0.0)
 		look_pitch = 0.0
+		_allowed = Vector2(look_yaw, 0.0)
 		climb_to(hull.stations[which].seat, eyes)
 	else:
 		climb_to(hull.stations[left].exit, eyes)
@@ -132,6 +134,14 @@ func limit_look() -> void:
 			look_yaw = face + aside
 	look_yaw = wrapf(look_yaw, -PI, PI)
 	look_pitch = clampf(look_pitch, down, up)
+	if seated and hull.stations[station].get("stops", false):
+		# The gun slides along the edge of what it must not point at.
+		for way: Vector2 in [Vector2(look_yaw, look_pitch), Vector2(_allowed.x, look_pitch), Vector2(look_yaw, _allowed.y), _allowed]:
+			if hull.may_point(station, way):
+				_allowed = way
+				break
+		look_yaw = _allowed.x
+		look_pitch = _allowed.y
 
 
 func _physics_process(delta: float) -> void:
@@ -186,8 +196,12 @@ func update_shown(delta: float) -> void:
 			body = hull.stations[station].get("face", 0.0)
 		_avatar.aiming = seated and hull.stations[station].has("turrets")
 		_avatar.cramped = seated and hull.stations[station].get("cramped", false)
+		_avatar.low = seated and hull.stations[station].get("low", false)
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
-		_avatar.animate(look_yaw, look_pitch, body, seated, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
+		_avatar.standing = seated and hull.stations[station].get("stand", false)
+		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0
+		_avatar.visible = not (seated and hull.stations[station].get("hidden", false))
+		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
 

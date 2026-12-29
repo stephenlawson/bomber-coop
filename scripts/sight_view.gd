@@ -21,7 +21,6 @@ const LAMP := Color(1.0, 0.80, 0.42)       # the lit marks in the sight
 const PAINT := Color(0.86, 0.83, 0.72)     # lettering on the panels
 const RED := Color(0.72, 0.09, 0.06)
 const GREEN := Color(0.22, 0.44, 0.20)
-const ALL_BOMBS := 16
 
 const LENS := "shader_type canvas_item;
 uniform vec2 area = vec2(1600.0, 900.0);
@@ -205,7 +204,7 @@ func _dial(at: Vector2, r: float) -> void:
 func _draw_live() -> void:
 	var u := _u
 	_draw_doors(u)
-	for i in ALL_BOMBS:
+	for i in Mission.load_size:
 		var at := _on_plate(0, 60 + (i % 4) * 60, 276 + (i / 4) * 42)
 		_lamp(at, 11 * u, Color(0.86, 0.50, 0.13), i < bombs)
 	Report.centered(_live, _face(), _on_plate(0, 150, 448), "%d LEFT" % bombs if bombs > 0 else "ALL GONE", 21 * u, PAINT)

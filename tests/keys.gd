@@ -1,6 +1,7 @@
 extends Node
 ## Presses real keys to check a person can walk to the seat, fly and get up.
 ##   godot --headless --path . -- --solo --keys [--plane=b17]
+##   ... --keys=seats --plane=b17    walks to every gun in the B-17 and works it
 
 var game: Node
 var _bad := 0
@@ -49,6 +50,9 @@ func _until(code: Key, done: Callable, limit: float) -> bool:
 func _run() -> void:
 	if Args.text("keys") == "mission":
 		await _mission()
+		return
+	if Args.text("keys") == "seats":
+		await _all_the_guns()
 		return
 	await _wait(0.5)
 	var me: CrewMember = game.me()
@@ -166,7 +170,7 @@ func _to_the_tail(me: CrewMember) -> void:
 ## Swings a window gun as far as it goes in every direction, and measures every
 ## part of it against the wall and the edge of the window.
 func _window_gun(me: CrewMember) -> void:
-	var hull: HullB29 = game.hull
+	var hull: Hull = game.hull
 	var seen := {}
 	var model: Node3D = (load("res://assets/models/prop_waist_gun_top.glb") as PackedScene).instantiate()
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -178,7 +182,6 @@ func _window_gun(me: CrewMember) -> void:
 		for y: float in [-0.153, 0.008]:
 			for z: float in [-0.048, 0.02, 0.09, 0.148]:
 				seen[Vector3(x, y, z)] = true
-	var center: float = hull.shape().rows[0].y
 	var closest := 1.0
 	var where := Vector2.ZERO
 	var eye_out := false
@@ -191,17 +194,149 @@ func _window_gun(me: CrewMember) -> void:
 		eye_out = eye_out or absf(me.eye_transform().origin.x) > 1.15
 		for v: Vector3 in seen:
 			var p := at + turn * v
+			var center := hull.middle(p.z)
 			var wall := hull.skin(p.z, atan2(p.x, p.y - center))
 			var far := Vector2(p.x, p.y - center).length()
 			var thick := far - Vector2(wall.x, wall.y - center).length()
 			# From the inside of the rim to just outside the skin.
 			if thick > -0.05 and thick < 0.02:
-				var gap := 0.387 - Vector2(p.z - HullB29.BLISTER.z, p.y - HullB29.BLISTER.y).length()
+				var gap := _to_the_edge(p)
 				if gap < closest:
 					closest = gap
 					where = Vector2(me.look_yaw, me.look_pitch)
 	_check(closest > 0.0, "the %s gun never touches its window, %.0f mm to spare at %.2f, %.2f" % [me.station, closest * 1000.0, where.x, where.y])
 	_check(not eye_out, "the gunner stays inside")
+
+
+## How far a point is from the frame of its side window. Below 0 it is in the frame.
+func _to_the_edge(p: Vector3) -> float:
+	if game.hull is HullB29:
+		return 0.387 - Vector2(p.z - HullB29.BLISTER.z, p.y - HullB29.BLISTER.y).length()
+	var window := HullB17.WINDOW
+	var off := Vector2(absf(p.z - window.x), absf(p.y - window.y))
+	var half := Vector2(window.z, window.w) * 0.5
+	var near := 9.0
+	for i in 65:
+		var a := i / 64.0 * PI * 0.5
+		near = minf(near, off.distance_to(Vector2(pow(cos(a), 2.0 / HullB17.WINDOW_BEND) * half.x, pow(sin(a), 2.0 / HullB17.WINDOW_BEND) * half.y)))
+	var inside := pow(off.x / half.x, HullB17.WINDOW_BEND) + pow(off.y / half.y, HullB17.WINDOW_BEND) < 1.0
+	return (near if inside else -near) - 0.024
+
+
+## Looks at a spot in the plane.
+func _look_at(me: CrewMember, spot: Vector3) -> void:
+	var way := spot - me.eye_transform().origin
+	me.look_yaw = atan2(-way.x, -way.z)
+	me.look_pitch = atan2(way.y, Vector2(way.x, way.z).length())
+	me.limit_look()
+
+
+## Walks the length of the B-17, sits at every gun, swings it as far as it goes
+## and fires it.
+func _all_the_guns() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var hull: HullB17 = game.hull
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < -6.9, 8.0)
+	await _work("top", me)
+	me.look_yaw = 0.0
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < -7.6, 4.0)
+	_look_at(me, HullB17.HATCH)
+	await _tap(KEY_E)
+	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
+	await _work("bombardier", me)
+	me.look_yaw = PI
+	me.look_pitch = 0.0
+	var out: bool = await _until(KEY_W, func() -> bool: return not me.crawling, 6.0)
+	_check(out and me.shown_position().y > HullB17.DECK - 0.1, "and crawls back up to the cockpit, at %s" % me.shown_position())
+	_look_at(me, hull.stations.pilot.seat + Vector3(0, 0.8, 0))
+	await _tap(KEY_E)
+	_check(me.station == "pilot", "the pilot's seat is still easy to take, got '%s'" % me.station)
+	await _tap(KEY_E)
+	me.look_yaw = PI
+	me.look_pitch = 0.0
+	await _until(KEY_W, func() -> bool: return me.shown_position().z > -0.5, 12.0)
+	await _work("ball", me)
+	me.look_yaw = PI
+	me.look_pitch = 0.0
+	await _until(KEY_W, func() -> bool: return me.shown_position().z > 1.6, 6.0)
+	for side: String in ["left", "right"]:
+		await _work(side, me)
+	me.look_yaw = PI
+	me.look_pitch = 0.0
+	await _until(KEY_W, func() -> bool: return me.shown_position().z > 3.4, 6.0)
+	await _tap(KEY_E)
+	_check(me.crawling and me.shown_position().z > HullB17.FLOOR_BACK, "E goes through the door to the tail, at %s" % me.shown_position())
+	var there: bool = await _until(KEY_W, func() -> bool: return me.shown_position().z > 9.4, 14.0)
+	_check(there and not hull.is_outside(me.shown_position()), "crawl to the tail, reached %s" % me.shown_position())
+	await _work("tail", me)
+	me.look_yaw = 0.0
+	me.look_pitch = 0.0
+	out = await _until(KEY_W, func() -> bool: return not me.crawling, 14.0)
+	_check(out and me.shown_position().z < HullB17.FLOOR_BACK, "crawl back out, reached %s" % me.shown_position())
+	_check(me.fell_count == 0, "never fell out")
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
+
+
+## Sits at one gun, swings it everywhere and fires it.
+func _work(station: String, me: CrewMember) -> void:
+	var hull: HullB17 = game.hull
+	var seat: Dictionary = hull.stations[station]
+	_look_at(me, seat.get("spot", seat.seat + Vector3(0, 0.8, 0)))
+	await _tap(KEY_E)
+	_check(me.station == station, "E takes the %s, got '%s'" % [seat.label, me.station])
+	var at_itself := {}
+	var too_close := {}
+	var turned := Vector2.ZERO
+	var key: String = seat.turrets[0]
+	var before: Vector2 = hull._aimed(key)
+	# Round in slow circles, first level and then further and further out.
+	for i in 700:
+		var turns := minf(seat.turns, PI)
+		var ring := i / 700.0
+		me.look_yaw = seat.get("face", 0.0) + sin(i * 0.024) * turns * (1.2 if turns < PI else 1.0)
+		me.look_pitch = cos(i * 0.024 * 1.7) * 1.5 * ring
+		me.limit_look()
+		await get_tree().process_frame
+		for turret: String in hull.turrets:
+			if hull._hits_self(hull.turrets[turret].at, hull.barrel(turret, 0).basis):
+				at_itself[turret] = "%.2f %.2f" % [hull._aimed(turret).x, hull._aimed(turret).y]
+		var now := hull._aimed(key)
+		turned = Vector2(maxf(turned.x, absf(angle_difference(before.x, now.x))), maxf(turned.y, absf(now.y - before.y)))
+		# The gunner's head, against the skin.
+		var eyes := me.eye_transform().origin
+		if station in ["tail", "bombardier", "left", "right"]:
+			var middle := hull.middle(eyes.z)
+			var wall := hull.skin(eyes.z, atan2(eyes.x, eyes.y - middle))
+			if Vector2(eyes.x, eyes.y - middle).length() > Vector2(wall.x, wall.y - middle).length() - 0.10:
+				too_close[station] = eyes
+	_check(at_itself.is_empty(), "no gun ever points at its own plane %s" % at_itself)
+	_check(too_close.is_empty(), "the head stays clear of the skin %s" % too_close)
+	_check(turned.x > 0.4 and turned.y > 0.3, "the guns follow, %.2f across and %.2f up or down" % [turned.x, turned.y])
+	if station in ["left", "right"]:
+		_window_gun(me)
+	me.look_yaw = seat.get("face", 0.0)
+	me.look_pitch = -0.25 if seat.up <= 0.0 else 0.1
+	me.limit_look()
+	await _wait(1.6)
+	var fired: int = game.combat.rounds_fired
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	Input.parse_input_event(button)
+	await _wait(1.0)
+	button = button.duplicate()
+	button.pressed = false
+	Input.parse_input_event(button)
+	_check(game.combat.rounds_fired > fired + 5, "it fires, %d rounds" % (game.combat.rounds_fired - fired))
+	await _wait(0.2)
+	if seat.get("mends", false):
+		game.combat.engines[1] = 0.5
+		await _wait(2.0)
+		_check(game.combat.engines[1] > 0.51, "and mends engines when not firing, from 0.50 to %.2f" % game.combat.engines[1])
+	await _tap(KEY_E)
+	_check(not me.seated and not hull.is_outside(me.shown_position()), "E leaves it again, at %s" % me.shown_position())
 
 
 ## Swings the guns all the way round, looking as low as the seat allows.
@@ -250,6 +385,20 @@ func _click() -> void:
 	await _wait(0.3)
 
 
+## In the B-17: through the hatch, a look at the navigator's place, then on to the
+## bombardier's.
+func _down_to_the_nose(me: CrewMember) -> void:
+	_look_at(me, HullB17.HATCH)
+	await _tap(KEY_E)
+	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
+	for station: String in ["navigator", "bombardier"]:
+		_look_at(me, game.hull.stations[station].seat + Vector3(0, 0.8, 0))
+		await _tap(KEY_E)
+		if station == "navigator":
+			_check(me.station == station, "E takes the navigator's seat, got '%s'" % me.station)
+			await _tap(KEY_E)
+
+
 ## One person alone: takeoff, wheels, bombsight, doors, bombs.
 ##   godot --headless --fixed-fps 60 --path . -- --solo --mission --keys=mission --fighters=0
 func _mission() -> void:
@@ -258,7 +407,12 @@ func _mission() -> void:
 	var m: Mission = game.mission
 	var seen := func() -> FlightState: return game.flight.shown
 	_check(m.on and seen.call().ground == FlightState.ROLLING and seen.call().speed == 0.0, "the plane waits on the runway")
-	await _until(KEY_W, func() -> bool: return me.shown_position().z < -12.45, 6.0)
+	var b17: bool = game.hull.title == "b17"
+	var front := -7.8 if b17 else -12.45
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 8.0)
+	if b17:
+		_check(absf(seen.call().pitch - FlightModel.stance) < 0.01 and FlightModel.stance > 0.08, "it stands on its tail wheel, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))
+		_look_at(me, game.hull.stations.pilot.seat + Vector3(0, 0.8, 0))
 	await _tap(KEY_E)
 	_check(me.station == "pilot", "E takes the pilot's seat")
 	_hold(KEY_SHIFT, true)
@@ -270,6 +424,8 @@ func _mission() -> void:
 	_hold(KEY_SPACE, false)
 	await _until(KEY_F15, func() -> bool: return seen.call().speed > 50.0, 40.0)
 	_check(seen.call().ground == FlightState.ROLLING and absf(seen.call().x) < 5.0, "rolls straight down the runway, %.0f m/s" % seen.call().speed)
+	if b17:
+		_check(seen.call().pitch < deg_to_rad(2.0), "the tail comes up on the way, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))
 	await _until(KEY_S, func() -> bool: return seen.call().ground == FlightState.FLYING, 8.0)
 	await _until(KEY_S, func() -> bool: return seen.call().altitude > 40.0, 12.0)
 	_hold(KEY_SHIFT, false)
@@ -278,13 +434,16 @@ func _mission() -> void:
 	await _wait(FlightModel.GEAR_TIME + 0.5)
 	_check(seen.call().gear == 0.0, "G raises the wheels")
 	await _tap(KEY_E)
-	await _until(KEY_W, func() -> bool: return me.shown_position().z < -13.0, 4.0)
-	await _tap(KEY_E)
+	if b17:
+		await _down_to_the_nose(me)
+	else:
+		await _until(KEY_W, func() -> bool: return me.shown_position().z < -13.0, 4.0)
+		await _tap(KEY_E)
 	_check(me.station == "bombardier", "the bombardier's seat is one step ahead, at %s" % me.station)
 	await _tap(KEY_F)
 	_check(game.sight.open, "F opens the bombsight")
 	await _click()
-	_check(m.bombs == Mission.LOAD, "no bombs fall through closed doors")
+	_check(m.bombs == Mission.load_size, "no bombs fall through closed doors")
 	await _tap(KEY_B)
 	await _wait(3.0)
 	_check(m.doors == 1.0, "B opens the doors")
@@ -296,7 +455,7 @@ func _mission() -> void:
 	_check(turned > 2.0 and absf(seen.call().bank) < deg_to_rad(15.0), "D turns the plane gently, %.1f degrees" % turned)
 	var up: float = seen.call().altitude
 	await _click()
-	_check(m.bombs == Mission.LOAD - Mission.STICK, "a click drops one stick, %d left" % m.bombs)
+	_check(m.bombs == Mission.load_size - Mission.stick, "a click drops one stick, %d left" % m.bombs)
 	await _wait(Mission.fall_time(up, 3.0) + 2.0)
 	_check(m.falling.is_empty(), "the bombs land")
 	await _tap(KEY_F)

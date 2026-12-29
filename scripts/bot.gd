@@ -187,7 +187,7 @@ func _come_home(s: FlightState, f: Flight) -> void:
 	if s.lever < 0.5:
 		f.move_lever()
 	var track := clampf(s.x * 0.004, -0.5, 0.5)       # east of the line means steer west
-	var height := maxf(ahead + 250.0, 0.0) * tan(deg_to_rad(3.2)) + FlightModel.WHEELS
+	var height := maxf(ahead + 250.0, 0.0) * tan(deg_to_rad(3.2)) + FlightModel.wheels
 	var nose := clampf(-3.2 + (height - s.altitude) * 0.12, -7.0, 3.0)
 	if s.altitude < 14.0:
 		nose = 2.0                                    # ease back
@@ -218,7 +218,7 @@ func _bomb(mine: CrewMember, _delta: float) -> void:
 	m.nudge.rpc_id(game.flying_id(), way)
 	var gap := to.dot(ahead)
 	# One stick on each half of the works.
-	var aim := 90.0 if m.bombs > Mission.STICK else -60.0
+	var aim := 90.0 if m.bombs > Mission.stick else -60.0
 	if gap < aim and m.doors > 0.95 and _time - _dropped_at > 0.5:
 		_dropped_at = _time
 		m.ask_release.rpc_id(1, s.pack())

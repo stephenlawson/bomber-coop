@@ -17,7 +17,31 @@ uniform float cut_center = -0.22;
 uniform sampler2D tail_map : filter_linear, repeat_disable;
 uniform vec3 tail_head = vec3(0.0, 0.87, 14.05);
 
+// The hole in the roof under the B-17's top turret: how far along, how wide, how high up.
+uniform vec3 roof_hole = vec3(0.0);
+// Its open side windows: middle along, middle up, half as long, half as tall.
+uniform vec4 gun_window = vec4(0.0);
+uniform float window_bend = 7.0;
+// Its bomb bay doors, cut out while bay_open: middle along, half as long, how far round, height of the middle.
+uniform vec4 bay_door = vec4(0.0);
+
+// The fuselage's shape (how far out, middle), so that the fin and tailplane can
+// stop at its skin instead of showing inside: first ring, all rings' length.
+uniform bool stop_at_skin = false;
+uniform sampler2D skin_map : filter_linear, repeat_disable;
+uniform vec2 skin_along = vec2(0.0, 1.0);
+
+bool is_inside(vec3 at) {
+	float row = (at.z - skin_along.x) / skin_along.y;
+	float middle = texture(skin_map, vec2(0.5, row)).g;
+	vec2 off = vec2(at.x, at.y - middle);
+	return length(off) < texture(skin_map, vec2(atan(off.x, off.y) / TAU + 0.5, row)).r - 0.02;
+}
+
 bool is_open(vec2 uv, vec3 at) {
+	if (stop_at_skin) {
+		return is_inside(at);
+	}
 	if (cut_by_place) {
 		if (bay_open && at.y < -0.8 && min(abs(at.z + 7.55), abs(at.z + 1.35)) < 1.45 && abs(atan(at.x, cut_center - at.y)) < 0.52) {
 			return true;
@@ -29,6 +53,16 @@ bool is_open(vec2 uv, vec3 at) {
 		}
 		vec2 spot = vec2((at.z - cut_from) / cut_long, atan(at.x, at.y - cut_center) / TAU + 0.5);
 		return spot.x < 1.0 && textureLod(glass_map, spot, 0.0).r > 0.5;
+	}
+	if (at.y > roof_hole.z && length(vec2(at.x, at.z - roof_hole.x)) < roof_hole.y) {
+		return true;
+	}
+	if (gun_window.z > 0.0 && abs(at.z - gun_window.x) < 0.75 && abs(at.x) > 0.5) {
+		vec2 off = abs(at.zy - gun_window.xy) / gun_window.zw;
+		return pow(off.x, window_bend) + pow(off.y, window_bend) < 1.0;
+	}
+	if (bay_open && bay_door.y > 0.0 && at.y < bay_door.w && abs(at.z - bay_door.x) < bay_door.y && abs(atan(at.x, bay_door.w - at.y)) < bay_door.z) {
+		return true;
 	}
 	return texture(glass_map, uv).r > 0.5;
 }

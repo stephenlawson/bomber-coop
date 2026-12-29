@@ -18,18 +18,35 @@ const OUTSIDE_LAYER := 2       # not lit by the lamps inside
 const INTERIOR_PAINT := Color(0.42, 0.46, 0.32)
 const GUN_TILTS_AT := 0.4225    # height of the hinge in the waist gun model
 const EYE_SEATED := 1.42       # above the spot given as "seat"
+const BEHIND_GUN := Vector3(0, 0.243, 0.52)   # a window gunner's eye, in line with the ring sight
+const SIGHT_SIZE := 0.85
+const TURN_SPEED := 2.4        # how fast turrets turn, in radians per second
 
 var title := ""
 var shape_file := ""
 var spawn := Vector3.ZERO
 var lowest := 0.0              # the lowest floor aboard
 var menu_distance := 23.0
+var group := "BOMBARDMENT GROUP (VERY HEAVY)"
+# How it stands on the ground, see FlightModel.
+var wheels := 3.05
+var wheels_ahead := 3.76
+var belly := 1.75
+var tail_wheel := Vector2.ZERO
+var load_size := 16            # bombs aboard, and how many fall with one press
+var stick := 8
+var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here, clear of the plane
 ## Places to sit. seat, exit, label, and optionally: face (which way the chair
 ## points), turns (how far you can look to each side), up and down (how far you
-## can tilt your head), round (the limits are an oval, for a round window), swivel (the chair turns with you), turrets.
+## can tilt your head), round (the limits are an oval, for a round window), swivel
+## (the chair turns with you), turrets, stand (seat is where your feet are), low (feet forward), hidden
+## (nobody can see you in there), stops (your gun cannot be swung at your own
+## plane), spot (what to look at to sit there, in a crowded cabin).
 var stations: Dictionary = {}
 ## Ways through: stand near "near", press E, end up at "to".
 var passages: Array[Dictionary] = []
+## Whether several places are within reach at once, so that E picks the one you look at.
+var crowded := false
 ## Where the test bot walks. "use" means press E there.
 var path: Array[Dictionary] = []
 
@@ -37,7 +54,7 @@ var path: Array[Dictionary] = []
 ## nobody uses it), up (whether it covers the sky or the ground), long (from the
 ## middle to the muzzles), apart (between the two guns). Optionally: turns and
 ## tilts (how far from rest it can swing), hand (held by the gunner, so it moves
-## with their eyes).
+## with their eyes), dips (how far it swings down, where that differs from tilts).
 var turrets: Dictionary = {}
 ## Rough shape of the plane for bullets: part, box. Engines are engine0 to 3.
 var hit_boxes: Array[Dictionary] = []
@@ -46,6 +63,13 @@ var hit_boxes: Array[Dictionary] = []
 var keep_off: Array[AABB] = []
 
 var _clear: Dictionary = {}    # turret -> its keep-out outline
+var _pivots: Dictionary = {}   # turret -> {base, guns}
+var _sights: Dictionary = {}   # station -> {node, arm, foot}
+var _aim: Dictionary = {}      # turret -> Vector2
+var _on_target: Dictionary = {}
+var _bay_doors: Array[Array] = []    # pivot, which way it opens
+var _bay_looks: Array[ShaderMaterial] = []
+var _racks: Array[Node3D] = []
 var _kit := MeshKit.new()
 var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
 var _gauges: Dictionary = {}
@@ -75,8 +99,66 @@ func is_outside(_at: Vector3) -> bool:
 ## looks: station -> Vector2(yaw, pitch), for everyone sitting down.
 ## points: station -> what its turrets should point at, measured in the plane.
 ## aims: turret -> station, from who_aims.
-func update_stations(_looks: Dictionary, _points: Dictionary, _aims: Dictionary, _my_station: String, _delta: float) -> void:
-	pass
+func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my_station: String, delta: float) -> void:
+	var wanted: Dictionary = {}
+	for key: String in aims:
+		var way: Vector3 = points[aims[key]] - turrets[key].at
+		wanted[key] = Vector2(atan2(-way.x, -way.z), atan2(way.y, Vector2(way.x, way.z).length()))
+	for key: String in turrets:
+		var turret: Dictionary = turrets[key]
+		var goal: Vector2 = wanted.get(key, Vector2(turret.rest, 0.0))
+		var asked := goal
+		var aim := _aimed(key)
+		if turret.has("turns"):
+			goal.x = turret.rest + clampf(angle_difference(turret.rest, goal.x), -turret.turns, turret.turns)
+			goal.y = clampf(goal.y, -turret.get("dips", turret.tilts), turret.tilts)
+		if turret.has("hand"):
+			aim = goal
+		else:
+			aim.x = rotate_toward(aim.x, goal.x, TURN_SPEED * delta)
+			aim.y = move_toward(aim.y, goal.y, TURN_SPEED * delta)
+			if not turret.has("turns") and wanted.has(key):
+				# Never into the plane, not even while swinging past it.
+				var least := clearance(key, aim.x)
+				aim.y = clampf(aim.y, least, 1.45) if turret.up else clampf(aim.y, -1.45, -least)
+		_aim[key] = aim
+		_on_target[key] = wanted.has(key) and absf(asked.y - aim.y) < 0.05 and absf(angle_difference(aim.x, asked.x)) * cos(aim.y) < 0.05
+		if not _pivots.has(key):
+			continue
+		var shown := aim
+		if turret.has("hand"):
+			# Exactly where the gunner looks. The sight computer's small
+			# corrections are left out, or the ring would slide off the target.
+			shown = looks.get(key.trim_suffix("_gun"), Vector2(turret.rest, 0.0))
+		var pivot: Dictionary = _pivots[key]
+		pivot.base.rotation.y = shown.x
+		pivot.guns.rotation.x = shown.y
+		for i in 2:
+			pivot.kick[i] = move_toward(pivot.kick[i], 0.0, delta * 14.0)
+			if i < pivot.barrels.size():
+				pivot.barrels[i].position.z = 0.035 * pivot.kick[i]
+	for station: String in _sights:
+		var sight: Dictionary = _sights[station]
+		var look: Vector2 = looks.get(station, Vector2(stations[station].get("face", 0.0), 0.0))
+		var turn := Basis.from_euler(Vector3(look.y, look.x, 0))
+		var eyes := eye(station, look)
+		sight.node.transform = Transform3D(turn, eyes + turn * Vector3(0, -sight.drop, -sight.reach))
+		sight.glass.visible = station == my_station
+		if sight.arm == null:
+			continue
+		# The arm rides around the rim, so it never crosses the view.
+		var foot: Vector3 = sight.foot
+		var middle := Vector3(eyes.x, foot.y, eyes.z)
+		foot = middle + Basis(Vector3.UP, look.x) * Vector3(0, 0, -foot.distance_to(middle))
+		_stretch(sight.arm, foot, eyes + turn * Vector3(0, -0.20 * sight.size, -sight.reach))
+
+
+func _aimed(key: String) -> Vector2:
+	return _aim.get(key, Vector2(turrets[key].rest, 0.0))
+
+
+func _pointing(key: String) -> Basis:
+	return Basis.from_euler(Vector3(_aimed(key).y, _aimed(key).x, 0))
 
 
 ## Which station has each turret. Where two could use one, it goes to whoever is
@@ -136,14 +218,19 @@ func _hits_self(from: Vector3, turn: Basis) -> bool:
 	return false
 
 
-## Where a seated person's eyes are.
-func eye(station: String, _look: Vector2) -> Vector3:
+## Where a seated person's eyes are. At a window they swing with the gun, so they
+## always look along its sights.
+func eye(station: String, look: Vector2) -> Vector3:
+	var gun: String = station + "_gun"
+	if turrets.has(gun):
+		return turrets[gun].at + Basis.from_euler(Vector3(look.y, look.x, 0)) * BEHIND_GUN
 	return stations[station].seat + Vector3(0, EYE_SEATED, 0)
 
 
 ## A gun jumps back a little with every round.
-func kick(_turret: String, _which: int) -> void:
-	pass
+func kick(key: String, which: int) -> void:
+	if _pivots.has(key):
+		_pivots[key].kick[which] = 1.0
 
 
 ## The lowest the guns may point in this direction, as a distance from level.
@@ -154,14 +241,26 @@ func clearance(key: String, yaw: float) -> float:
 	return lerpf(cam[i], cam[(i + 1) % CAM_STEPS], at - floorf(at))
 
 
+## Whether a gun may be swung this way at all. Only matters to seats with "stops".
+func may_point(station: String, look: Vector2) -> bool:
+	for off: Vector2 in [Vector2.ZERO, Vector2(0.05, 0), Vector2(-0.05, 0), Vector2(0, 0.05), Vector2(0, -0.05)]:
+		if _hits_self(turrets[station + "_gun"].at, Basis.from_euler(Vector3(look.y + off.y, look.x + off.x, 0))):
+			return false
+	return true
+
+
 ## Whether a turret points where its gunner wants, and not at its own plane.
-func may_fire(_turret: String) -> bool:
-	return false
+func may_fire(key: String) -> bool:
+	if not _on_target.get(key, false):
+		return false
+	return not _hits_self(turrets[key].at, _pointing(key))
 
 
 ## Where a bullet leaves the gun, and which way.
-func barrel(_turret: String, _which: int) -> Transform3D:
-	return Transform3D.IDENTITY
+func barrel(key: String, which: int) -> Transform3D:
+	var turn := _pointing(key)
+	var side: float = turrets[key].apart * (which - 0.5)
+	return Transform3D(turn, turrets[key].at + turn * Vector3(side, 0, -float(turrets[key].long)))
 
 
 ## A dead engine's propeller stands still.
@@ -170,18 +269,61 @@ func show_bombs(_left: int) -> void:
 	pass
 
 
+## Two curved doors, cut from the shape of the belly.
+func _add_bay_doors(middle: float, long: float, wide: float, outside: Material) -> void:
+	for side: float in [-1.0, 1.0]:
+		var hinge := skin(middle, side * (PI - wide))
+		var pivot := Node3D.new()
+		pivot.position = hinge
+		add_child(pivot)
+		var st := [SurfaceTool.new(), SurfaceTool.new()]
+		const ROWS := 6
+		for face in 2:
+			st[face].begin(Mesh.PRIMITIVE_TRIANGLES)
+			for along in 8:
+				var z0 := middle + (along / 8.0 - 0.5) * long
+				var z1 := z0 + long / 8.0
+				for row in ROWS:
+					var a0 := side * (PI - wide * row / ROWS)
+					var a1 := side * (PI - wide * (row + 1) / ROWS)
+					var inset := 0.0 if face == 0 else 0.035
+					var p := [skin(z0, a0, inset), skin(z1, a0, inset), skin(z1, a1, inset), skin(z0, a1, inset)]
+					var order: Array = [0, 1, 2, 0, 2, 3] if (side > 0.0) == (face == 0) else [0, 2, 1, 0, 3, 2]
+					for k: int in order:
+						st[face].set_uv(Vector2(p[k].z, p[k].x))
+						st[face].add_vertex(p[k] - hinge)
+			st[face].index()
+			st[face].generate_normals()
+			var paint: Material = outside if face == 0 else Materials.painted(INTERIOR_PAINT, 0.3, 0.15, 0.6, true)
+			var mesh := _commit(st[face], "bay_door", paint)
+			mesh.reparent(pivot, false)
+			mesh.layers = OUTSIDE_LAYER
+		pivot.visible = false
+		_bay_doors.append([pivot, side])
+
+
 ## The bomb bay doors, from 0 closed to 1 open.
-func show_doors(_open: float) -> void:
-	pass
+func show_doors(open: float) -> void:
+	for look in _bay_looks:
+		look.set_shader_parameter("bay_open", open > 0.01)
+	for door in _bay_doors:
+		door[0].visible = open > 0.01
+		door[0].rotation.z = smoothstep(0.0, 1.0, open) * door[1] * 1.65
 
 
-## Where bomb number so-and-so hangs, and a copy of it to drop.
+## Where bomb number so-and-so hangs.
 func rack(_number: int) -> Vector3:
 	return Vector3.ZERO
 
 
+## A copy of a bomb to drop. The model lies with its nose towards +Z, so it hangs in a node that turns it.
 func loose_bomb() -> Node3D:
-	return Node3D.new()
+	var out := Node3D.new()
+	var bomb := _prop("bomb_500lb", Vector3(0, -0.18, 0), Basis(Vector3.UP, PI))
+	bomb.reparent(out, false)
+	for part: Node in bomb.find_children("*", "MeshInstance3D", true, false):
+		part.layers = OUTSIDE_LAYER
+	return out
 
 
 func show_engines(health: PackedFloat32Array) -> void:
@@ -223,6 +365,15 @@ func skin(z: float, angle: float, inset := 0.0) -> Vector3:
 	var w := along - floorf(along)
 	var far := lerpf(lerpf(a.r[i], a.r[k], part), lerpf(b.r[i], b.r[k], part), w) - inset
 	return Vector3(sin(angle) * far, lerpf(a.y, b.y, w) + cos(angle) * far, z)
+
+
+## The skin beside a point, on the left or right. out is how far it stands off.
+func _beside(side: float, y: float, z: float, out := 0.0) -> Vector3:
+	var center := middle(z)
+	var p := skin(z, PI * 0.5 * side, -out)
+	for i in 5:
+		p = skin(z, acos(clampf((y - center) / Vector2(p.x, p.y - center).length(), -1.0, 1.0)) * side, -out)
+	return p
 
 
 ## True where there is glass, or within one step of it.
@@ -300,6 +451,167 @@ func _add_waist_gun(at: Vector3, foot: Vector3) -> Array[Node3D]:
 			part.material_override = _kit.look("leather")      # darker grips
 	gun.reparent(tilt, false)
 	return [swing, tilt]
+
+
+## The gun at a side window, with its ammunition hanging on the left.
+func _add_window_gun(key: String, foot: Vector3) -> void:
+	var gun := _add_waist_gun(turrets[key].at, foot)
+	var kit := MeshKit.new()
+	kit.material("olive", _kit.look("olive"))
+	kit.material("steel", _kit.look("steel"))
+	kit.box("olive", Vector3(-0.132, -0.075, 0.05), Vector3(0.095, 0.150, 0.190))
+	kit.box("steel", Vector3(-0.132, 0.003, 0.05), Vector3(0.101, 0.010, 0.196))
+	for z: float in [-0.02, 0.12]:
+		kit.box("steel", Vector3(-0.132, -0.075, z), Vector3(0.100, 0.156, 0.012))
+	kit.finish(gun[1])
+	_pivots[key] = {"base": gun[0], "guns": gun[1], "barrels": [], "kick": [0.0, 0.0]}
+
+
+func _pivot(key: String) -> Dictionary:
+	if not _pivots.has(key):
+		var base := Node3D.new()
+		var guns := Node3D.new()
+		add_child(base)
+		base.add_child(guns)
+		base.position = turrets[key].at
+		_pivots[key] = {"base": base, "guns": guns, "barrels": [], "kick": [0.0, 0.0]}
+	return _pivots[key]
+
+
+## The gunner's sight. It swings with the gunner's eyes; the turrets follow it.
+func _add_sight(station: String, size: float, reach: float, foot: Vector3, drop := 0.012) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	# The bombardier only has the ring, so the bombsight stays in view.
+	var whole := foot != Vector3.INF
+	if whole:
+		# Line up the middle of the sight glass with the gunner's eye.
+		var head := _prop("sight_head", Vector3(0, -0.36, 0) * SIGHT_SIZE * size, Basis.IDENTITY, SIGHT_SIZE * size)
+		head.reparent(node, false)
+	var glass := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.146, 0.129) * SIGHT_SIZE * size
+	glass.mesh = quad
+	var ring := ShaderMaterial.new()
+	ring.shader = preload("res://shaders/reticle.gdshader")
+	glass.material_override = ring
+	if not whole:
+		ring.set_shader_parameter("tint", Vector3.ZERO)
+	node.add_child(glass)
+	var arm: MeshInstance3D
+	if whole:
+		arm = MeshInstance3D.new()
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.018 * size
+		rod.bottom_radius = 0.022 * size
+		rod.height = 1.0
+		arm.mesh = rod
+		arm.material_override = _kit.look("steel")
+		add_child(arm)
+	_sights[station] = {"node": node, "arm": arm, "foot": foot, "glass": glass, "reach": reach, "size": size, "drop": drop}
+
+
+## The tail gunner's sight, in a steel frame.
+func _add_tail_sight() -> void:
+	_add_sight("tail", 0.62, 0.25, Vector3.INF)
+	var model := _prop("tail_sight", Vector3(0, -0.60, -0.02), Basis(Vector3.UP, PI), 0.46)
+	model.reparent(_sights.tail.node, false)
+	var rim := MeshKit.new()
+	rim.material("steel", _kit.look("steel"))
+	var wide := Vector2(0.146, 0.129) * SIGHT_SIZE * 0.62 * 0.5
+	for x: float in [-1.0, 1.0]:
+		rim.tube("steel", Vector3(wide.x * x, -wide.y, 0), Vector3(wide.x * x, wide.y, 0), 0.0035, -1.0, 8)
+		rim.tube("steel", Vector3(-wide.x, wide.y * x, 0), Vector3(wide.x, wide.y * x, 0), 0.0035, -1.0, 8)
+	rim.finish(_sights.tail.node)
+
+
+## Stretches a rod between two points.
+func _stretch(rod: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var along := MeshKit.aim((to - from).normalized())
+	rod.transform = Transform3D(along * Basis.from_scale(Vector3(1, from.distance_to(to), 1)), (from + to) * 0.5)
+
+
+## A wall across the plane with a round hole in it, seen from both sides.
+func _wall_with_hole(hole: Vector3, wide: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in SIDES:
+		var a0 := i * TAU / SIDES - PI
+		var a1 := a0 + TAU / SIDES
+		var i0 := hole + Vector3(sin(a0), cos(a0), 0) * wide
+		var i1 := hole + Vector3(sin(a1), cos(a1), 0) * wide
+		var o0 := _to_skin(hole, a0, hole.z)
+		var o1 := _to_skin(hole, a1, hole.z)
+		for face: float in [1.0, -1.0]:
+			var points := [o0, o1, i1, o0, i1, i0] if face < 0.0 else [o0, i1, o1, o0, i0, i1]
+			for p: Vector3 in points:
+				st.set_normal(Vector3(0, 0, face))
+				st.set_uv(Vector2(p.x, p.y))
+				st.add_vertex(p + Vector3(0, 0, 0.012 * face))
+	_commit(st, "wall", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58, true))
+
+
+## From a point inside the hull, straight out to the skin.
+func _to_skin(from: Vector3, angle: float, z: float) -> Vector3:
+	var out := Vector3(sin(angle), cos(angle), 0)
+	var near := 0.0
+	var far := 3.2
+	for step in 18:
+		var mid := (near + far) * 0.5
+		var p := from + out * mid
+		var center := middle(z)
+		var edge := skin(z, atan2(p.x, p.y - center), 0.004)
+		if Vector2(p.x, p.y - center).length() < Vector2(edge.x, edge.y - center).length():
+			near = mid
+		else:
+			far = mid
+	return Vector3(from.x + out.x * near, from.y + out.y * near, z)
+
+
+func _ring(key: String, at: Vector3, radius: float, thick: float, turn := Basis(Vector3.RIGHT, PI * 0.5)) -> void:
+	var m := TorusMesh.new()
+	m.inner_radius = radius - thick
+	m.outer_radius = radius + thick
+	m.rings = 48
+	m.ring_segments = 12
+	_kit.add(key, m, Transform3D(turn, at))
+
+
+## A round pressure door with a small window.
+func _add_round_door(at: Vector3, faces: float) -> void:
+	_ring("frame", at, 0.46, 0.035)
+	var back := at - Vector3(0, 0, 0.012 * faces)
+	_kit.tube("olive", back, back - Vector3(0, 0, 0.022 * faces), 0.43, -1.0, 48)
+	var face := back - Vector3(0, 0, 0.024 * faces)
+	for i in 6:
+		var a := i * TAU / 6.0 + 0.26
+		var out := Vector3(sin(a), cos(a), 0)
+		_kit.bar("frame", face + out * 0.17, face + out * 0.42, 0.035, 0.018, Vector3(0, 0, -faces))
+		_kit.box("steel", at + out * 0.44 - Vector3(0, 0, 0.045 * faces), Vector3(0.05, 0.05, 0.03), Basis(Vector3.BACK, -a))
+	_ring("steel", face, 0.13, 0.018)
+	_kit.tube("rubber", face, face - Vector3(0, 0, 0.004 * faces), 0.115, -1.0, 32)
+	_kit.tube("steel", face + Vector3(0.24, -0.06, 0), face + Vector3(0.24, 0.06, -0.03 * faces), 0.011)
+
+
+## The model's rear body has a gap under the fin and hairline cracks, which
+## nobody was meant to see from inside. This closes them.
+func _add_lining(paint: Material, from: float, to: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z := from
+	while z < to:
+		var next := minf(z + 0.1, to)
+		for i in SIDES:
+			var a0 := i * TAU / SIDES - PI
+			var a1 := a0 + TAU / SIDES
+			var p := [skin(z, a0, 0.014), skin(next, a0, 0.014), skin(next, a1, 0.014), skin(z, a1, 0.014)]
+			for k: int in [0, 2, 1, 0, 3, 2]:
+				st.set_uv(Vector2.ZERO)
+				st.add_vertex(p[k])
+		z += 0.1
+	st.index()
+	st.generate_normals()
+	_commit(st, "lining", paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _glow(color: Color, strength: float) -> StandardMaterial3D:

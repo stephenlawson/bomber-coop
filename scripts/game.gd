@@ -129,6 +129,8 @@ func _open_menu(message := "") -> void:
 		_my_name = player
 		_wants_mission = _menu.wants_mission()
 		Net.host())
+	_menu.plane_picked.connect(_use_plane)
+	_menu.show_plane(hull.title)
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
 		_menu.say("Connecting...", true)
@@ -147,8 +149,7 @@ static func _in_the_air() -> FlightState:
 
 func _on_started() -> void:
 	if Net.is_host():
-		# Only the B-29 has a bombardier.
-		if _wants_mission and hull.stations.has("bombardier"):
+		if _wants_mission:
 			mission.begin(true)
 			flight.begin(Mission.start_state())
 		roster = {Net.my_id(): _my_name}
@@ -338,6 +339,10 @@ func _use_plane(which: String) -> void:
 		hull.queue_free()
 	hull = Hull.make(which)
 	add_child(hull)
+	FlightModel.measure(hull)
+	Mission.load_size = hull.load_size
+	Mission.stick = hull.stick
+	mission.bombs = Mission.load_size
 	# People can come aboard before the host says which plane it is.
 	for member: CrewMember in crew.values():
 		member.hull = hull
@@ -466,20 +471,32 @@ func _read_controls(mine: CrewMember) -> void:
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
 
 
-## The closest seat within reach, or an empty name.
+## The closest seat within reach, or an empty name. In a crowded cabin it is the
+## one closest to the middle of your view.
 func near_seat(mine: CrewMember) -> String:
 	var best := ""
-	var closest := SEAT_REACH
+	var closest := INF
 	var at := mine.shown_position()
 	for station: String in hull.stations:
 		var seat: Vector3 = hull.stations[station].seat
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
 		if mine.crawling != hull.is_crawl(seat):
 			continue      # on the other side of a wall
-		if away < closest:
-			closest = away
-			best = station
+		if away < SEAT_REACH:
+			if hull.crowded:
+				away = _off_center(mine, hull.stations[station].get("spot", seat + Vector3(0, 0.8, 0)))
+			if away < closest:
+				closest = away
+				best = station
+	var passage := near_passage(mine)
+	if hull.crowded and not passage.is_empty() and _off_center(mine, passage.near) < closest:
+		return ""
 	return best
+
+
+func _off_center(mine: CrewMember, spot: Vector3) -> float:
+	var eyes := mine.eye_transform()
+	return (-eyes.basis.z).angle_to(spot - eyes.origin)
 
 
 func near_passage(mine: CrewMember) -> Dictionary:
@@ -604,6 +621,7 @@ func _show_report(yes: bool) -> void:
 		result.footer = "Press Enter to fly again" if Net.is_host() else "Waiting for the host to start the next flight"
 		_report.show_result(result)
 	else:
+		_report.group = hull.group
 		_report.show_briefing(mission.briefing(), "Press Enter to start. Tab brings this back." if mission.step == Mission.TAKE_OFF else "Press Enter to put it away")
 
 
@@ -665,21 +683,26 @@ func _update_hud(mine: CrewMember) -> void:
 			wheels = "    wheels " + ("down" if s.gear > 0.95 else ("up" if s.gear < 0.05 else "moving"))
 			keys = "W/S pitch   A/D %s   Shift/Ctrl throttle   G wheels   Space brakes   E leave seat" % ("bank" if s.ground == FlightState.FLYING else "steer")
 		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%" % [
-			roundi(s.speed * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.WHEELS if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
+			roundi(s.speed * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
 			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + wheels + _engine_report() + "\n" + keys)
 	elif sight.open:
-		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.STICK)
+		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.stick)
 	elif mine.seated:
 		var help := "E leave seat"
+		var mends: bool = hull.stations[mine.station].get("mends", false)
 		if hull.stations[mine.station].has("turrets"):
 			help = "Hold a fighter in the middle of the sight   Left click fire   Right click look closer   E leave seat"
 			if mine.station == "bombardier" and mission.on:
 				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
+			if mends:
+				help = "Left click fire   Right click look closer   Damaged engines mend while you hold your fire   E leave seat"
 		elif mine.station == "navigator":
 			help = "F fold the chart away or open it   E leave seat"
-		elif mine.station == "engineer":
+		elif mends:
 			help = "Your work brings damaged engines back   E leave seat"
-		var report := _engine_report() if mine.station == "engineer" else _score()
+		var report := _engine_report() if mends else ""
+		if hull.stations[mine.station].has("turrets") or not mends:
+			report += _score()
 		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), report, help])
 	else:
 		_hud.status("")

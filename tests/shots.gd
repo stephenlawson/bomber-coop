@@ -4,7 +4,7 @@ extends Node
 ##   --look="x,y,z,yaw,pitch,fov x,y,..."   views from anywhere, in meters and
 ##                             degrees (yaw 0 looks forward, 90 left), saved as look0, look1...
 ##   --place=x,z,height,heading,pitch,gear   holds the plane there; height 0 is on its wheels
-##   --guns=turn,tilt          points every B-29 turret that way, in degrees from its rest,
+##   --guns=turn,tilt          points every turret that way, in degrees from its rest,
 ##                             as far as its keep-out limits allow
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
@@ -68,8 +68,10 @@ const PEOPLE_B29 := [
 	[Vector3(0.0, -0.13, 1.47), PI + 0.4, "seat"], [Vector3(-0.84, -1.12, 1.75), PI * 0.5, "seat"], [Vector3(0.84, -1.12, 1.75), -PI * 0.5, "seat"],
 	[Vector3(0.0, 0.37, -3.8), 0.0, "crawl"], [Vector3(0.0, -0.55, 14.05), PI, "seat"],
 ]
-const PEOPLE_B17 := [[Vector3(-0.1, -0.75, 1.4), PI + 0.35, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(-0.44, 0.05, -8.60), 0.0, "seat"]]
+const PEOPLE_B17 := [[Vector3(0.0, -0.75, 0.3), PI + 0.15, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(0.0, -0.57, 6.4), PI, "crawl"]]
 const VIEWS_B17 := [
+	["crew_navigator", Vector3(0.72, 0.62, -10.42), 1.95, -0.42, 0.0],
+	["bay", Vector3(0.0, 0.75, -3.6), 0.0, -0.65, 0.0],
 	["cockpit", Vector3(-0.44, 1.47, -8.60), 0.10, -0.10, 0.0],
 	["cockpit_bank", Vector3(-0.44, 1.47, -8.60), 0.0, -0.05, 0.5],
 	["cockpit_back", Vector3(0.0, 1.55, -7.5), 0.0, -0.18, 0.0],
@@ -80,9 +82,25 @@ const VIEWS_B17 := [
 	["waist_side", Vector3(0.0, 0.55, 1.75), -PI * 0.5, -0.12, 0.0],
 	["waist_out", Vector3(3.6, 0.7, 0.6), 1.95, -0.12, 0.0],
 	["waist_bank", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.5],
-	["crew_waist", Vector3(0.20, 0.80, 3.8), 0.06, -0.14, 0.0],
-	["crew_close", Vector3(0.35, 0.75, -1.0), 0.20, -0.16, 0.0],
-	["crew_face", Vector3(0.15, 0.80, -1.75), 0.10, -0.06, 0.0],
+	["crew_waist", Vector3(0.05, 0.88, 3.7), 0.0, -0.18, 0.0],
+	["crew_waist_back", Vector3(-0.05, 0.88, -0.2), PI, -0.18, 0.0],
+	["crew_nose", Vector3(0.05, 0.62, -10.32), -0.12, -0.05, 0.0],
+	["crew_nose_out", Vector3(1.3, 0.7, -13.0), 2.65, -0.10, 0.0],
+	["crew_top", Vector3(0.10, 0.80, -5.9), 0.03, 0.18, 0.0],
+	["crew_top_out", Vector3(1.6, 2.7, -9.3), 2.45, -0.18, 0.0],
+	["crew_tail", Vector3(0.0, 0.25, 9.0), PI, 0.05, 0.0],
+	["crew_tail_out", Vector3(1.5, 1.2, 12.6), 0.75, -0.20, 0.0],
+	["crew_crawl", Vector3(0.0, 0.05, 4.4), PI, 0.0, 0.0],
+	["waist_door", Vector3(0.1, 0.75, 2.6), PI, -0.35, 0.0],
+	["crawlway", Vector3(0.0, -0.28, 4.7), PI, 0.05, 0.0],
+	["tail_room", Vector3(0.0, 0.05, 9.2), PI, 0.05, 0.0],
+	["tail_door", Vector3(0.0, 0.00, 9.6), 0.0, -0.05, 0.0],
+	["hatch", Vector3(0.0, 1.69, -7.5), 0.0, -0.85, 0.0],
+	["ball_hatch", Vector3(0.0, 0.88, 1.0), 0.0, -0.80, 0.0],
+	["nose_crawl", Vector3(0.0, -0.03, -10.38), 0.0, 0.05, 0.0],
+	["nose_back", Vector3(0.0, 0.10, -10.8), PI, 0.0, 0.0],
+	["top_from_below", Vector3(0.0, 1.05, -6.4), 0.0, 0.75, 0.0],
+	["tail_below", Vector3(1.2, -1.3, 12.3), 0.65, 0.40, 0.0],
 	["crew_pilot", Vector3(0.38, 1.60, -7.65), 0.62, -0.25, 0.0],
 	["outside", Vector3(13.0, 3.0, -23.0), 2.62, -0.08, 0.0],
 	["outside_side", Vector3(17.0, 2.0, -4.0), 1.5708, -0.06, 0.0],
@@ -128,6 +146,25 @@ func _run() -> void:
 		person.holding = person.aiming and absf(spot[0].x) > 0.5
 		person.cramped = spot[0].z > 12.0
 		people.append(person)
+	if b17:      # one in every seat
+		for station: String in game.hull.stations:
+			var place: Dictionary = game.hull.stations[station]
+			if place.get("hidden", false):
+				continue
+			var person := CrewAvatar.new()
+			person.title = station
+			game.add_child(person)
+			person.position = place.seat
+			person.standing = place.get("stand", false)
+			person.stoop = maxf(place.seat.y + CrewMember.EYE - game.hull.eye(station, Vector2(place.get("face", 0.0), 0.0)).y, 0.0) if person.standing else 0.0
+			person.aiming = place.has("turrets")
+			person.holding = game.hull.turrets.has(station + "_gun")
+			person.cramped = place.get("cramped", false)
+			person.low = place.get("low", false)
+			person.set_meta("pose", [place.seat, place.get("face", 0.0), "stand" if person.standing else "seat"])
+			people.append(person)
+		if game.hull._step:
+			game.hull._step.visible = only.contains("crew")
 	if only.contains("fight"):
 		_stage()
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
@@ -167,22 +204,25 @@ func _process(_delta: float) -> void:
 			layer.visible = false
 		game._camera.fov = at[5]
 		game._camera.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(at[4]), deg_to_rad(at[3]), 0)), Vector3(at[0], at[1], at[2]))
-	if not Args.has("guns") or not game.hull is HullB29:
+	if not Args.has("guns"):
 		return
-	var hull: HullB29 = game.hull
+	var hull: Hull = game.hull
 	var n := Args.text("guns").split_floats(",")
-	for key: String in ["upper_front", "lower_front", "upper_back", "lower_back", "tail"]:
+	for key: String in hull.turrets:
 		var turret: Dictionary = hull.turrets[key]
-		var turn: float = deg_to_rad(n[0]) * (0.4 if key == "tail" else 1.0)
+		var turn := deg_to_rad(n[0])
 		var tilt := deg_to_rad(n[1])
-		if key == "tail":
-			tilt = clampf(tilt, -turret.tilts, turret.tilts)
+		if turret.has("turns"):
+			turn = clampf(turn, -turret.turns, turret.turns)
+			tilt = clampf(tilt, -turret.get("dips", turret.tilts), turret.tilts)
 		elif turret.up:
 			tilt = maxf(tilt, hull.clearance(key, turret.rest + turn))
 		else:
 			tilt = -maxf(tilt, hull.clearance(key, turret.rest + turn))
 		hull._pivots[key].base.rotation.y = turret.rest + turn
 		hull._pivots[key].guns.rotation.x = tilt
+		if hull._pivots[key].has("inside"):
+			hull._pivots[key].inside.basis = Basis.from_euler(Vector3(tilt, turret.rest + turn, 0))
 
 
 ## Keeps the plane at the place asked for.
