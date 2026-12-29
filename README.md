@@ -34,7 +34,15 @@ The bomber, cockpit, airmen and bombs are free models by other artists, listed i
 
 ## Play it
 
-You need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
+**Friends who only want to play** need none of the steps below. Send them the zip that this makes in `build/` (about 250 MB):
+
+```
+python tools/build.py
+```
+
+They unzip it and double-click `Bomber Co-op.exe`. `How to play.txt` in the same folder explains how to join. Everyone needs the same version, which is in the name of the zip, so send a new one after every update.
+
+**To play from this repo** you need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
 
 1. Clone this repo.
 2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.
@@ -42,7 +50,7 @@ You need [Godot 4.8](https://godotengine.org/download) (the standard version, no
 
 **Alone:** pick **Fly without other players**. The AI crew takes the other seats, see below.
 
-**Playing over the internet:** the easiest free way is [Tailscale](https://tailscale.com/). Everyone installs it, the host shares their PC, and friends join using the host's Tailscale address. Without it, the host must forward UDP port 24545 on their router. Windows may ask the host to allow Godot through the firewall.
+**Playing over the internet:** the easiest free way is [Tailscale](https://tailscale.com/). Everyone installs it, the host shares their PC, and friends join using the host's Tailscale address. Without it, the host must forward UDP port 24545 on their router. Windows may ask the host to allow the game or Godot through the firewall.
 
 | Key | Walking | Flying |
 |---|---|---|

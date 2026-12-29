@@ -130,6 +130,8 @@ The goal is a free download from the Git repo. There are two audiences:
 
 Releases suit players better than "clone and run", because they skip installing Godot.
 
+**The zip:** `python tools/build.py` makes it in `build/`. The exe is Godot's own program under another name, with the game in a `.pck` file beside it. That avoids downloading the large export templates, and keeps Godot's signature valid. The cost is a bigger exe, since it still contains the Godot editor. Test arguments work on it as usual, after `--`.
+
 **Where assets live:** in the repo, through Git LFS (large-file storage). The free plan covers 10 GiB stored and 10 GiB downloaded a month. Every clone uses up that download allowance, which is another reason to send players to Releases.
 
 **S3 is a fallback, not the starting point.** It costs money per download, and the game would need a separate step to fetch and version its assets. Consider it only if the assets outgrow the free allowance.

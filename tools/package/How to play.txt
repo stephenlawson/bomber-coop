@@ -1,0 +1,30 @@
+BOMBER CO-OP
+
+START
+  1. Unzip the whole folder first. Do not start the game from inside the zip.
+  2. Double-click "Bomber Co-op.exe". Keep the .pck file next to it.
+  Nothing needs to be installed.
+
+JOIN A FRIEND
+  Over the internet:
+  1. Install Tailscale (free, https://tailscale.com) and sign in.
+  2. Open the link the host sent you to share their PC, and accept it.
+  3. In the game, type the host's Tailscale address (it starts with 100.)
+     and pick "Join a flight".
+  On the same Wi-Fi: no Tailscale. Type the host's local address instead,
+  for example 192.168.1.20.
+
+HOST A FLIGHT
+  1. Pick "Host a flight". If Windows asks about network access, allow it.
+  2. Give your friends your address. Up to 6 people can play.
+  If you quit, the flight ends for everyone.
+
+Everyone needs the same version. It is in the name of the zip.
+
+KEYS
+  Mouse look, W A S D walk or fly, E take or leave a seat, Tab briefing,
+  C crew list, M fighter markers, Esc twice to quit.
+  The bottom of the screen shows the keys for your seat.
+
+NEEDS
+  64-bit Windows 10 or 11, and a graphics card that supports Vulkan.
