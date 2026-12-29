@@ -4,8 +4,8 @@ extends Node
 ##
 ## The host decides who is hit and when someone passes out. Nobody dies. A
 ## wound bleeds until it is bandaged, and a person who has lost too much blood
-## passes out, falls out of the seat and lies there until a crewmate brings
-## them round. Alone they come to by themselves, but it takes much longer.
+## passes out, slumped in the seat or lying on the floor, until a crewmate
+## brings them round. Alone they come to by themselves, but it takes much longer.
 
 const BLEEDS := 0.014           # health lost per second, for each point of harm
 const BLEEDS_MOST := 0.9
@@ -167,7 +167,8 @@ func _faint(id: int) -> void:
 	p.down = true
 	_slept[id] = 0.0
 	_stop(id)
-	game._give_seat(id, "")
+	if not game.hull.slumps(game.crew[id].station):
+		game._give_seat(id, "")
 	_tell(id, FAINTED)
 
 

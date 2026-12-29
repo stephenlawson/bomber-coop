@@ -296,7 +296,7 @@ func update(delta: float) -> void:
 			continue
 		looks[member.station] = Vector2(member.look_yaw, member.look_pitch)
 		var guns: Array = game.hull.stations[member.station].get("turrets", [])
-		if guns.is_empty():
+		if guns.is_empty() or member.down:
 			continue
 		points[member.station] = aim_point(member)
 		triggers[member.station] = member

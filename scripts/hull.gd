@@ -469,6 +469,12 @@ func _set_gauge(key: String, what: String, value: float) -> void:
 		mat.set_shader_parameter(what, value)
 
 
+## Whether someone who passes out here stays slumped in the seat. The pilot
+## falls out, so that somebody else can take over. So does anyone standing.
+func slumps(station: String) -> bool:
+	return station != "" and station != "pilot" and not stations[station].get("stand", false)
+
+
 func _solid(body: StaticBody3D, center: Vector3, size: Vector3, turn := Basis.IDENTITY) -> void:
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

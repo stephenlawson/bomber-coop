@@ -149,6 +149,35 @@ func _run() -> void:
 	await _wait(0.3)
 	_check(not me.seated or w.patient_near() != SAM, "but not from another seat")
 
+	# In a chair one stays, and somebody else can still use the turrets.
+	game._give_seat(1, "")
+	await _wait(0.2)
+	for seat: String in game.hull.stations:
+		if not game.hull.slumps(seat):
+			continue
+		w.clear()
+		game._give_seat(SAM, seat)
+		await _wait(0.1)
+		w.wound(SAM, 200.0)
+		await _wait(0.1)
+		var where: Vector3 = game.hull.stations[seat].exit
+		me.climb_to(where)
+		await _wait(0.15)
+		_check(sam.down and sam.station == seat and game.seats.get(seat) == SAM and w.patient_near() == SAM,
+			"the %s stays slumped in the seat, in reach of help" % game.hull.stations[seat].label)
+		w._treat(1, SAM)
+		await _wait(0.1)
+		_check(not sam.down and sam.station == seat, "and works on after waking up")
+	game._give_seat(SAM, "")
+
+	# Whoever falls out of a seat must not lie through a post or a wall.
+	var tight: Array[String] = []
+	for seat: String in game.hull.stations:
+		var out: Vector3 = game.hull.stations[seat].exit
+		if not game.hull.is_crawl(out) and not me.lying_room(out)[2]:
+			tight.append(seat)
+	_check(tight.is_empty(), "there is room on the floor beside every seat %s" % [tight])
+
 	# Joining late, and starting over.
 	w.wound(SAM, 200.0)
 	await _wait(0.1)

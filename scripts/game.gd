@@ -396,6 +396,8 @@ func _physics_process(delta: float) -> void:
 	if wounds.down(mine.id):
 		mine.wish = Vector2.ZERO
 		mine.firing = false
+		sight.steer = 0.0
+		sight.set_open(false)
 		wounds.hold(false)
 	else:
 		if bot:

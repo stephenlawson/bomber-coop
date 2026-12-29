@@ -13,6 +13,8 @@ var holding := false    # hands on a gun at the window, which is higher
 var cramped := false    # legs stretched out, where the seat is close to the floor
 
 var down := false       # passed out, flat on the back
+var lie_at := Vector3.ZERO    # where there is room for that
+var lie_turn := 0.0
 var dressed := false    # a bandage round the arm
 
 var _bandage: Node3D
@@ -109,7 +111,10 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_stride += delta * speed * 2.5
 	_bandage.visible = dressed
 	if down:
-		_lie(crawl)
+		if seated:
+			_slump()
+		else:
+			_lie(crawl)
 		return
 	_turn("trunk", Basis(Vector3.RIGHT, 0.08 if seated else -0.05 * _pace))
 	for side: float in [-1.0, 1.0]:
@@ -148,10 +153,27 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
 
 
+## Out cold in the seat: sagging to one side, chin on the chest, arms loose.
+func _slump() -> void:
+	_head.rotation = Vector3(-0.62, 0.18, -0.34)
+	_turn("trunk", Basis(Vector3.BACK, -0.16) * Basis(Vector3.RIGHT, -0.24))
+	for side: float in [-1.0, 1.0]:
+		var key := "l" if side < 0.0 else "r"
+		_turn("hip_" + key, Basis(Vector3.UP, -0.12 * side) * Basis(Vector3.RIGHT, 2.38 if cramped else 1.40))
+		_turn("knee_" + key, Basis(Vector3.RIGHT, -1.16))
+		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
+		_turn("shoulder_" + key, Basis(Vector3.RIGHT, 0.34 if side < 0.0 else 0.16) * lower)
+		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, 0.55 if side < 0.0 else 0.12) * lower)
+
+
 ## Out cold along the aisle, limp and not quite straight.
 func _lie(crawl: bool) -> void:
-	_body.rotation = Vector3(-PI * 0.5 if crawl else PI * 0.5, 0.0, 0.0)
-	_body.position = Vector3(0.0, 0.14, 0.9 if crawl else -0.9)
+	_body.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	_body.position = Vector3(0.0, 0.14, 0.9)
+	if not crawl:
+		var way := Basis(Vector3.UP, lie_turn)
+		_body.basis = way * Basis(Vector3.RIGHT, PI * 0.5)
+		_body.position = lie_at + way * Vector3(0.0, 0.14, -0.9)
 	_head.rotation = Vector3(0.1, 0.55, 0.0)
 	_turn("trunk", Basis(Vector3.BACK, 0.06))
 	for side: float in [-1.0, 1.0]:

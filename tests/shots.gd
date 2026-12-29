@@ -122,6 +122,10 @@ func _wound() -> void:
 			roster[id] = "Sam"
 			game._apply_roster(roster)
 			game.crew[id].place(game.me().shown_position() + Vector3(0.1, 0.0, -0.9))
+			if Args.has("friend-seat"):
+				game._give_seat(id, Args.text("friend-seat"))
+				game.crew[id].place(game.hull.stations[Args.text("friend-seat")].seat)
+				game.crew[id].look_yaw = game.hull.stations[Args.text("friend-seat")].get("face", 0.0)
 		var n := Args.text(who).split_floats(",")
 		var p: Dictionary = game.wounds.of(id)
 		p.health = n[0]
