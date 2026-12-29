@@ -9,5 +9,4 @@ Put new files straight into this folder. They get checked, then sorted.
 | `airfield` | Vehicles, buildings, ship and crane |
 | `b17` | B-17 parts that are in the game |
 | `b29` | B-29 parts that are in the game |
-| `old` | Not used: earlier versions, and pieces the flight deck replaced |
 | `notes` | ChatGPT's own notes and preview pictures |
