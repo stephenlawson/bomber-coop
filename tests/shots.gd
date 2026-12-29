@@ -8,6 +8,7 @@ extends Node
 ##                             as far as its keep-out limits allow
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
+##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
 var game: Node
 const VIEWS_B29 := [
@@ -159,6 +160,13 @@ func _run() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Args.has("from"):
+		var at := Args.text("from").split_floats(",")
+		game.camera_taken = true
+		for layer: CanvasLayer in game.find_children("*", "CanvasLayer", true, false):
+			layer.visible = false
+		game._camera.fov = at[5]
+		game._camera.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(at[4]), deg_to_rad(at[3]), 0)), Vector3(at[0], at[1], at[2]))
 	if not Args.has("guns") or not game.hull is HullB29:
 		return
 	var hull: HullB29 = game.hull
