@@ -164,7 +164,7 @@ void fragment() {
 				float lane = abs(mod(at.x + 4.0, 8.0) - 4.0);
 				paved *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.10 + footprint, lane)) * mid_close;
 				float crack = abs(texture(noise, near_uv * 37.0).r - 0.5);
-				paved *= 1.0 - 0.45 * (1.0 - smoothstep(0.003, 0.010, crack)) * mid_close;
+				paved *= 1.0 - 0.30 * (1.0 - smoothstep(0.0012, 0.0045, crack)) * mid_close * smoothstep(0.45, 0.60, n_fine);
 				// Black rubber where the wheels come down.
 				float along = strips[i].w - abs(at.y);
 				float tires = exp(-pow((abs(at.x) - 4.3) / 2.6, 2.0)) * smoothstep(60.0, 260.0, along) * (1.0 - smoothstep(420.0, 800.0, along));

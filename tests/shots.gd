@@ -161,6 +161,7 @@ func _hold(state: FlightState) -> void:
 	if not Args.has("place"):
 		return
 	var n := Args.text("place").split_floats(",")
+	FlightModel.solid_ground = n[2] == 0.0
 	state.x = n[0]
 	state.z = n[1]
 	state.heading = deg_to_rad(n[3])

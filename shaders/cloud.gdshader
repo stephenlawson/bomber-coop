@@ -11,22 +11,34 @@ uniform sampler2D noise : hint_default_white, filter_linear_mipmap_anisotropic, 
 
 varying vec2 flat_pos;
 varying vec3 view_pos;
+varying vec3 way;            // from the eye, in the same axes as flat_pos
+uniform float apart = 24.7; // meters between slices
 
 void vertex() {
 	flat_pos = VERTEX.xz;
+	way = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec2 uv = (flat_pos + offset) / 16384.0;
+	// Every pixel looks at the layers at a slightly different height, so their
+	// edges melt together instead of showing as steps.
+	float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+	vec2 lean = way.xz / (abs(way.y) + 1.0) * sign(way.y);
+	vec2 shifted = flat_pos + lean * min(1.0, 260.0 / (apart * length(lean) + 0.01)) * dither * apart;
+	float level = clamp(slice + dither / 15.0, 0.0, 1.0);
+	vec2 uv = (shifted + offset) / 16384.0;
 	float base = texture(noise, uv).r * 0.62 + texture(noise, uv * 4.0).r * 0.38;
-	float detail = texture(noise, (flat_pos + fine_offset) / 2048.0).r * 0.65
-		+ texture(noise, (flat_pos + fine_offset) / 512.0).r * 0.35;
-	float need = cover + slice * slice * 0.13 + (1.0 - slice) * 0.012;
-	float body = base + (detail - 0.5) * 0.12;
-	float alpha = smoothstep(need, need + 0.045, body);
+	// The fine detail drifts with height, which rounds the cloud into lumps.
+	vec2 fine_uv = shifted + fine_offset;
+	float detail = texture(noise, fine_uv / 2048.0 + level * vec2(0.09, 0.05)).r * 0.6
+		+ texture(noise, fine_uv / 512.0 - level * vec2(0.17, 0.23)).r * 0.4;
+	float round_ = (level - 0.22) / 0.78;
+	float need = cover + (level > 0.22 ? round_ * round_ * 0.14 : (0.22 - level) * 0.10);
+	float body = base + (detail - 0.5) * 0.17;
+	float alpha = smoothstep(need, need + 0.055, body);
 	float dist = length(view_pos);
-	vec3 color = mix(vec3(0.50, 0.55, 0.62), vec3(1.0, 0.98, 0.94), pow(slice, 0.7));
+	vec3 color = mix(vec3(0.50, 0.55, 0.62), vec3(1.0, 0.98, 0.94), pow(level, 0.7));
 	color *= mix(0.90, 1.08, detail);
 	float air = 1.0 - exp(-dist / 30000.0);
 	ALBEDO = mix(color, haze, air);
