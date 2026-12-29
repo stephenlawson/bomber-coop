@@ -9,46 +9,34 @@ on:
 permissions:
   contents: write
 
-env:
-  GODOT_ZIP: Godot_v4.8-stable_win64.exe.zip
-  GODOT_SHA512: 77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a
-
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
+    env:
+      VERSION: ${{ github.ref_name }}
     defaults:
       run:
-        shell: bash
+        shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true
 
       - name: Get Godot
-        run: |
-          mkdir ../godot && cd ../godot
-          curl -sSfLO "https://github.com/godotengine/godot/releases/download/4.8-stable/$GODOT_ZIP"
-          echo "$GODOT_SHA512 *$GODOT_ZIP" | sha512sum -c
-          unzip -q "$GODOT_ZIP"
+        run: python tools/ci.py get-godot "$env:RUNNER_TEMP/godot"
 
       - name: Build
-        env:
-          VERSION: ${{ github.ref_name }}
         run: |
-          export GODOT="$(cygpath -m "$PWD/../godot/Godot_v4.8-stable_win64.exe")"
+          $env:GODOT = "$env:RUNNER_TEMP/godot/Godot_v4.8-stable_win64.exe"
           python tools/build.py
 
       - name: Try the packed game
-        run: |
-          cd "build/Bomber Co-op"
-          timeout 300 "./Bomber Co-op.exe" --headless --fixed-fps 60 -- --solo --mission --watch=rules | tee ../try.txt
-          grep -q "RULES PASS" ../try.txt
+        run: python tools/ci.py try
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ github.ref_name }}
         run: |
-          mv build/Bomber-Co-op-*.zip build/Bomber-Co-op.zip
-          gh release create "$VERSION" build/Bomber-Co-op.zip --title "Bomber Co-op $VERSION" --notes-file .github/release-notes.md --latest
+          Move-Item "build/Bomber-Co-op-$env:VERSION.zip" build/Bomber-Co-op.zip
+          gh release create "$env:VERSION" build/Bomber-Co-op.zip --title "Bomber Co-op $env:VERSION" --notes-file .github/release-notes.md --latest
