@@ -26,6 +26,8 @@ uniform vec3 roof_hole = vec3(0.0);
 // Its open side windows: middle along, middle up, half as long, half as tall.
 uniform vec4 gun_window = vec4(0.0);
 uniform float window_bend = 7.0;
+// Its bomb bay doors, cut out while bay_open: middle along, half as long, how far round, height of the middle.
+uniform vec4 bay_door = vec4(0.0);
 
 bool is_open(vec2 uv, vec3 at) {
 	if (cut_by_place) {
@@ -46,6 +48,9 @@ bool is_open(vec2 uv, vec3 at) {
 	if (gun_window.z > 0.0 && abs(at.z - gun_window.x) < 0.75 && abs(at.x) > 0.5) {
 		vec2 off = abs(at.zy - gun_window.xy) / gun_window.zw;
 		return pow(off.x, window_bend) + pow(off.y, window_bend) < 1.0;
+	}
+	if (bay_open && bay_door.y > 0.0 && at.y < bay_door.w && abs(at.z - bay_door.x) < bay_door.y && abs(atan(at.x, bay_door.w - at.y)) < bay_door.z) {
+		return true;
 	}
 	return texture(glass_map, uv).r > 0.5;
 }

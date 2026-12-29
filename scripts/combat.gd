@@ -96,8 +96,10 @@ func _physics_process(delta: float) -> void:
 		if f.gone:
 			f.queue_free()
 			fighters.erase(number)
-	if game.seats.has("engineer"):
-		_mend(delta)
+	for station: String in game.seats:
+		# Whoever sits where engines get mended, unless they are busy shooting.
+		if game.hull.stations[station].get("mends", false) and not game.crew[game.seats[station]].firing:
+			_mend(delta)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
@@ -129,7 +131,7 @@ func _send_waves(delta: float) -> void:
 		f.start(where, Fighter.SLOTS.pick_random(), _moving, i * 2.5)
 
 
-## The flight engineer nurses the worst engine back to life.
+## The flight engineer, or the B-17's top gunner, nurses the worst engine back to life.
 func _mend(delta: float) -> void:
 	var worst := 0
 	for i in 4:

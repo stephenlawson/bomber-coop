@@ -5,11 +5,15 @@ extends CanvasLayer
 signal host_pressed(player: String)
 signal join_pressed(player: String, address: String)
 signal solo_pressed(player: String)
+signal plane_picked(which: String)
+
+const PLANES := ["b29", "b17"]
 
 var _name := LineEdit.new()
 var _address := LineEdit.new()
 var _message := Label.new()
 var _kind := OptionButton.new()
+var _plane := OptionButton.new()
 var _buttons: Array[Button] = []
 
 
@@ -38,6 +42,11 @@ func _ready() -> void:
 	_kind.add_item("Free flight")
 	_kind.custom_minimum_size.y = 42
 	box.add_child(_kind)
+	_plane.add_item("B-29 Superfortress")
+	_plane.add_item("B-17 Flying Fortress")
+	_plane.custom_minimum_size.y = 42
+	_plane.item_selected.connect(func(which: int) -> void: plane_picked.emit(PLANES[which]))
+	box.add_child(_plane)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
@@ -59,6 +68,11 @@ func _join() -> void:
 		say("Type the host's address first.")
 		return
 	join_pressed.emit(_player(), _address.text.strip_edges())
+
+
+## Shows which plane is behind the menu. Friends who join get the host's.
+func show_plane(which: String) -> void:
+	_plane.select(PLANES.find(which))
 
 
 func wants_mission() -> bool:

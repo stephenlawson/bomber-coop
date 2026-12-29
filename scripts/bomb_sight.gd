@@ -4,8 +4,6 @@ extends Node
 ## on to a spot on the ground, however the plane leans, and shows where bombs
 ## would land if they fell now.
 
-const EYE := Vector3(0.0, -1.30, -14.9)      # under the nose, clear of the plane
-
 var game: Node
 var open := false
 var steer := 0.0                    # what the bombardier asks of the plane
@@ -71,7 +69,7 @@ func look_through(camera: Camera3D, delta: float) -> void:
 	_z = s.z + spot.y
 	var turn: Basis = game.outside.basis
 	var way := Vector3(spot.x, -s.altitude, spot.y)
-	camera.transform = Transform3D(turn * Basis.looking_at(way, Vector3(ahead.x, 0.0, ahead.y) if along < s.altitude * 0.05 else Vector3.UP), EYE)
+	camera.transform = Transform3D(turn * Basis.looking_at(way, Vector3(ahead.x, 0.0, ahead.y) if along < s.altitude * 0.05 else Vector3.UP), game.hull.sight_eye)
 	camera.fov = _fov(way.length())
 	var hit := Mission.impact(s)
 	var from := Vector2(hit[0] - s.x, hit[1] - s.z)

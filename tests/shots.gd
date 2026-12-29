@@ -70,6 +70,8 @@ const PEOPLE_B29 := [
 ]
 const PEOPLE_B17 := [[Vector3(0.0, -0.75, 0.3), PI + 0.15, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(0.0, -0.57, 6.4), PI, "crawl"]]
 const VIEWS_B17 := [
+	["crew_navigator", Vector3(0.72, 0.62, -10.42), 1.95, -0.42, 0.0],
+	["bay", Vector3(0.0, 0.75, -3.6), 0.0, -0.65, 0.0],
 	["cockpit", Vector3(-0.44, 1.47, -8.60), 0.10, -0.10, 0.0],
 	["cockpit_bank", Vector3(-0.44, 1.47, -8.60), 0.0, -0.05, 0.5],
 	["cockpit_back", Vector3(0.0, 1.55, -7.5), 0.0, -0.18, 0.0],
@@ -82,7 +84,7 @@ const VIEWS_B17 := [
 	["waist_bank", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.5],
 	["crew_waist", Vector3(0.05, 0.88, 3.7), 0.0, -0.18, 0.0],
 	["crew_waist_back", Vector3(-0.05, 0.88, -0.2), PI, -0.18, 0.0],
-	["crew_nose", Vector3(-0.05, 0.10, -9.95), -0.12, -0.05, 0.0],
+	["crew_nose", Vector3(0.05, 0.62, -10.32), -0.12, -0.05, 0.0],
 	["crew_nose_out", Vector3(1.3, 0.7, -13.0), 2.65, -0.10, 0.0],
 	["crew_top", Vector3(0.10, 0.80, -5.9), 0.03, 0.18, 0.0],
 	["crew_top_out", Vector3(1.6, 2.7, -9.3), 2.45, -0.18, 0.0],

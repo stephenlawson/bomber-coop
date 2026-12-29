@@ -27,6 +27,8 @@ SCENARIOS = {
     "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
     "mission, takeoff": BAD + ["--mission", "--fighters=0"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
 }
@@ -96,7 +98,7 @@ def mission_problems(title, rows):
         need(r["ground_skip_m"] < 0.3, f"ground skips by {r['ground_skip_m']:.2f} m")
         if "bomb" in title:
             need(m["bombs"] == 0, f"{m['bombs']} bombs left")
-            need(m["falling_seen"] >= 8, f"only saw {m['falling_seen']} bombs fall at once")
+            need(m["falling_seen"] >= (6 if "B-17" in title else 8), f"only saw {m['falling_seen']} bombs fall at once")
             need(m["flat"] >= 1, "no building was destroyed")
             need(m["shells"] > 60 and abs(m["shells"] - host["shells"]) <= 40, f"saw {m['shells']} flak shells, the host {host['shells']}")
             need(abs(m["hits"] - host["hits"]) <= 12, f"counts {m['hits']} hits, the host {host['hits']}")

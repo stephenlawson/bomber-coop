@@ -7,8 +7,6 @@ extends Node
 ## so everyone sees them land in the same places.
 
 enum {TAKE_OFF, OUTBOUND, BOMB_RUN, HOMEWARD, LANDING, OVER}
-const LOAD := 16
-const STICK := 8               # bombs that fall with one press
 const EVERY := 0.15            # seconds between them
 const START := Vector2(0.0, 1200.0)
 const BRIEFED := 1219.0        # 4,000 feet
@@ -16,10 +14,14 @@ const DIRECT := 0.62           # what one bomb does to the building it hits
 const CLOSE := 38.0            # and how far away it still does some harm
 const MILE := 1609.34
 
+## These belong to the plane in use, see game.gd.
+static var load_size := 16
+static var stick := 8          # bombs that fall with one press
+
 var game: Node
 var on := false                # false is free flight
 var step := TAKE_OFF
-var bombs := LOAD
+var bombs := load_size
 var doors_open := false
 var doors := 0.0               # how far they are open right now
 var harm := PackedFloat32Array()
@@ -49,12 +51,14 @@ static func start_state() -> FlightState:
 	s.gear = 1.0
 	s.lever = 1.0
 	s.ground = FlightState.ROLLING
-	s.altitude = FlightModel.WHEELS
+	s.pitch = FlightModel.stance
+	s.altitude = FlightModel.rest_height(s)
 	if Args.has("start"):          # for tests: x, z, height, heading
 		var n := Args.text("start").split_floats(",")
 		s.x = n[0]
 		s.z = n[1]
 		s.altitude = n[2]
+		s.pitch = 0.0
 		s.heading = deg_to_rad(n[3])
 		s.speed = 75.0
 		s.throttle = 0.7
@@ -69,7 +73,7 @@ func begin(mission: bool) -> void:
 	on = mission
 	FlightModel.solid_ground = on
 	step = TAKE_OFF
-	bombs = LOAD
+	bombs = load_size
 	doors_open = false
 	doors = 0.0
 	harm.fill(0.0)
@@ -229,7 +233,7 @@ func _result(s: FlightState) -> Dictionary:
 		bombing = "The engine works is badly damaged."
 	elif flat + hurt > 0:
 		bombing = "The engine works is damaged but still running."
-	elif bombs == LOAD:
+	elif bombs == load_size:
 		bombing = "The bombs were never dropped."
 	var ending := "The plane and crew are home."
 	if lost:
@@ -240,7 +244,7 @@ func _result(s: FlightState) -> Dictionary:
 		"title": "MISSION REPORT",
 		"lines": [
 			["Buildings destroyed", "%d of %d" % [flat, harm.size()]], ["Buildings damaged", str(hurt)],
-			["Bombs dropped", "%d of %d" % [LOAD - bombs, LOAD]], ["Fighters shot down", str(shot)],
+			["Bombs dropped", "%d of %d" % [load_size - bombs, load_size]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
 		],
@@ -289,10 +293,10 @@ func ask_release(state: PackedFloat64Array) -> void:
 			return
 		if bombs <= 0 or not doors_open or doors < 0.95 or _busy > 0.0:
 			return
-		var many := mini(STICK, bombs)
+		var many := mini(stick, bombs)
 		_busy = many * EVERY + 0.3
 		bombs -= many
-		away.rpc(state, LOAD - bombs - many, many, randi()))
+		away.rpc(state, load_size - bombs - many, many, randi()))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -310,7 +314,7 @@ func away(state: PackedFloat64Array, first: int, many: int, chance: int) -> void
 			falling.append({"wait": late, "t": 0.0, "x": s.x + v.x * late, "z": s.z + v.z * late, "up": up, "v": v,
 				"stray": Vector2(luck.randfn(0.0, 13.0), luck.randfn(0.0, 13.0)), "lasts": fall_time(up, v.y),
 				"number": first + i, "node": null})
-		bombs = LOAD - first - many
+		bombs = load_size - first - many
 		if game._hud:
 			game._hud.notice("Bombs away" if bombs > 0 else "Bombs away. The bays are empty")
 	if Net.is_host():
@@ -327,7 +331,7 @@ static func fall_time(up: float, rising: float) -> float:
 ## the stick, because that is what the bombardier aims with.
 static func impact(s: FlightState) -> PackedFloat64Array:
 	var v := FlightModel.velocity(s) * FlightModel.distance_scale
-	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (STICK - 1) * EVERY * 0.5
+	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (stick - 1) * EVERY * 0.5
 	return PackedFloat64Array([s.x + v.x * t, s.z + v.z * t])
 
 
@@ -342,9 +346,9 @@ func nudge(way: float) -> void:
 
 
 ## How the plane should be flown for the bombardier, or 0.
-func steering(s: FlightState, stick: float) -> float:
-	if not on or _nudge_left <= 0.0 or absf(stick) > 0.05 or s.ground != FlightState.FLYING or not game.seats.has("bombardier"):
-		return stick
+func steering(s: FlightState, held: float) -> float:
+	if not on or _nudge_left <= 0.0 or absf(held) > 0.05 or s.ground != FlightState.FLYING or not game.seats.has("bombardier"):
+		return held
 	var want := _nudge * deg_to_rad(12.0)
 	return clampf((want - s.bank) * 5.0, -0.7, 0.7)
 
@@ -368,7 +372,7 @@ func update(delta: float) -> void:
 			if bomb.wait > 0.0:
 				continue
 			bomb.t = -bomb.wait
-			game.hull.show_bombs(LOAD - int(bomb.number) - 1)
+			game.hull.show_bombs(load_size - int(bomb.number) - 1)
 			bomb.node = _make_bomb()
 		else:
 			bomb.t += delta
@@ -439,13 +443,13 @@ func briefing() -> Array:
 		"Target: Aircraft engine works on the coast",
 		"Course: 025 out, 205 home, 21 miles each way",
 		"Altitude: 4,000 feet, just under the clouds",
-		"Load: 16 bombs, 500 lb each, in two drops of 8",
+		"Load: %d bombs, 500 lb each, in two drops of %d" % [load_size, stick],
 		"",
 		"CREW",
 		"Pilot: Take off to the north. Hold steady over the target.",
 		"Bombardier: Open the doors, line up, drop.",
 		"Navigator: Tell the pilot what to steer.",
-		"Engineer: Keep the engines running.",
+		"Engineer: Keep the engines running." if game.hull.stations.has("engineer") else "Top gunner: Mend the engines between attacks.",
 		"Gunners: Expect fighters once we leave the island.",
 		"",
 		"Flak: Four batteries around the works. Weave on the way in, then hold steady to bomb.",

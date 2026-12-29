@@ -331,6 +331,10 @@ func _work(station: String, me: CrewMember) -> void:
 	Input.parse_input_event(button)
 	_check(game.combat.rounds_fired > fired + 5, "it fires, %d rounds" % (game.combat.rounds_fired - fired))
 	await _wait(0.2)
+	if seat.get("mends", false):
+		game.combat.engines[1] = 0.5
+		await _wait(2.0)
+		_check(game.combat.engines[1] > 0.51, "and mends engines when not firing, from 0.50 to %.2f" % game.combat.engines[1])
 	await _tap(KEY_E)
 	_check(not me.seated and not hull.is_outside(me.shown_position()), "E leaves it again, at %s" % me.shown_position())
 
@@ -381,6 +385,20 @@ func _click() -> void:
 	await _wait(0.3)
 
 
+## In the B-17: through the hatch, a look at the navigator's place, then on to the
+## bombardier's.
+func _down_to_the_nose(me: CrewMember) -> void:
+	_look_at(me, HullB17.HATCH)
+	await _tap(KEY_E)
+	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
+	for station: String in ["navigator", "bombardier"]:
+		_look_at(me, game.hull.stations[station].seat + Vector3(0, 0.8, 0))
+		await _tap(KEY_E)
+		if station == "navigator":
+			_check(me.station == station, "E takes the navigator's seat, got '%s'" % me.station)
+			await _tap(KEY_E)
+
+
 ## One person alone: takeoff, wheels, bombsight, doors, bombs.
 ##   godot --headless --fixed-fps 60 --path . -- --solo --mission --keys=mission --fighters=0
 func _mission() -> void:
@@ -389,7 +407,12 @@ func _mission() -> void:
 	var m: Mission = game.mission
 	var seen := func() -> FlightState: return game.flight.shown
 	_check(m.on and seen.call().ground == FlightState.ROLLING and seen.call().speed == 0.0, "the plane waits on the runway")
-	await _until(KEY_W, func() -> bool: return me.shown_position().z < -12.45, 6.0)
+	var b17: bool = game.hull.title == "b17"
+	var front := -7.8 if b17 else -12.45
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 8.0)
+	if b17:
+		_check(absf(seen.call().pitch - FlightModel.stance) < 0.01 and FlightModel.stance > 0.08, "it stands on its tail wheel, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))
+		_look_at(me, game.hull.stations.pilot.seat + Vector3(0, 0.8, 0))
 	await _tap(KEY_E)
 	_check(me.station == "pilot", "E takes the pilot's seat")
 	_hold(KEY_SHIFT, true)
@@ -401,6 +424,8 @@ func _mission() -> void:
 	_hold(KEY_SPACE, false)
 	await _until(KEY_F15, func() -> bool: return seen.call().speed > 50.0, 40.0)
 	_check(seen.call().ground == FlightState.ROLLING and absf(seen.call().x) < 5.0, "rolls straight down the runway, %.0f m/s" % seen.call().speed)
+	if b17:
+		_check(seen.call().pitch < deg_to_rad(2.0), "the tail comes up on the way, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))
 	await _until(KEY_S, func() -> bool: return seen.call().ground == FlightState.FLYING, 8.0)
 	await _until(KEY_S, func() -> bool: return seen.call().altitude > 40.0, 12.0)
 	_hold(KEY_SHIFT, false)
@@ -409,13 +434,16 @@ func _mission() -> void:
 	await _wait(FlightModel.GEAR_TIME + 0.5)
 	_check(seen.call().gear == 0.0, "G raises the wheels")
 	await _tap(KEY_E)
-	await _until(KEY_W, func() -> bool: return me.shown_position().z < -13.0, 4.0)
-	await _tap(KEY_E)
+	if b17:
+		await _down_to_the_nose(me)
+	else:
+		await _until(KEY_W, func() -> bool: return me.shown_position().z < -13.0, 4.0)
+		await _tap(KEY_E)
 	_check(me.station == "bombardier", "the bombardier's seat is one step ahead, at %s" % me.station)
 	await _tap(KEY_F)
 	_check(game.sight.open, "F opens the bombsight")
 	await _click()
-	_check(m.bombs == Mission.LOAD, "no bombs fall through closed doors")
+	_check(m.bombs == Mission.load_size, "no bombs fall through closed doors")
 	await _tap(KEY_B)
 	await _wait(3.0)
 	_check(m.doors == 1.0, "B opens the doors")
@@ -427,7 +455,7 @@ func _mission() -> void:
 	_check(turned > 2.0 and absf(seen.call().bank) < deg_to_rad(15.0), "D turns the plane gently, %.1f degrees" % turned)
 	var up: float = seen.call().altitude
 	await _click()
-	_check(m.bombs == Mission.LOAD - Mission.STICK, "a click drops one stick, %d left" % m.bombs)
+	_check(m.bombs == Mission.load_size - Mission.stick, "a click drops one stick, %d left" % m.bombs)
 	await _wait(Mission.fall_time(up, 3.0) + 2.0)
 	_check(m.falling.is_empty(), "the bombs land")
 	await _tap(KEY_F)

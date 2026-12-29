@@ -27,6 +27,15 @@ var shape_file := ""
 var spawn := Vector3.ZERO
 var lowest := 0.0              # the lowest floor aboard
 var menu_distance := 23.0
+var group := "BOMBARDMENT GROUP (VERY HEAVY)"
+# How it stands on the ground, see FlightModel.
+var wheels := 3.05
+var wheels_ahead := 3.76
+var belly := 1.75
+var tail_wheel := Vector2.ZERO
+var load_size := 16            # bombs aboard, and how many fall with one press
+var stick := 8
+var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here, clear of the plane
 ## Places to sit. seat, exit, label, and optionally: face (which way the chair
 ## points), turns (how far you can look to each side), up and down (how far you
 ## can tilt your head), round (the limits are an oval, for a round window), swivel
@@ -58,6 +67,9 @@ var _pivots: Dictionary = {}   # turret -> {base, guns}
 var _sights: Dictionary = {}   # station -> {node, arm, foot}
 var _aim: Dictionary = {}      # turret -> Vector2
 var _on_target: Dictionary = {}
+var _bay_doors: Array[Array] = []    # pivot, which way it opens
+var _bay_looks: Array[ShaderMaterial] = []
+var _racks: Array[Node3D] = []
 var _kit := MeshKit.new()
 var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
 var _gauges: Dictionary = {}
@@ -257,18 +269,61 @@ func show_bombs(_left: int) -> void:
 	pass
 
 
+## Two curved doors, cut from the shape of the belly.
+func _add_bay_doors(middle: float, long: float, wide: float, outside: Material) -> void:
+	for side: float in [-1.0, 1.0]:
+		var hinge := skin(middle, side * (PI - wide))
+		var pivot := Node3D.new()
+		pivot.position = hinge
+		add_child(pivot)
+		var st := [SurfaceTool.new(), SurfaceTool.new()]
+		const ROWS := 6
+		for face in 2:
+			st[face].begin(Mesh.PRIMITIVE_TRIANGLES)
+			for along in 8:
+				var z0 := middle + (along / 8.0 - 0.5) * long
+				var z1 := z0 + long / 8.0
+				for row in ROWS:
+					var a0 := side * (PI - wide * row / ROWS)
+					var a1 := side * (PI - wide * (row + 1) / ROWS)
+					var inset := 0.0 if face == 0 else 0.035
+					var p := [skin(z0, a0, inset), skin(z1, a0, inset), skin(z1, a1, inset), skin(z0, a1, inset)]
+					var order: Array = [0, 1, 2, 0, 2, 3] if (side > 0.0) == (face == 0) else [0, 2, 1, 0, 3, 2]
+					for k: int in order:
+						st[face].set_uv(Vector2(p[k].z, p[k].x))
+						st[face].add_vertex(p[k] - hinge)
+			st[face].index()
+			st[face].generate_normals()
+			var paint: Material = outside if face == 0 else Materials.painted(INTERIOR_PAINT, 0.3, 0.15, 0.6, true)
+			var mesh := _commit(st[face], "bay_door", paint)
+			mesh.reparent(pivot, false)
+			mesh.layers = OUTSIDE_LAYER
+		pivot.visible = false
+		_bay_doors.append([pivot, side])
+
+
 ## The bomb bay doors, from 0 closed to 1 open.
-func show_doors(_open: float) -> void:
-	pass
+func show_doors(open: float) -> void:
+	for look in _bay_looks:
+		look.set_shader_parameter("bay_open", open > 0.01)
+	for door in _bay_doors:
+		door[0].visible = open > 0.01
+		door[0].rotation.z = smoothstep(0.0, 1.0, open) * door[1] * 1.65
 
 
-## Where bomb number so-and-so hangs, and a copy of it to drop.
+## Where bomb number so-and-so hangs.
 func rack(_number: int) -> Vector3:
 	return Vector3.ZERO
 
 
+## A copy of a bomb to drop. The model lies with its nose towards +Z, so it hangs in a node that turns it.
 func loose_bomb() -> Node3D:
-	return Node3D.new()
+	var out := Node3D.new()
+	var bomb := _prop("bomb_500lb", Vector3(0, -0.18, 0), Basis(Vector3.UP, PI))
+	bomb.reparent(out, false)
+	for part: Node in bomb.find_children("*", "MeshInstance3D", true, false):
+		part.layers = OUTSIDE_LAYER
+	return out
 
 
 func show_engines(health: PackedFloat32Array) -> void:

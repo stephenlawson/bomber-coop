@@ -42,9 +42,6 @@ const DIALS := [
 ]
 
 var _gear: Dictionary = {}     # part of the landing gear -> its pivot
-var _bay_doors: Array[Array] = []    # pivot, which way it opens
-var _bay_looks: Array[ShaderMaterial] = []
-var _racks: Array[Node3D] = []
 var _chair: Node3D             # the top gunner's seat, which turns with them
 
 
@@ -60,7 +57,7 @@ func _init() -> void:
 		"bombardier": {"label": "bombardier", "seat": Vector3(0.0, -1.13, -13.62), "exit": Vector3(0.0, FLOOR + 0.03, -13.05),
 			"turns": 1.05, "up": 0.60, "down": -0.80, "round": true, "turrets": ["lower_front", "upper_front"]},
 		"navigator": {"label": "navigator", "seat": Vector3(-0.78, FLOOR, -10.75), "exit": Vector3(0.0, FLOOR + 0.03, -10.60), "turns": 1.9},
-		"engineer": {"label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
+		"engineer": {"mends": true, "label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
 			"face": PI, "turns": 1.9},
 		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
 			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front", "tail"]},
@@ -560,7 +557,7 @@ func _add_tunnel() -> void:
 
 func _add_bomb_bays() -> void:
 	for middle: float in BAYS:
-		_add_bay_doors(middle)
+		_add_bay_doors(middle, BAY_LONG, BAY_WIDE, _door_paint())
 		for side: float in [-1.0, 1.0]:
 			for z: float in [middle - 1.05, middle + 1.05]:
 				_kit.box("frame", Vector3(0.42 * side, -0.55, z), Vector3(0.06, 1.75, 0.09))
@@ -928,47 +925,6 @@ func _door_paint() -> StandardMaterial3D:
 	return paint
 
 
-## Two curved doors, cut from the shape of the belly.
-func _add_bay_doors(middle: float) -> void:
-	for side: float in [-1.0, 1.0]:
-		var hinge := skin(middle, side * (PI - BAY_WIDE))
-		var pivot := Node3D.new()
-		pivot.position = hinge
-		add_child(pivot)
-		var st := [SurfaceTool.new(), SurfaceTool.new()]
-		const ROWS := 6
-		for face in 2:
-			st[face].begin(Mesh.PRIMITIVE_TRIANGLES)
-			for along in 8:
-				var z0 := middle + (along / 8.0 - 0.5) * BAY_LONG
-				var z1 := z0 + BAY_LONG / 8.0
-				for row in ROWS:
-					var a0 := side * (PI - BAY_WIDE * row / ROWS)
-					var a1 := side * (PI - BAY_WIDE * (row + 1) / ROWS)
-					var inset := 0.0 if face == 0 else 0.035
-					var p := [skin(z0, a0, inset), skin(z1, a0, inset), skin(z1, a1, inset), skin(z0, a1, inset)]
-					var order: Array = [0, 1, 2, 0, 2, 3] if (side > 0.0) == (face == 0) else [0, 2, 1, 0, 3, 2]
-					for k: int in order:
-						st[face].set_uv(Vector2(p[k].z, p[k].x))
-						st[face].add_vertex(p[k] - hinge)
-			st[face].index()
-			st[face].generate_normals()
-			var paint: Material = _door_paint() if face == 0 else Materials.painted(INTERIOR_PAINT, 0.3, 0.15, 0.6, true)
-			var mesh := _commit(st[face], "bay_door", paint)
-			mesh.reparent(pivot, false)
-			mesh.layers = OUTSIDE_LAYER
-		pivot.visible = false
-		_bay_doors.append([pivot, side])
-
-
-func show_doors(open: float) -> void:
-	for look in _bay_looks:
-		look.set_shader_parameter("bay_open", open > 0.01)
-	for door in _bay_doors:
-		door[0].visible = open > 0.01
-		door[0].rotation.z = smoothstep(0.0, 1.0, open) * door[1] * 1.65
-
-
 ## They leave the racks from the bottom up, one bay after the other.
 func _rack_order(number: int) -> int:
 	var row := number / 4
@@ -984,13 +940,3 @@ func show_bombs(left: int) -> void:
 
 func rack(number: int) -> Vector3:
 	return Vector3(-0.74 if (number / 2) % 2 == 0 else 0.74, -1.12 + number / 4 * 0.44, BAYS[number % 2])
-
-
-## The model lies with its nose towards +Z, so it hangs in a node that turns it.
-func loose_bomb() -> Node3D:
-	var out := Node3D.new()
-	var bomb := _prop("bomb_500lb", Vector3(0, -0.18, 0), Basis(Vector3.UP, PI))
-	bomb.reparent(out, false)
-	for part: Node in bomb.find_children("*", "MeshInstance3D", true, false):
-		part.layers = OUTSIDE_LAYER
-	return out

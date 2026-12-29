@@ -34,11 +34,16 @@ const TAIL_GUNS := Vector3(0.0, -0.03, 11.11)
 const TOP_EYE := Vector3(0.0, 0.149, 0.30)       # from there to the gunner's eye
 const BALL_EYE := Vector3(0.0, 0.0, 0.10)
 const BOMBARDIER := Vector3(0.16, 0.42, -10.92)    # between the glass and the bombsight
+const BAY := (COCKPIT_WALL + RADIO_WALL) * 0.5      # the middle of the bomb bay
+const BAY_LONG := 2.60
+const BAY_WIDE := 0.66         # how far round the belly each door reaches, in radians
+const NAVIGATOR := Vector3(0.05, -0.70, -10.0)
 const HOLE := 0.60             # half the width of the top turret's opening in the roof
 
 var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
 var _controls: Dictionary = {}     # wheels and throttles
 var _horizons: Array[MeshInstance3D] = []
+var _gear: B17Gear
 var _step: Node3D              # the top gunner stands on it
 var _engine_health := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 
@@ -49,12 +54,21 @@ func _init() -> void:
 	spawn = SPAWN
 	lowest = FLOOR
 	crowded = true
+	group = "BOMBARDMENT GROUP (HEAVY)"
+	wheels = 3.0
+	wheels_ahead = 6.70
+	belly = 1.50
+	tail_wheel = Vector2(7.50, 1.25)
+	load_size = 12
+	stick = 6
+	sight_eye = Vector3(0.0, -0.40, -12.35)
 	stations = {
 		"pilot": {"label": "pilot", "seat": PILOT_SEAT, "exit": SEAT_EXIT},
 		"bombardier": {"label": "bombardier", "seat": Vector3(0.30, -0.70, -10.74), "exit": Vector3(0.0, NOSE_FLOOR + 0.03, -10.45),
 			"low": true, "turns": 1.15, "up": 0.26, "down": -0.78, "round": true, "turrets": ["chin"]},
+		"navigator": {"label": "navigator", "seat": NAVIGATOR, "exit": Vector3(0.0, NOSE_FLOOR + 0.03, -10.20), "face": PI * 0.5, "low": true, "turns": 1.9},
 		"top": {"label": "top gunner", "seat": TOP_GUNS + Vector3(0, TOP_EYE.y - CrewMember.EYE, 0), "exit": Vector3(0.0, _ramp(-6.95) + 0.05, -6.95),
-			"turns": INF, "up": 1.35, "down": 0.0, "swivel": true, "stand": true, "spot": TOP_GUNS, "turrets": ["top"]},
+			"turns": INF, "up": 1.35, "down": 0.0, "swivel": true, "stand": true, "spot": TOP_GUNS, "turrets": ["top"], "mends": true},
 		"ball": {"label": "ball turret gunner", "seat": B17Guns.BALL - Vector3(0, 0.90, 0), "exit": Vector3(0.0, FLOOR + 0.03, 0.62),
 			"face": PI, "turns": INF, "up": 0.0, "down": -1.45, "swivel": true, "hidden": true, "spot": Vector3(0, FLOOR, B17Guns.BALL.z), "turrets": ["ball"]},
 		"tail": {"label": "tail gunner", "seat": TAIL_SIGHT - Vector3(0, EYE_SEATED, 0.28), "exit": Vector3(0.0, _crawlway(9.6) + 0.03, 9.6),
@@ -179,8 +193,12 @@ func _add_airframe() -> void:
 				skin_paint.set_shader_parameter("roof_hole", under_turret)
 				skin_paint.set_shader_parameter("gun_window", window)
 				skin_paint.set_shader_parameter("window_bend", WINDOW_BEND)
+				skin_paint.set_shader_parameter("bay_door", Vector4(BAY, BAY_LONG * 0.5, BAY_WIDE, middle(BAY)))
+				_bay_looks.append(skin_paint)
 			_add_lining(inside, FLOOR_BACK, 9.9)
 	_close_roof()
+	_gear = B17Gear.new(self)
+	add_child(_gear)
 	for hub: Array in shape().engines:
 		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.30), 3.6)
 
@@ -203,23 +221,31 @@ func _stop_at_skin(look: String) -> ShaderMaterial:
 	return m
 
 
-## The model has a hole in the roof under the fin. This covers it from below.
+## The model has a slot in the roof under the fin. This covers it from above and,
+## as far as the waist goes, from below.
 func _close_roof() -> void:
+	_cover_slot(1.6, FLOOR_BACK + 0.1, 25, 0.012, false)
+	_cover_slot(1.6, 10.5, 30, 0.022, true)
+
+
+func _cover_slot(from: float, to: float, wide: int, inset: float, outside: bool) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var z := 1.6
-	while z < FLOOR_BACK + 0.1:
-		for degrees in range(-25, 25, 5):
+	var z := from
+	while z < to:
+		for degrees in range(-wide, wide, 5):
 			var a0 := deg_to_rad(degrees)
 			var a1 := deg_to_rad(degrees + 5.0)
-			var p := [skin(z, a0, 0.012), skin(z + 0.1, a0, 0.012), skin(z + 0.1, a1, 0.012), skin(z, a1, 0.012)]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_normal(Vector3(-sin(a0), -cos(a0), 0))
+			var p := [skin(z, a0, inset), skin(z + 0.1, a0, inset), skin(z + 0.1, a1, inset), skin(z, a1, inset)]
+			for k: int in ([0, 2, 1, 0, 3, 2] if outside else [0, 1, 2, 0, 2, 3]):
+				st.set_normal(Vector3(sin(a0), cos(a0), 0) * (1.0 if outside else -1.0))
 				st.set_uv(Vector2(a0 * 1.25, (p[k] as Vector3).z))
 				st.add_vertex(p[k])
 		z += 0.1
-	var paint := Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58)
-	_commit(st, "roof", paint)
+	if outside:
+		_commit(st, "roof_outside", Materials.painted(Color(0.265, 0.285, 0.165), 0.10, 0.10, 0.62)).layers = OUTSIDE_LAYER
+	else:
+		_commit(st, "roof", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58))
 
 
 # --- interior --------------------------------------------------------------
@@ -309,6 +335,8 @@ func _points_at(part: MeshInstance3D, surface: int) -> float:
 
 func update_gauges(s: FlightState) -> void:
 	super(s)
+	if _gear:
+		_gear.show_gear(s.gear)
 	var feet := s.altitude * 3.2808
 	var climb := FlightModel.climb_rate(s) * 196.85      # feet per minute
 	var half := deg_to_rad(150.0)                     # most scales start at the lower left
@@ -344,18 +372,53 @@ func show_engines(health: PackedFloat32Array) -> void:
 	_engine_health = health
 
 
+## Twelve bombs, six above each other on each side of the catwalk.
 func _add_bomb_bay() -> void:
-	var middle := (COCKPIT_WALL + RADIO_WALL) * 0.5
+	_add_bay_doors(BAY, BAY_LONG, BAY_WIDE, Materials.painted(Color(0.50, 0.50, 0.47), 0.25, 0.10, 0.60))
 	for side: float in [-1.0, 1.0]:
-		for z: float in [middle - 0.95, middle + 0.95]:
-			_kit.box("frame", Vector3(0.49 * side, 0.18, z), Vector3(0.05, 2.1, 0.09))
-			for y: float in [-0.60, -0.14, 0.32, 0.78]:
-				_kit.box("frame", Vector3(0.62 * side, y + 0.23, z), Vector3(0.26, 0.03, 0.06))
-		for row in 4:
-			var at := Vector3(side * 0.77, -0.52 + row * 0.44, middle)
-			# Turned a little differently each, as if loaded by hand.
-			_place("bomb", at, Basis(Vector3.BACK, 1.9 + row * 2.3 + side))
-			_kit.box("steel", at + Vector3(-0.24 * side, 0.03, 0.0), Vector3(0.09, 0.05, 0.42))
+		for z: float in [BAY - 0.95, BAY + 0.95]:
+			_kit.box("frame", Vector3(0.46 * side, 0.26, z), Vector3(0.05, 2.16, 0.09))
+		for row in 6:
+			var at := Vector3(side * 0.70, _bomb_height(row), BAY)
+			_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
+			_kit.box("frame", Vector3(0.46 * side, at.y + 0.02, BAY), Vector3(0.03, 0.035, 1.86))
+			_kit.box("steel", Vector3(0.50 * side, at.y + 0.03, BAY), Vector3(0.05, 0.07, 0.42))
+	# What the open doors would show under the floors next door.
+	for z: float in [COCKPIT_WALL, RADIO_WALL]:
+		_close_below(z)
+
+
+static func _bomb_height(row: int) -> float:
+	return -0.74 + row * 0.38
+
+
+## A wall from the floor down to the belly.
+func _close_below(z: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in SIDES:
+		var a := skin(z, i * TAU / SIDES - PI, 0.005)
+		var b := skin(z, (i + 1) * TAU / SIDES - PI, 0.005)
+		if a.y > FLOOR or b.y > FLOOR:
+			continue
+		var points := [a, b, Vector3(b.x, FLOOR, z), a, Vector3(b.x, FLOOR, z), Vector3(a.x, FLOOR, z)]
+		for face: float in [1.0, -1.0]:
+			for k in 6:
+				var p: Vector3 = points[k if face < 0.0 else 5 - k]
+				st.set_normal(Vector3(0, 0, face))
+				st.set_uv(Vector2(p.x, p.y))
+				st.add_vertex(p + Vector3(0, 0, 0.01 * face))
+	_commit(st, "bay_end", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58, true))
+
+
+## They leave from the bottom up, left and right in turn.
+func rack(number: int) -> Vector3:
+	return Vector3(-0.70 if number % 2 == 0 else 0.70, _bomb_height(number / 2), BAY)
+
+
+func show_bombs(left: int) -> void:
+	for i in _racks.size():
+		_racks[(i % 2) * 6 + i / 2].visible = i >= _racks.size() - left
 
 
 func _add_radio_room() -> void:

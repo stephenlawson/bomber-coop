@@ -117,6 +117,7 @@ var _board := ColorRect.new()
 var _sheet := ColorRect.new()
 var _ink := Control.new()
 var _stamps := Control.new()
+var group := "BOMBARDMENT GROUP (VERY HEAVY)"
 var _title := ""
 var _rows: Array = []                # String, or [label, value]
 var _verdict := ""
@@ -303,7 +304,7 @@ func _draw_ink() -> void:
 	var middle := sheet.get_center().x
 	# The head of the form is printed.
 	var printed := face(PRINTED, 700)
-	centered(_ink, printed, Vector2(middle, sheet.position.y + 88 * u), "BOMBARDMENT GROUP (VERY HEAVY)", 19 * u, INK)
+	centered(_ink, printed, Vector2(middle, sheet.position.y + 88 * u), group, 19 * u, INK)
 	centered(_ink, face(PRINTED), Vector2(middle, sheet.position.y + 111 * u), "OFFICE OF THE OPERATIONS OFFICER", 14 * u, INK)
 	for i in 2:
 		_ink.draw_rect(Rect2(sheet.position.x + 58 * u, sheet.position.y + (128 + i * 4) * u, sheet.size.x - 116 * u, (1.8 - i) * u), INK)

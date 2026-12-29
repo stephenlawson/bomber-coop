@@ -81,6 +81,7 @@ func _rules() -> void:
 	FlightModel.solid_ground = true
 	var s := _come_down(12.0, -1.0, 0.0, 1.0, 54.0)
 	_check(s.ground == FlightState.ROLLING and s.touch < 3.0, "a gentle landing is fine, %.1f m/s down" % s.touch)
+	_check(absf(s.pitch - FlightModel.stance) < 0.01, "and it comes to rest with its nose %.1f degrees up" % rad_to_deg(s.pitch))
 	s = _come_down(12.0, -1.0, 0.0, 0.0, 54.0)
 	_check(s.ground == FlightState.SLIDING, "without wheels it slides on its belly")
 	s = _come_down(80.0, -14.0, 0.0, 1.0, 70.0)
@@ -116,7 +117,7 @@ func _rules() -> void:
 	m.again.rpc(epoch + 1)
 	await get_tree().create_timer(0.5).timeout
 	s = game.flight.shown
-	_check(m.step == Mission.TAKE_OFF and m.bombs == Mission.LOAD and m.destroyed() == 0 and m.craters.is_empty() and m.result.is_empty(), "starting over clears the damage and reloads the bombs")
+	_check(m.step == Mission.TAKE_OFF and m.bombs == Mission.load_size and m.destroyed() == 0 and m.craters.is_empty() and m.result.is_empty(), "starting over clears the damage and reloads the bombs")
 	_check(s.ground == FlightState.ROLLING and s.speed == 0.0 and s.z == Mission.START.y and game.combat.engines[1] == 1.0, "and puts a repaired plane back on the runway")
 	# Flak: steady flying is punished, a burst does harm, bombs silence the guns.
 	var flak: Flak = game.flak
@@ -137,8 +138,9 @@ func _rules() -> void:
 	flak.shells.clear()
 	flak.on = false
 	var hits: int = game.combat.hits_taken
+	var under := Vector3(5.9, -12.0, -8.0) if game.hull.title == "b17" else Vector3(9.0, -12.0, -3.0)
 	for i in 80:
-		flak._tear(Vector3(9.0, -12.0, -3.0), 0.8)
+		flak._tear(under, 0.8)
 	var e: PackedFloat32Array = game.combat.engines
 	var running := 0
 	for i in 4:
