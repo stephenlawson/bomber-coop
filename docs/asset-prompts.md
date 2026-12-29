@@ -70,7 +70,7 @@ All 12 are good and in the game. Sizes, directions, hinges and triangle counts a
 | `fuel_truck`, `jeep`, `bomb_cart`, `work_stand`, `quonset_hut`, `control_tower` | On the airfield |
 | `cargo_ship`, `dock_crane` | In the harbor at the target |
 | `ball_turret`, `top_turret` | On the B-17. The game uses the guns, sights, grips and seats. The shells are now built by `tools/build_b17_turrets.py`, after photographs |
-| `B17-nose` | In the B-17, without its floor, because the plane has one |
+| `B17-nose` | In the B-17: the bombsight, panel and drift meter. The rest of the room is built in `scripts/b17_nose.gd` |
 | `B17-tail` | In the B-17 at 68% size, because this plane's tail is narrower than a real one |
 
 `python tools/prepare_scenery.py` and `python tools/prepare_b17_guns.py` turn them into game files. The game paints the airfield pieces itself, because the greens were a little too bright.

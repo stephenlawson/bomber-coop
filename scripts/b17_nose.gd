@@ -10,7 +10,7 @@ const FLOOR := HullB17.NOSE_FLOOR
 const FRONT := B17Guns.NOSE_BACK    # where the glass begins
 const WALL := -9.765                # the bulkhead at the back
 const PLATE := 0.045                # how high the metal platform in the front is
-const DARK := Color(0.262, 0.274, 0.186)      # the paint in here is darker than in the cabin
+const DARK := Color(0.240, 0.246, 0.180)      # the paint in here is darker than in the cabin
 const RIBS: Array[float] = [-11.345, -11.145, -10.895, -10.60, -10.29, -10.02, -9.80]
 ## Where each gun comes out of the skin (z, y), and which way it points: turned out, tilted.
 const GUNS := {"left": [Vector2(-11.010, 0.270), Vector2(0.50, 0.03)], "right": [Vector2(-10.405, 0.215), Vector2(0.80, 0.05)]}
@@ -75,6 +75,13 @@ func build() -> void:
 	_hull.add_child(inside)
 	_kit.finish(inside)
 	_add_rounds(inside)
+	# Nobody sees any of this from the back of the plane, nor the rivets from the cockpit.
+	for part: GeometryInstance3D in inside.get_children():
+		if part.name == "rivets":
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			part.visibility_range_end = 6.0
+		elif part.name != "frame":
+			part.visibility_range_end = 14.0
 	var outside := Node3D.new()
 	_hull.add_child(outside)
 	_out.finish(outside)
@@ -93,6 +100,7 @@ func _setup_materials() -> void:
 	_kit.material("olive", Materials.painted(Color(0.33, 0.325, 0.215), 0.03, 0.05, 0.72))
 	_kit.material("frame", Materials.painted(DARK * 1.10, 0.10, 0.15, 0.55))
 	_kit.material("wall", Materials.painted(DARK, 0.05, 0.12, 0.60, true))
+	_kit.material("rivets", Materials.painted(DARK * 1.10, 0.0, 0.15, 0.55))
 	_kit.material("edge", Materials.painted(Color(0.42, 0.44, 0.40), 0.45, 0.55, 0.42))
 	_kit.material("bare", Materials.painted(Color(0.50, 0.505, 0.50), 0.0, 0.78, 0.36))
 	_kit.material("deck", Materials.painted(Color(0.175, 0.175, 0.135), 0.05, 0.05, 0.78))
@@ -309,14 +317,12 @@ func _rivet(kit: MeshKit, key: String, at: Vector3, out: Vector3, size := 0.0052
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(Vector3(0, 0.55, 0))
-		for ring: Array in [[0.62, 0.42, 0.9], [1.0, -0.15, 0.25]]:
-			for i in 7:
-				var a := i * TAU / 7.0
-				st.set_normal(Vector3(cos(a), ring[2] * 1.6, sin(a)).normalized())
-				st.add_vertex(Vector3(cos(a) * ring[0], ring[1], sin(a) * ring[0]))
-		for i in 7:
-			var k := (i + 1) % 7
-			for v: int in [0, 1 + i, 1 + k, 1 + i, 8 + i, 8 + k, 1 + i, 8 + k, 1 + k]:
+		for i in 6:
+			var a := i * TAU / 6.0
+			st.set_normal(Vector3(cos(a), 0.45, sin(a)).normalized())
+			st.add_vertex(Vector3(cos(a), -0.10, sin(a)))
+		for i in 6:
+			for v: int in [0, 1 + i, 1 + (i + 1) % 6]:
 				st.add_index(v)
 		_rivet_mesh = st.commit()
 	kit.add(key, _rivet_mesh, Transform3D(MeshKit.aim(out).scaled(Vector3.ONE * size), at))
@@ -427,7 +433,7 @@ func _frame(spot: Callable, box: Array, wide: float, small: bool) -> void:
 		gone = 0.0
 		var p := line[0][i] + line[1][i] * (0.0085 if small else wide * 0.60)
 		var in_: Vector3 = spot.call(p, 0.009)
-		_rivet(_kit, "edge", in_, (spot.call(p, 0.05) - in_ as Vector3).normalized(), 0.0030 if small else 0.0050)
+		_rivet(_kit, "rivets", in_, (spot.call(p, 0.05) - in_ as Vector3).normalized(), 0.0030 if small else 0.0050)
 		p = line[0][i] + line[1][i] * strip * 0.5
 		var out: Vector3 = spot.call(p, -0.0035)
 		_rivet(_out, "drab", out, (spot.call(p, -0.05) - out as Vector3).normalized(), 0.0028 if small else 0.0040)
@@ -439,14 +445,14 @@ func _add_ribs() -> void:
 		Vector2(0.007, 0.044), Vector2(0.011, 0.040), Vector2(0.013, 0.006), Vector2(0.034, 0.0055), Vector2(0.034, 0.003)]
 	for z in RIBS:
 		var run := PackedFloat32Array()
-		for i in 241:
-			var a := lerpf(-2.42, 2.42, i / 240.0)
+		for i in 141:
+			var a := lerpf(-2.42, 2.42, i / 140.0)
 			var p := _hull.skin(z, a)
 			var free := p.y > FLOOR - 0.02 and _room(p) > 0.050
 			if free:
 				run.append(a)
-			if (not free or i == 240) and run.size() > 0:
-				if run.size() > 5:
+			if (not free or i == 140) and run.size() > 0:
+				if run.size() > 3:
 					_rib(z, run, HAT)
 				run.clear()
 	for degrees in range(-116, 117, 8):
@@ -454,14 +460,14 @@ func _add_ribs() -> void:
 			continue
 		var a := deg_to_rad(degrees)
 		var run := PackedFloat32Array()
-		for i in 84:
-			var z := lerpf(FRONT + 0.03, WALL, i / 83.0)
+		for i in 48:
+			var z := lerpf(FRONT + 0.03, WALL, i / 47.0)
 			var p := _hull.skin(z, a)
 			var free := p.y > FLOOR + 0.02 and _room(p) > 0.042 and not _on_bulge(p)
 			if free:
 				run.append(z)
-			if (not free or i == 83) and run.size() > 0:
-				if run.size() > 3:
+			if (not free or i == 47) and run.size() > 0:
+				if run.size() > 2:
 					_stringer(a, run)
 				run.clear()
 
@@ -485,7 +491,7 @@ func _rib(z: float, run: PackedFloat32Array, hat: Array[Vector2]) -> void:
 			gone = 0.0
 			for off: float in [-0.024, 0.024]:
 				var at := _hull.skin(clampf(z + off, FRONT, WALL), run[i], 0.0060)
-				_rivet(_kit, "frame", at, (_hull.skin(z, run[i], 0.3) - _hull.skin(z, run[i])).normalized(), 0.0046)
+				_rivet(_kit, "rivets", at, (_hull.skin(z, run[i], 0.3) - _hull.skin(z, run[i])).normalized(), 0.0046)
 
 
 func _stringer(a: float, run: PackedFloat32Array) -> void:
@@ -663,7 +669,7 @@ func _add_belt(side: float, at: Vector3, turn: Basis) -> void:
 	var mouth := ammo + flat * Vector3(-side * size.x * 0.12, size.y * 0.5, 0)
 	var line := Curve3D.new()
 	line.bake_interval = 0.01
-	var low := minf(feed.y, mouth.y) - (0.10 if side < 0.0 else 0.16)
+	var low := minf(feed.y, mouth.y) - (0.13 if side < 0.0 else 0.25)
 	var near := feed - out * 0.0
 	var inward := -out
 	# Out of the gun's side, over a roller, down, round and up over the edge of the box.
