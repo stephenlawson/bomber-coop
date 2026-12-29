@@ -125,7 +125,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Write simple bots for each seat early. They become the AI crew later.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies eight three-player sessions at once and takes about a minute. One is a fight, and two are parts of the mission. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies eleven three-player sessions and checks that everyone sees the same. One is a fight, one tests first aid, and four are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
@@ -134,6 +134,14 @@ Releases suit players better than "clone and run", because they skip installing 
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
 Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.
+
+## Wounds
+
+`scripts/wounds.gd` holds everything. The host follows each bullet or splinter that hits the body on through the cabin, and wounds whoever is within 0.32 m of its path. It also counts the bleeding and the treatment. Everyone else gets a reliable message whenever somebody's state changes, and late joiners get the whole list. `--wounds=2` doubles the chance of being hit, 0 switches it off.
+
+- `--keys=wounds` tests first aid with real keys, on either plane.
+- `python tests/net_test.py medic 1` tests it between three PCs.
+- `--solo --mission --bot=mission --watch --crew=top,left,right,tail,engineer` flies a whole mission with a test crew (`ball` instead of `engineer` in the B-17). Expect about 3 wounds per mission.
 
 ## Sources
 

@@ -621,6 +621,8 @@ func _under_test() -> bool:
 
 
 func _drop() -> void:
+	if _hud == null and (mission.bombs <= 0 or mission.doors < 0.95):
+		return
 	if mission.bombs <= 0:
 		_hud.notice("The bomb bays are empty")
 	elif mission.doors < 0.95:

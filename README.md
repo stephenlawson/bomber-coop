@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take eight crew seats: pilot, bombardier, navigator, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew cannot be hurt yet.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either one. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up.
 
 ![The bomber](docs/images/outside.jpg)
 
@@ -37,7 +37,7 @@ The bomber, cockpit, airmen and bombs are free models by other artists, listed i
 You need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
 
 1. Clone this repo.
-2. On Windows, double-click `play.cmd`. Or open the folder in Godot and press F5.
+2. On Windows, double-click `play.cmd`. The first start takes a minute or two, later ones a few seconds. Or open the folder in Godot and press F5.
 3. One person picks **Host a flight**. The others type the host's address and pick **Join a flight**.
 
 To try it alone, double-click `play.cmd` twice, host in one window, and join `127.0.0.1` in the other.
@@ -53,6 +53,7 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | Ctrl | | Less throttle |
 | G | | Raise or lower the wheels |
 | Space | | Wheel brakes |
+| H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
 | Tab | Show the briefing | Same |
 | E | Sit down, or climb into the tunnel or the tail (when close) | Leave the seat |
 | F3 | Show speed and connection details | Same |
@@ -76,7 +77,7 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 | Mouse | Moves the sight over the ground. It holds on to the spot, however the plane leans |
 | A / D | Turns the plane gently, as long as the pilot leaves the wheel alone |
 | B | Bomb bay doors |
-| Left button | Drops 8 bombs where the mark is. You have 16 |
+| Left button | Drops half the bombs where the mark is: 8 of 16 in the B-29, 6 of 12 in the B-17 |
 
 The navigator gets a chart with the plane's real position and the heading to steer (F folds it away). Everyone else has to ask.
 
@@ -99,15 +100,39 @@ When two gunners could use the same turret, it goes to whoever is shooting. Guns
 
 In free flight, the first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
 
-![B-17](docs/images/b17_outside.jpg)
+## Getting hurt
+
+![An unconscious pilot](docs/images/slumped.jpg)
+
+Bullets and flak splinters that come through the cabin can hit the crew. A wound bleeds until somebody bandages it.
+
+- **Help a friend:** stand beside them and hold H. It takes 4 seconds, or 6 to bring round someone who passed out. The top right of the screen lists who needs help.
+- **Alone:** hold H to bandage yourself. It takes 9 seconds and leaves you weaker.
+- **Being hurt** makes you slow and unsteady, and weaker at the controls.
+- **Losing too much blood** means passing out. You slump in your chair, or fall if you were standing. Nobody dies, and without help you come to after 75 seconds.
+- **An unconscious pilot:** the plane holds its course. Bring them round with H, or press E to move them aside and take the controls. That works for every seat.
+
+## The B-17
+
+![The B-17 on the runway](docs/images/b17_airfield.jpg)
+
+![The ball turret](docs/images/b17_ball.jpg)
 
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 
-**The B-17 is still here.** The host can fly it instead by starting with `--plane=b17`, and everyone who joins switches to it. Only its pilot's seat works so far, so no fighters come for it.
+The host picks the plane on the start screen, and everyone who joins gets the same one. The B-17 flies the same mission. Its seats:
 
-```
-godot --path . -- --plane=b17
-```
+| Seat | Where | Job |
+|---|---|---|
+| Pilot | Cockpit | Flies |
+| Bombardier | In the nose, through the hatch in the cockpit floor (E) | Chin turret, bomb doors, bombsight |
+| Navigator | In the nose | Chart |
+| Top gunner | Right behind the pilots | Top turret. Damaged engines mend while they hold their fire |
+| Ball turret gunner | In the floor behind the radio room | Ball turret |
+| Left and right waist gunner | At the side windows | The gun at the window |
+| Tail gunner | Crawl there from the back of the waist (E) | Tail guns |
+
+The wheels, bomb racks and bay doors are simple shapes for now.
 
 ## Where things stand
 

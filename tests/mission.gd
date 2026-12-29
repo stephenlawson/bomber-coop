@@ -139,13 +139,19 @@ func _rules() -> void:
 	flak.on = false
 	var hits: int = game.combat.hits_taken
 	var under := Vector3(5.9, -12.0, -8.0) if game.hull.title == "b17" else Vector3(9.0, -12.0, -3.0)
-	for i in 80:
+	# Until two engines are out, and then a lot more.
+	var more := 100
+	for i in 1000:
 		flak._tear(under, 0.8)
+		if game.combat.engines.count(0.0) >= 2:
+			more -= 1
+		if more == 0:
+			break
 	var e: PackedFloat32Array = game.combat.engines
 	var running := 0
 	for i in 4:
 		running += int(e[i] >= 0.35)
-	_check(game.combat.hits_taken > hits + 100 and running == 2, "bursts under the wing stop engines, but two always keep full power")
+	_check(game.combat.hits_taken > hits + 100 and more == 0 and running == 2, "bursts under the wing stop engines, but two always keep power, %d hits, %s" % [game.combat.hits_taken - hits, e])
 	hits = game.combat.hits_taken
 	flak._tear(Vector3(0.0, 0.0, -150.0), 0.0)
 	_check(game.combat.hits_taken == hits, "a burst out of range does nothing")

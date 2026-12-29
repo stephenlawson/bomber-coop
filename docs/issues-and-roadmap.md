@@ -55,14 +55,14 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 2. Prove the fun.** Art can improve alongside, but this does not wait for it. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
 *Pass: it is tense, people are really talking to each other, and they ask for another go.*
 
-**First mission built (28 December 2026), not yet played by a real crew.** Take off, find an engine works 21 miles away, bomb it, fly home, land, read the report. Only the navigator sees the plane's position, and only the bombardier can steer from the sight. Test pilots without a human finish it in about 17 minutes. Left out on purpose: wind, flaps, fuel and crew injuries. The target is in clear air under the clouds, so finding it is still easier than this step asks for.
+**First mission built (28 December 2026), not yet played by a real crew.** Take off, find an engine works 21 miles away, bomb it, fly home, land, read the report. Only the navigator sees the plane's position, and only the bombardier can steer from the sight. Test pilots without a human finish it in about 17 minutes. Left out on purpose: wind, flaps and fuel. The target is in clear air under the clouds, so finding it is still easier than this step asks for.
 
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
-**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, engine damage and smoke, and an engineer who slowly restores engines. Missing: wounds, fires, losing the bomber (two engines always survive), and AI crew for empty guns. How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
+**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, engine damage and smoke, and an engineer who slowly restores engines. Crew can be wounded, treated by each other and pass out. Missing: fires on board, losing the bomber (two engines always survive), and AI crew for empty guns. How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
 
-**Step 4. Fill the seats.** AI crew, seat swapping, wounds, rejoining.
+**Step 4. Fill the seats.** AI crew, seat swapping, rejoining. Wounds are built.
 *Pass: two people can finish a mission.*
 
 **Step 5. Make it look good.** Real interior, realistic materials and lighting, sound, weather.
@@ -80,7 +80,7 @@ Step 2 matters most. If finding and bombing a target is not fun with grey boxes,
 **Decided:**
 
 - Free download from the repo. Not for sale, and Steam is not a goal.
-- The plane is a B-29. The B-17 stays in the repo as a possible second plane.
+- The host picks a B-29 or a B-17. Both fly the same mission.
 - Serious tone.
 - Grounded, realistic look, roughly PS3 to PS4 era. Polish comes late.
 

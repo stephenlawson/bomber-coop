@@ -142,7 +142,8 @@ def problems(name, r, plane):
     need(r["below_floor"] < 0.05, f"someone sank {r['below_floor']:.2f} m into the floor")
     need(r["plane"] == plane, f"is in a {r['plane']}, not a {plane}")
     need(r["crawled_s"] > 3, f"only saw {r['crawled_s']:.1f} s of crawling")
-    need(r["walked_m"] > 20, f"others only walked {r['walked_m']:.0f} m")
+    # Half of the B-17's round trip is a slow crawl, to the nose and to the tail.
+    need(r["walked_m"] > (15 if plane == "b17" else 20), f"others only walked {r['walked_m']:.0f} m")
     # Walking speed is 1.7 m/s. Anything well above that is a visible skip.
     need(r["walk_speed_p99"] < 2.1, f"walkers skip, 99th percentile {r['walk_speed_p99']:.1f} m/s")
     need(r["walk_speed_max"] < 4.0, f"worst walker skip {r['walk_speed_max']:.1f} m/s")
