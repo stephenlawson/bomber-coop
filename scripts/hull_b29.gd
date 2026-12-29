@@ -28,8 +28,11 @@ const TAIL_END := 13.32        # as far back as you can crawl
 const TAIL_FLOOR := -0.12
 const TAIL_SIGHT := Vector3(0, 0.87, 14.30)   # the gunner's head swings around this
 const TURN_SPEED := 2.4        # radians per second
-## The outline of a turret's dome, from the middle out: distance, height.
-const DOME_LINE := [Vector2(0.0, 1.0), Vector2(0.25, 0.957), Vector2(0.52, 0.84), Vector2(0.78, 0.615), Vector2(0.96, 0.345)]
+## How round a turret's dome is, out to its edge and up to its top. 2 is a ball.
+const DOME_BEND := Vector2(2.5, 1.9)
+const BELLY_PAINT := {"metal": Color(0.10, 0.104, 0.11), "shine": 0.0, "roughness_mid": 0.34}
+const SLOT := 0.050            # half the width of the openings for the guns
+const JACKET := 0.33           # the barrels' jackets start this far from the hinge
 
 ## The round holes in the two instrument panels: across, up, what it shows.
 const DIALS := [
@@ -67,12 +70,14 @@ func _init() -> void:
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
 			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["right_gun", "lower_back", "tail"]},
 	}
+	# dome is how tall each one is, wide is half its width, and low is where its
+	# edge is, measured outward from the point the guns turn around.
 	turrets = {
-		"upper_front": {"at": Vector3(0, 1.37, -10.65), "rest": 0.0, "up": true, "long": 1.36, "apart": 0.24, "dome": 0.40, "wide": 0.68},
-		"lower_front": {"at": Vector3(0, -1.79, -10.50), "rest": 0.0, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.34, "wide": 0.59},
-		"upper_back": {"at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.36, "wide": 0.62},
-		"lower_back": {"at": Vector3(0, -0.66, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.32, "wide": 0.58},
-		"tail": {"at": Vector3(0, 0.47, 14.70), "rest": PI, "up": true, "long": 1.10, "apart": 0.20, "turns": 0.70, "tilts": 0.50},
+		"upper_front": {"at": Vector3(0, 1.37, -10.65), "rest": 0.0, "up": true, "long": 1.36, "apart": 0.24, "dome": 0.34, "wide": 0.61, "low": -0.125},
+		"lower_front": {"at": Vector3(0, -1.79, -10.50), "rest": 0.0, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.090},
+		"upper_back": {"at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.095},
+		"lower_back": {"at": Vector3(0, -0.755, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.100},
+		"tail": {"at": Vector3(0, 0.47, 14.80), "rest": PI, "up": true, "long": 1.10, "apart": 0.22, "turns": 0.70, "tilts": 0.50, "dome": 0.145, "wide": 0.24, "low": 0.0},
 		"left_gun": {"at": Vector3(-GUN.x, GUN.y, GUN.z), "rest": PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
 		"right_gun": {"at": GUN, "rest": -PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
 	}
@@ -174,11 +179,12 @@ func _add_airframe() -> void:
 			inside.set_shader_parameter("tail_map", Models.texture("b29_tail_cut"))
 			inside.set_shader_parameter("cut_by_place", true)
 			_second_look(part, inside, 1)
-		if look.begins_with("turret_"):
-			_hang_dome(part, look.trim_prefix("turret_").trim_suffix("_dome"))
 	_add_lining(inside)
 	for key: String in ["upper_front", "lower_front", "upper_back", "lower_back", "tail"]:
+		_add_dome(key)
 		_add_turret_guns(key)
+		if key != "tail":
+			_add_fairing(key)
 	for hub: Array in shape().engines:
 		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.05), 5.1)
 
@@ -258,17 +264,169 @@ func _pivot(key: String) -> Dictionary:
 	return _pivots[key]
 
 
-## The model's domes are ovals, which wobble when they turn. Make them round.
-func _hang_dome(part: MeshInstance3D, key: String) -> void:
+## Bare metal with rivets, for domes and the rings around them.
+func _turret_metal(settings: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/turret.gdshader")
+	m.set_shader_parameter("grime", Materials.noise())
+	for key: String in settings:
+		m.set_shader_parameter(key, settings[key])
+	return m
+
+
+## A round dome that turns with its guns, open where they rise and dip. The
+## tail's is round below as well, like a drum.
+func _add_dome(key: String) -> void:
+	const AROUND := 80
+	const DOWN := 32
 	var turret: Dictionary = turrets[key]
-	var box := part.mesh.get_aabb()
-	var fit := Vector3(turret.wide * 2.0 / box.size.x, 1.0, turret.wide * 2.0 / box.size.z)
-	part.reparent(_pivot(key).base, false)
-	part.transform = Transform3D(Basis.from_scale(fit), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -turret.at)
-	_add_slots(key)
+	var flip := 1.0 if turret.up else -1.0
+	var drum: bool = turret.has("tilts")
+	var bend := _dome_bend(key)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in DOWN + 1:
+		var t := i / float(DOWN) * (PI if drum else PI * 0.5)
+		var out: float = pow(absf(sin(t)), 2.0 / bend.x)
+		var up: float = signf(cos(t)) * pow(absf(cos(t)), 2.0 / bend.y)
+		for k in AROUND + 1:
+			var a := k * TAU / AROUND
+			var way := Vector3(sin(a), 0, cos(a))
+			var slope := Vector3(way.x * pow(out, bend.x - 1.0) / turret.wide, signf(up) * pow(absf(up), bend.y - 1.0) / turret.dome * flip, way.z * pow(out, bend.x - 1.0) / turret.wide)
+			st.set_normal(slope.normalized())
+			st.add_vertex(way * out * turret.wide + Vector3(0, (turret.low + up * turret.dome) * flip, 0))
+	for i in DOWN:
+		for k in AROUND:
+			var p := i * (AROUND + 1) + k
+			var corners := [p, p + 1, p + AROUND + 1, p + 1, p + AROUND + 2, p + AROUND + 1]
+			if not turret.up:
+				corners.reverse()
+			for v: int in corners:
+				st.add_index(v)
+	var limits := Vector2(-turret.tilts, turret.tilts) if drum else Vector2(0.0, 1.45)
+	var node := MeshInstance3D.new()
+	node.name = "dome"
+	node.mesh = st.commit()
+	var paint := {} if turret.up and not drum else BELLY_PAINT
+	node.material_override = _turret_metal(paint.merged({"upside": flip, "base": turret.low, "wide": turret.wide, "slot_at": turret.apart * 0.5,
+		"slot_wide": SLOT, "slot_from": limits.x, "slot_to": limits.y, "round_ends": drum}))
+	_pivot(key).base.add_child(node)
+	# A rolled edge around each opening, and a dark deck below them.
+	var kit := MeshKit.new()
+	kit.material("steel", _kit.look("steel"))
+	kit.material("rubber", _kit.look("rubber"))
+	for side: float in [-0.5, 0.5]:
+		var edge := PackedVector3Array()
+		for i in 64:
+			# Up one side, around the end, and down the other.
+			var part := fposmod(i / 16.0, 4.0)
+			var turn := part - floorf(part)
+			var x := SLOT * [1.0, cos(turn * PI), -1.0, -cos(turn * PI)][int(part)] as float
+			var past := SLOT * [0.0, sin(turn * PI), 0.0, -sin(turn * PI)][int(part)] as float
+			var angle: float = [lerpf(limits.x, limits.y, turn), limits.y, lerpf(limits.y, limits.x, turn), limits.x][int(part)]
+			edge.append(_on_dome(key, side * turret.apart + x, angle, past))
+		kit.hose("steel", edge, 0.0055, 8, true)
+	if drum:
+		kit.box("rubber", Vector3.ZERO, Vector3(turret.apart - SLOT * 2.0, turret.dome * 1.5, turret.wide * 1.7))
+	else:
+		kit.tube("rubber", Vector3(0, (turret.low - 0.004) * flip, 0), Vector3(0, (turret.low + 0.004) * flip, 0), turret.wide - 0.006, -1.0, 64)
+	kit.finish(_pivot(key).base)
 
 
-## Two real barrels, starting inside the dome so they never come loose from it.
+func _dome_bend(key: String) -> Vector2:
+	return Vector2(3.2, 3.2) if turrets[key].has("tilts") else DOME_BEND
+
+
+## Where a line from the guns' hinge leaves the dome. It goes up at some angle,
+## shifted sideways by x and forward past the angle by a little.
+func _on_dome(key: String, x: float, angle: float, past: float) -> Vector3:
+	var turret: Dictionary = turrets[key]
+	var bend := _dome_bend(key)
+	var near := 0.0
+	var far := 1.0
+	var p := Vector3.ZERO
+	for step in 20:
+		var mid := (near + far) * 0.5
+		var a := angle + asin(clampf(past / maxf(mid, 0.001), -1.0, 1.0))
+		p = Vector3(x, sin(a) * mid, -cos(a) * mid)
+		var up: float = maxf(p.y - turret.low, 0.0) if not turret.has("tilts") else absf(p.y)
+		if pow(Vector2(p.x, p.z).length() / turret.wide, bend.x) + pow(up / turret.dome, bend.y) < 1.0:
+			near = mid
+		else:
+			far = mid
+	return p * Vector3(1, 1.0 if turret.up else -1.0, 1)
+
+
+## The skin straight above or below a point.
+func _over(x: float, z: float, up: bool, out := 0.0) -> Vector3:
+	var a := asin(clampf(x / 1.4, -1.0, 1.0))
+	if not up:
+		a = PI - a
+	for i in 6:
+		a = atan2(x, skin(z, a).y - middle(z))
+	return skin(z, a, -out)
+
+
+## The skin beside a point, on the left or right. out is how far it stands off.
+func _beside(side: float, y: float, z: float, out := 0.0) -> Vector3:
+	var center := middle(z)
+	var p := skin(z, PI * 0.5 * side, -out)
+	for i in 5:
+		p = skin(z, acos(clampf((y - center) / Vector2(p.x, p.y - center).length(), -1.0, 1.0)) * side, -out)
+	return p
+
+
+## A thin metal ring around something. rows holds circles of equal length, from
+## the inner edge to the outer one.
+func _add_collar(rows: Array[PackedVector3Array], mat: ShaderMaterial) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var around := rows[0].size()
+	for i in rows.size():
+		var along := 0.0
+		for k in around + 1:
+			if k > 0:
+				along += rows[-1][k % around].distance_to(rows[-1][k - 1])
+			var to_edge := 0.0
+			for j in range(i, rows.size() - 1):
+				to_edge += rows[j][k % around].distance_to(rows[j + 1][k % around])
+			st.set_uv(Vector2(along, to_edge))
+			st.add_vertex(rows[i][k % around])
+	for i in rows.size() - 1:
+		for k in around:
+			var p := i * (around + 1) + k
+			for v: int in [p, p + 1, p + around + 1, p + 1, p + around + 2, p + around + 1]:
+				st.add_index(v)
+	st.generate_normals()
+	mat.set_shader_parameter("ring", true)
+	_commit(st, "collar", mat).layers = OUTSIDE_LAYER
+
+
+## The round ring a dome sits on is flat, but the body curves away below it.
+## This sheet of metal closes the gap.
+func _add_fairing(key: String) -> void:
+	var turret: Dictionary = turrets[key]
+	var flip := 1.0 if turret.up else -1.0
+	var edge: float = turret.at.y + turret.low * flip
+	var rows: Array[PackedVector3Array] = []
+	for i in 12:
+		rows.append(PackedVector3Array())
+	for k in 96:
+		var a := k * TAU / 96.0 * flip
+		var way := Vector3(sin(a), 0, cos(a))
+		var near: Vector3 = way * (turret.wide + 0.012) + Vector3(0, 0, turret.at.z)
+		var drop := absf(edge - _over(near.x, near.z, turret.up).y)
+		var reach := 0.055 + drop * 0.75
+		rows[0].append(near + Vector3(0, edge - 0.04 * flip, 0))
+		for i in 11:
+			var t := i / 10.0
+			var p := near + way * reach * t
+			p.y = lerpf(edge, _over(p.x, p.z, turret.up, 0.004 if i < 10 else 0.001).y, 1.0 - pow(1.0 - t, 2.4))
+			rows[i + 1].append(p)
+	_add_collar(rows, _turret_metal({"bolts_at": 0.022} if turret.up else {"bolts_at": 0.022}.merged(BELLY_PAINT)))
+
+
+## The guns inside their dome. Only the barrels show, through the slots.
 func _add_turret_guns(key: String) -> void:
 	var turret: Dictionary = turrets[key]
 	var pivot := _pivot(key)
@@ -276,54 +434,24 @@ func _add_turret_guns(key: String) -> void:
 		var gun := Node3D.new()
 		pivot.guns.add_child(gun)
 		gun.position.x = side * turret.apart
-		# The model points backwards, with its muzzle 1.014 m from the hinge.
-		_prop("gun_barrel", Vector3(0, -GUN_TILTS_AT, 1.014 - turret.long), Basis(Vector3.UP, PI)).reparent(gun, false)
-		var inner := MeshInstance3D.new()
-		var rod := CylinderMesh.new()
-		rod.top_radius = 0.036
-		rod.bottom_radius = 0.036
-		rod.height = turret.long - 0.73
-		inner.mesh = rod
-		inner.material_override = _kit.look("steel")
-		inner.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -rod.height * 0.5))
-		gun.add_child(inner)
+		# The model points backwards, with its jacket from 0.268 to 1.014 m from
+		# the hinge. A turret's gun is slimmer, and more of it is jacket.
+		var stretch: float = (turret.long - JACKET) / (1.014 - 0.268)
+		var model := _prop("gun_barrel", Vector3.ZERO)
+		model.reparent(gun, false)
+		model.transform = Transform3D(Basis.from_scale(Vector3(-0.80, 0.80, -stretch)), Vector3(0, -GUN_TILTS_AT * 0.80, 1.014 * stretch - turret.long))
+		var kit := MeshKit.new()
+		kit.material("steel", _kit.look("steel"))
+		kit.tube("steel", Vector3.ZERO, Vector3(0, 0, -JACKET - 0.02), 0.026, -1.0, 20)
+		kit.box("steel", Vector3(0, 0, 0.0), Vector3(0.066, 0.095, 0.26))
+		kit.finish(gun)
 		pivot.barrels.append(gun)
+	var cradle := MeshKit.new()
+	cradle.material("steel", _kit.look("steel"))
+	cradle.tube("steel", Vector3(-turret.apart * 0.5 - 0.07, 0, 0), Vector3(turret.apart * 0.5 + 0.07, 0, 0), 0.028)
+	cradle.finish(pivot.guns)
 	for part: MeshInstance3D in pivot.base.find_children("*", "MeshInstance3D", true, false):
 		part.layers = OUTSIDE_LAYER
-
-
-## The dark openings that the guns rise and dip through.
-func _add_slots(key: String) -> void:
-	var turret: Dictionary = turrets[key]
-	var flip := 1.0 if turret.up else -1.0
-	var kit := MeshKit.new()
-	kit.material("rubber", _kit.look("rubber"))
-	kit.material("steel", _kit.look("steel"))
-	# The dome's base, seen from the point the guns turn around.
-	var low: float = -(1.35 - 1.179) if key == "upper_back" else (-(1.37 - 1.169) if key == "upper_front" else -(1.79 - 1.625 if key == "lower_front" else 0.66 - 0.50))
-	for side: float in [-0.5, 0.5]:
-		var x: float = side * turret.apart
-		var last := Vector3.INF
-		for i in 22:
-			var ahead: float = lerpf(-0.02, 0.935, i / 21.0) * turret.wide
-			var out: float = Vector2(x, ahead).length() / turret.wide
-			if out > 0.955:
-				break
-			var p := Vector3(x, (low + _dome_height(out) * turret.dome) * flip, -ahead)
-			if last != Vector3.INF:
-				var up := (p - last).cross(Vector3.LEFT).normalized() * flip
-				kit.bar("rubber", last, p + (p - last) * 0.15, 0.090, 0.012, up)
-				for edge: float in [-0.050, 0.050]:
-					kit.bar("steel", last + Vector3(edge, 0, 0), p + (p - last) * 0.15 + Vector3(edge, 0, 0), 0.012, 0.026, up)
-			last = p
-	kit.finish(_pivot(key).base)
-
-
-func _dome_height(out: float) -> float:
-	for i in range(1, DOME_LINE.size()):
-		if out <= DOME_LINE[i].x:
-			return lerpf(DOME_LINE[i - 1].y, DOME_LINE[i].y, (out - DOME_LINE[i - 1].x) / (DOME_LINE[i].x - DOME_LINE[i - 1].x))
-	return DOME_LINE[-1].y
 
 
 ## The gunner's eye swings with the gun, so it always looks along the sights.
@@ -678,13 +806,21 @@ func _add_gunners() -> void:
 	var foot := Vector3(0, AFT, DOME)
 	_prop("chair_base", foot)
 	_chair = _prop("chair_seat", foot)
-	# The rim of the dome follows the roof.
+	# The rim of the dome follows the roof, with a riveted ring outside that
+	# holds the glass down.
 	var rim := PackedVector3Array()
 	for i in 64:
-		var x := sin(i * TAU / 64.0) * 0.345
-		var z := DOME + cos(i * TAU / 64.0) * 0.345
-		rim.append(skin(z, asin(clampf(x / 1.46, -1.0, 1.0)), 0.012))
-	_kit.hose("frame", rim, 0.026, 12, true)
+		var a := i * TAU / 64.0
+		rim.append(_over(sin(a) * 0.345, DOME + cos(a) * 0.345, true, -0.012))
+	_kit.hose("steel", rim, 0.016, 12, true)
+	var clamp_ring: Array[PackedVector3Array] = []
+	for step: Array in [[0.414, 0.020], [0.420, 0.024], [0.448, 0.012], [0.488, 0.006], [0.491, 0.001]]:
+		var line := PackedVector3Array()
+		for i in 96:
+			var a := i * TAU / 96.0
+			line.append(_over(sin(a) * step[0], DOME + cos(a) * step[0], true, step[1]))
+		clamp_ring.append(line)
+	_add_collar(clamp_ring, _turret_metal({}))
 	for i in 3:
 		var a := i * TAU / 3.0 + 0.5
 		_kit.tube("frame", Vector3(sin(a) * 0.36, 1.20, DOME + cos(a) * 0.36), Vector3(sin(a) * 0.62, 1.10, DOME + cos(a) * 0.62), 0.012)
@@ -694,21 +830,20 @@ func _add_gunners() -> void:
 		var station := "left" if side < 0.0 else "right"
 		var seat: Vector3 = stations[station].seat
 		_prop("side_gunner_seat", Vector3(seat.x, AFT, seat.z), Basis(Vector3.UP, PI * 0.5 * side))
-		# The rim of the window.
+		# The rim of the window, and the riveted ring around it outside.
 		var points := PackedVector3Array()
-		var center: float = shape().rows[0].y
 		for i in 72:
 			var a := i * TAU / 72.0
-			var y := BLISTER.y + sin(a) * 0.415
-			# Find the spot on the skin that is exactly this high, and sit just inside.
-			var along := BLISTER.z + cos(a) * 0.415
-			var p := skin(along, PI * 0.5 * side)
-			for k in 4:
-				var far := Vector2(p.x, p.y - center).length()
-				p = skin(along, acos(clampf((y - center) / far, -1.0, 1.0)) * side)
-			p.x -= 0.022 * side
-			points.append(p)
-		_kit.hose("frame", points, 0.028, 14, true)
+			points.append(_beside(side, BLISTER.y + sin(a) * 0.415, BLISTER.z + cos(a) * 0.415, -0.030))
+		_kit.hose("frame", points, 0.026, 14, true)
+		var ring: Array[PackedVector3Array] = []
+		for step: Array in [[0.390, -0.020], [0.391, 0.006], [0.396, 0.010], [0.462, 0.008], [0.466, 0.001]]:
+			var line := PackedVector3Array()
+			for i in 96:
+				var a := -i * TAU / 96.0 * side
+				line.append(_beside(side, BLISTER.y + sin(a) * step[0], BLISTER.z + cos(a) * step[0], step[1]))
+			ring.append(line)
+		_add_collar(ring, _turret_metal({}))
 		# The gun, with its ammunition hanging on the left.
 		var key := station + "_gun"
 		var gun := _add_waist_gun(turrets[key].at, Vector3(1.06 * side, AFT, GUN.z))
@@ -834,9 +969,9 @@ func _add_tail() -> void:
 			rim.append(spot + spot.direction_to(TAIL_SIGHT - Vector3(0, 0, 0.25)) * 0.010)
 		_kit.hose("frame", rim, 0.012, 10, true)
 	# The back of the guns, between the gunner's feet.
-	_kit.box("olive", Vector3(0, 0.48, 14.66), Vector3(0.28, 0.13, 0.14))
+	_kit.box("olive", Vector3(0, 0.48, 14.53), Vector3(0.28, 0.13, 0.14))
 	for x: float in [-0.10, 0.10]:
-		_kit.box("steel", Vector3(x * 0.7, 0.48, 14.53), Vector3(0.060, 0.10, 0.12))
+		_kit.box("steel", Vector3(x * 0.7, 0.48, 14.40), Vector3(0.060, 0.10, 0.12))
 	# The seat. Its legs are cut off, and a cross bar carries it instead.
 	var seat := Vector3(0, -0.18, 13.90)
 	_prop("tail_seat", seat, Basis.IDENTITY, 0.74)
@@ -875,9 +1010,9 @@ func _add_details() -> void:
 		_prop("oxygen_bottle", low - Vector3(0, 0.27, 0), Basis(Vector3.UP, -signf(low.x) * PI * 0.5), 0.80)
 	_place("extinguisher", skin(-9.25, deg_to_rad(-104.0), 0.16), Basis(Vector3.UP, PI * 0.5))
 	# The front turret's drum hangs from the roof.
-	_kit.tube("frame", Vector3(0, 1.20, -10.65), Vector3(0, 1.10, -10.65), 0.74, -1.0, 48)
+	_kit.tube("frame", Vector3(0, 1.20, -10.65), Vector3(0, 1.10, -10.65), 0.60, -1.0, 48)
 	_kit.tube("steel", Vector3(0, 1.10, -10.65), Vector3(0, 1.08, -10.65), 0.34, -1.0, 40)
-	_kit.tube("frame", Vector3(0, 1.20, 3.17), Vector3(0, 1.10, 3.17), 0.68, -1.0, 48)
+	_kit.tube("frame", Vector3(0, 1.20, 3.17), Vector3(0, 1.10, 3.17), 0.58, -1.0, 48)
 	_kit.tube("alloy", Vector3(0, FLOOR, -10.50), Vector3(0, FLOOR + 0.006, -10.50), 0.42, -1.0, 48)
 	for spot in _lamps():
 		_kit.tube("alloy", spot + Vector3(0, 0.12, 0), spot + Vector3(0, 0.05, 0), 0.05, 0.065)
