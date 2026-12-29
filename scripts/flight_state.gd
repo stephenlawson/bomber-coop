@@ -8,6 +8,10 @@ extends RefCounted
 ## x is east, z is south, altitude is up, all in meters. Heading 0 is north and
 ## increases clockwise. Positive bank is right wing down. Angles in radians.
 
+## In the air, rolling on its wheels, sliding on its belly, or destroyed.
+enum {FLYING, ROLLING, SLIDING, WRECKED}
+const SIZE := 16          # numbers in an update
+
 var x := 0.0
 var z := 0.0
 var altitude := 3000.0
@@ -18,6 +22,12 @@ var speed := 75.0
 var throttle := 0.62
 var pitch_rate := 0.0
 var bank_rate := 0.0
+var turn := 0.0        # steering with the nose wheel, radians per second
+var sink := 0.0        # falling because it is too slow, meters per second
+var gear := 0.0        # wheels: 0 is up, 1 is down and locked
+var lever := 0.0       # where the pilot wants them
+var touch := 0.0       # how hard it last came down, meters per second
+var ground := FLYING
 
 
 func copy() -> FlightState:
@@ -26,7 +36,7 @@ func copy() -> FlightState:
 
 func pack() -> PackedFloat64Array:
 	return PackedFloat64Array([x, z, altitude, heading, pitch, bank, speed,
-		throttle, pitch_rate, bank_rate])
+		throttle, pitch_rate, bank_rate, turn, sink, gear, lever, touch, ground])
 
 
 static func unpack(data: PackedFloat64Array) -> FlightState:
@@ -41,6 +51,12 @@ static func unpack(data: PackedFloat64Array) -> FlightState:
 	s.throttle = data[7]
 	s.pitch_rate = data[8]
 	s.bank_rate = data[9]
+	s.turn = data[10]
+	s.sink = data[11]
+	s.gear = data[12]
+	s.lever = data[13]
+	s.touch = data[14]
+	s.ground = int(data[15])
 	return s
 
 
@@ -56,6 +72,12 @@ static func blend(a: FlightState, b: FlightState, w: float) -> FlightState:
 	s.throttle = lerpf(a.throttle, b.throttle, w)
 	s.pitch_rate = lerpf(a.pitch_rate, b.pitch_rate, w)
 	s.bank_rate = lerpf(a.bank_rate, b.bank_rate, w)
+	s.turn = lerpf(a.turn, b.turn, w)
+	s.sink = lerpf(a.sink, b.sink, w)
+	s.gear = lerpf(a.gear, b.gear, w)
+	s.lever = b.lever
+	s.touch = b.touch
+	s.ground = b.ground
 	return s
 
 

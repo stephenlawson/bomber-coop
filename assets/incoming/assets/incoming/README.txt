@@ -1,25 +1,15 @@
-B-17G inspired flight deck | Godot placement
+The source model is B17-flightdeck.glb. It retains the original deck scale, seat positions and coordinate system. Six airframe nodes and the misplaced windscreen in Pedals-1 were removed. RoofConsole is 346 mm wide and hangs on a single central bracket.
 
-Choose one GLB
-B17-batched.glb groups the fixed parts into Cabin and Equipment. Start here for gameplay.
-B17-flightdeck.glb keeps 74 named nodes for editing, including separate floor, window assemblies, seats and consoles.
-Both have 175,664 triangles and six embedded textures. Both keep 46 control pivots. No external dependencies.
+For bomber-coop, replace the existing source at assets/incoming/assets/incoming/B17-flightdeck.glb. Keep only one file of that name under assets/incoming. The original prepare_deck.py drops RoofConsole and both overhead pointers. The old hull_b17.gd overlays the artificial horizons and uses a climb-only scale.
 
-Placement
-Copy one GLB into the Godot project, for example under res://assets/models/.
-Import it directly as a scene to keep the embedded materials, transparent panes and pivots. The prop conversion script flattens moving parts and replaces materials.
-Instance under HullB17 at Vector3(0, HullB17.DECK, -8.60) with identity rotation and unit scale.
-Local -Z points toward the nose. The local origin sits between the seat posts at deck height, with the pilot at x = -0.44 m and copilot at x = +0.44 m.
-Use as a replacement for the visual geometry from _add_cockpit(). Preserve the existing collision, player seating and gameplay logic. Check overlap with the original hull, floor, bulkhead, ribs and window cutouts in the editor before removing any old visuals.
-For the preview viewpoint, place a camera at cockpit-local (0, 1.24, 0.75), pitch -10.1 degrees and vertical FOV 60 degrees at 3:2.
+Optional integration for the inspected game version
+Copy B17-instruments.patch to the bomber-coop root. From that folder run
+git apply --check B17-instruments.patch
+git apply B17-instruments.patch
+python tools/prepare_deck.py assets/incoming
 
-Controls
-Rotate ColumnPilotWheel and ColumnCopilotWheel about local Z.
-Rotate QuadrantPower1 through 4, QuadrantProp1 through 4 and QuadrantMixture1 through 4 about local X.
-The 32 pointer nodes use local Z. Names include L2_AIRSPEED, R0_ALTITUDE, Engine1_RPM and Engine4_MANIFOLD. The two artificial horizons and the dash compass have fixed graphics.
-Pointer starting angles are illustrative. Bind the nodes to your flight data and calibrate them in the game. The model contains no scripted controls, collisions or light sources.
+Alternatively the included b17_deck.glb is the already converted output for assets/models/b17_deck.glb. The script changes are still needed for movement and subsequent imports. The patch was tested on copies of the scripts and the conversion ran successfully. Godot runtime behavior has not been tested.
 
-Reference and scope
-An original game interpretation of restored Flying Fortress interiors, including Liberty Belle and Sentimental Journey. The dashboard and cockpit dimensions are adapted for the game. The dial artwork, control labels, colors and switch positions are illustrative. No museum photographs are embedded.
-The PNGs are software previews of the detailed GLB with a sky backdrop and simplified materials. The wide cutaway omits roof components for visibility. Godot lighting and reflections will differ.
-Both files were read back through prepare_models.Glb and checked for index bounds, normals, finite vertex data, texture decoding and triangle counts. Fit and performance in Godot remain untested.
+L1_HORIZON and R1_HORIZON are centered on the moving discs. The gold aircraft and outer ticks remain fixed. Rotate around local Z for bank and shift the material V offset for pitch (limit +/-0.047).
+L0_ALTITUDE10K and R0_ALTITUDE10K share the existing long needles' pivots. One turn equals 100,000 feet, or 10,000 feet per numeral. The long needles make one turn per 10,000 feet.
+L3_CLIMB and R3_CLIMB use 100 feet per minute per tick. Zero is left. The range extends 150 degrees clockwise to +2,000 and 150 degrees counterclockwise to -2,000.

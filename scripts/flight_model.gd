@@ -3,18 +3,28 @@ extends RefCounted
 ## A heavy, slow four-engine bomber. Simple on purpose: only the pilot feels it.
 
 const GRAVITY := 9.81
-const MIN_ALTITUDE := 120.0
+const MIN_ALTITUDE := 120.0      # free flight stops here instead of crashing
 const MAX_ALTITUDE := 9000.0
 const MAX_PITCH := deg_to_rad(20.0)
 const MAX_BANK := deg_to_rad(42.0)
+const STALL := 44.0              # slower than this and it starts to fall
+const LIFT_OFF := 47.0
+const WHEELS := 3.05             # from the ground to the middle, on its wheels
+const WHEELS_AHEAD := 3.76       # how far in front of the middle the main wheels are
+const BELLY := 1.75              # and on its belly
+const HARD := 5.5                # coming down faster than this breaks the plane
+const GEAR_TIME := 7.0
 ## Tests can fly the route faster without changing how the plane handles.
 static var distance_scale := 1.0
+## Whether the ground is solid. Off in free flight.
+static var solid_ground := false
 
 
 ## stick.x: roll right is positive. stick.y: nose up is positive.
 ## engines: health of each, from 0 to 1. pulls: how far each sits from the middle.
+## brake: the wheel brakes, 0 to 1. drag: speed lost to open doors.
 static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: float,
-		engines := PackedFloat32Array(), pulls := PackedFloat32Array()) -> void:
+		engines := PackedFloat32Array(), pulls := PackedFloat32Array(), brake := 0.0, drag := 0.0) -> void:
 	var power := 1.0
 	var uneven := 0.0
 	for i in engines.size():
@@ -23,6 +33,10 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 		power -= lost / engines.size()
 		uneven += lost * pulls[i]
 	s.throttle = clampf(s.throttle + throttle_change * 0.25 * dt, 0.0, 1.0)
+	if s.ground != FlightState.FLYING:
+		_roll(s, stick, power, uneven, brake, dt)
+		return
+	s.gear = move_toward(s.gear, s.lever, dt / GEAR_TIME)
 
 	var want_bank_rate := stick.x * deg_to_rad(15.0)
 	if absf(stick.x) < 0.05:
@@ -33,17 +47,73 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 	var want_pitch_rate := stick.y * deg_to_rad(6.0)
 	if absf(stick.y) < 0.05:
 		want_pitch_rate = clampf(-s.pitch * 0.4, -deg_to_rad(2.5), deg_to_rad(2.5))
+	if solid_ground:
+		# Much too slow, and the nose drops whatever the pilot does.
+		want_pitch_rate -= deg_to_rad(0.8) * maxf(0.0, STALL - 3.0 - s.speed)
 	# Ease off near the limits instead of hitting a wall.
 	want_bank_rate = _ease_limit(want_bank_rate, s.bank, MAX_BANK, 1.1)
 	want_pitch_rate = _ease_limit(want_pitch_rate, s.pitch, MAX_PITCH, 1.1)
 	# The controls take time to bite. This is what makes it feel heavy.
 	s.bank_rate = lerpf(s.bank_rate, want_bank_rate, 1.0 - exp(-dt / 0.7))
 	s.pitch_rate = lerpf(s.pitch_rate, want_pitch_rate, 1.0 - exp(-dt / 0.6))
+	s.turn *= exp(-dt / 0.5)
+	s.sink = lerpf(s.sink, maxf(0.0, STALL - s.speed) * 0.8 if solid_ground else 0.0, 1.0 - exp(-dt / 1.3))
+	var falling := -climb_rate(s)
 	advance(s, dt)
 
-	var level_speed := 48.0 + 44.0 * s.throttle * power
+	var level_speed := 40.0 + 55.0 * s.throttle * power - 8.0 * s.gear - drag
 	s.speed += ((level_speed - s.speed) / 14.0 - GRAVITY * sin(s.pitch) * 0.45) * dt
-	s.speed = clampf(s.speed, 42.0, 135.0)
+	s.speed = clampf(s.speed, 28.0 if solid_ground else 42.0, 135.0)
+	if solid_ground and s.altitude <= rest_height(s) + 0.001:
+		_touch(s, falling)
+
+
+## Height of the plane's middle when it stands on the ground at this angle.
+static func rest_height(s: FlightState) -> float:
+	if s.gear < 0.95 or s.ground == FlightState.SLIDING:
+		return BELLY
+	# The nose lifts around the main wheels, not around the middle.
+	return WHEELS * cos(s.pitch) - WHEELS_AHEAD * sin(s.pitch)
+
+
+static func _touch(s: FlightState, falling: float) -> void:
+	s.touch = maxf(falling, 0.01)
+	s.sink = 0.0
+	s.bank_rate = 0.0
+	if not Land.is_land(s.x, s.z) or falling > HARD or absf(s.bank) > deg_to_rad(15.0) or s.pitch < deg_to_rad(-8.0):
+		s.ground = FlightState.WRECKED
+	else:
+		s.ground = FlightState.ROLLING if s.gear > 0.95 else FlightState.SLIDING
+	s.altitude = rest_height(s)
+
+
+static func _roll(s: FlightState, stick: Vector2, power: float, uneven: float, brake: float, dt: float) -> void:
+	var rolling := s.ground == FlightState.ROLLING
+	var push := s.throttle * power * 2.5 * (1.0 - s.speed / 125.0) if rolling else 0.0
+	var drag := 0.12 + brake * 2.6 + s.speed * s.speed * 0.00012
+	if rolling and not Land.on_pavement(s.x, s.z):
+		drag += 0.5
+	if s.ground == FlightState.SLIDING:
+		drag = 3.0
+	elif s.ground == FlightState.WRECKED:
+		drag = 14.0
+	s.speed = maxf(0.0, s.speed + (push - drag) * dt)
+	var steer := stick.x * deg_to_rad(16.0) * minf(s.speed / 4.0, 1.0) / (1.0 + s.speed / 10.0) if rolling else 0.0
+	steer += uneven * deg_to_rad(0.05) * s.throttle * minf(s.speed / 20.0, 1.0)
+	s.turn = lerpf(s.turn, steer, 1.0 - exp(-dt / 0.3))
+	s.bank_rate = -s.bank * 3.0
+	# The wings start to carry it. Pull back to lift the nose.
+	var lift := clampf((s.speed - 28.0) / 18.0, 0.0, 1.0)
+	var nose := deg_to_rad(8.0) * maxf(stick.y, 0.0) * lift
+	if s.speed > 60.0 and s.throttle > 0.5:
+		nose = maxf(nose, deg_to_rad(3.5))      # it wants to fly by itself
+	s.pitch_rate = lerpf(s.pitch_rate, clampf((nose - s.pitch) * 1.4, -deg_to_rad(4.0), deg_to_rad(4.0)), 1.0 - exp(-dt / 0.25))
+	advance(s, dt)
+	if rolling and not Land.is_land(s.x, s.z):
+		s.ground = FlightState.WRECKED
+	elif rolling and s.speed > LIFT_OFF and s.pitch > deg_to_rad(2.5):
+		s.ground = FlightState.FLYING
+		s.sink = s.speed * sin(s.pitch)       # it leaves the runway gently
 
 
 static func _ease_limit(rate: float, at: float, limit: float, quickness: float) -> float:
@@ -51,7 +121,15 @@ static func _ease_limit(rate: float, at: float, limit: float, quickness: float) 
 
 
 static func turn_rate(s: FlightState) -> float:
-	return GRAVITY * tan(s.bank) / maxf(s.speed, 30.0)
+	return GRAVITY * tan(s.bank) / maxf(s.speed, 30.0) + s.turn
+
+
+static func climb_rate(s: FlightState) -> float:
+	var up := s.speed * sin(s.pitch) - s.sink
+	if solid_ground and up < 0.0:
+		# Close to the ground, the air under the wings softens the last bit.
+		up *= lerpf(0.5, 1.0, clampf((s.altitude - WHEELS) / 14.0, 0.0, 1.0))
+	return up
 
 
 ## Moves the plane along without any control input. Also used to guess ahead
@@ -63,4 +141,13 @@ static func advance(s: FlightState, dt: float) -> void:
 	var along := s.speed * cos(s.pitch) * dt * distance_scale
 	s.x += sin(s.heading) * along
 	s.z -= cos(s.heading) * along
-	s.altitude = clampf(s.altitude + s.speed * sin(s.pitch) * dt, MIN_ALTITUDE, MAX_ALTITUDE)
+	if s.ground != FlightState.FLYING:
+		s.altitude = rest_height(s)
+	else:
+		s.altitude = clampf(s.altitude + climb_rate(s) * dt, rest_height(s) if solid_ground else MIN_ALTITUDE, MAX_ALTITUDE)
+
+
+## How fast it moves over the ground: x east, y up, z south.
+static func velocity(s: FlightState) -> Vector3:
+	var along := s.speed * cos(s.pitch)
+	return Vector3(sin(s.heading) * along, 0.0 if s.ground != FlightState.FLYING else climb_rate(s), -cos(s.heading) * along)

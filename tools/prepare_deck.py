@@ -10,7 +10,7 @@ from pathlib import Path
 
 from prepare_models import MODELS
 
-LEFT_OUT = ("Windscreen", "Windows", "Roof", "AftArch")
+LEFT_OUT = ("Windscreen", "Windows", "Roof1", "Roof-1", "AftArch")
 SIZE = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4)}
 
 

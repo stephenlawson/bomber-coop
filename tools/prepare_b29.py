@@ -150,6 +150,13 @@ def outside(folder, shapes):
         if p.low[2] > 14.7 and 0.4 < p.low[1] and p.high[1] < 0.70:     # the gun housing, out of his view
             p.__init__(p.material, [((a[0], a[1] - 0.09, a[2]), b, c) for a, b, c in p.corners])
         why = drop(p, hubs)
+        if why == "landing gear" and gear(p):
+            name = gear(p)
+            top = -1.30 if "nose" in name else -0.90
+            # The model's legs are too short for its propellers to clear the ground.
+            longer = (lambda a: a) if "door" in name or "well" in name else (lambda a: (a[0], a[1] - 0.35 * min(1.0, max(0.0, (top - a[1]) / 0.4)), a[2]))
+            add(shapes, name, [[(longer(a), n, uv) for a, n, uv in t] for t in p.triangles()])
+            continue
         if why:
             left_out[why] += 1
             continue
@@ -202,6 +209,21 @@ def roomier(triangles):
     """The top gunner's dome is too low for his sight, so it is made bigger."""
     up = lambda p: (p[0] * 1.27, 1.17 + (p[1] - 1.20) * 1.75, TOP_BLISTER[0] + (p[2] - TOP_BLISTER[0]) * 1.20)
     return [[(up(a), n, uv) for a, n, uv in t] for t in triangles]
+
+
+def gear(p):
+    """Which moving part of the landing gear this is, or None to leave it out."""
+    (x, y, z), size = p.mid, p.size
+    side = "left" if x < 0 else "right"
+    if abs(x) > 2:
+        if size[0] < 0.10 and size[2] > 2.5:
+            return "gear_door_%s_%s" % (side, "in" if abs(x) < 4.27 else "out")
+        return "gear_" + side
+    if size[1] < 0.06 and size[2] > 1.0:
+        return "gear_well" if size[0] > 0.4 else None
+    if 0.2 < abs(x) and (size[2] > 2.5 or size[0] < 0.05):
+        return "gear_door_nose_" + side
+    return "gear_nose"
 
 
 def drop(p, hubs):
@@ -485,7 +507,7 @@ def main():
         table.append({"y": round(tail_center(z), 4), "r": radius, "glass": flags})
     (MODELS / "b29_shape.json").write_text(json.dumps({"first": FIRST, "step": STEP, "engines": hubs, "tail_windows": outlines, "rows": table}, separators=(",", ":")))
     shapes = {n: weld(s) for n, s in shapes.items()}
-    write_glb(MODELS / "b29.glb", {n: s for n, s in shapes.items() if n.startswith(("b29_", "turret_")) and n != "b29_glass"})
+    write_glb(MODELS / "b29.glb", {n: s for n, s in shapes.items() if n.startswith(("b29_", "turret_", "gear_")) and n != "b29_glass"})
     write_glb(MODELS / "b29_cockpit.glb", {n: s for n, s in shapes.items() if n.startswith("cockpit_") or n == "b29_glass"})
     for n, s in shapes.items():
         lo, hi = ([round(f(p[k] for p in s.points), 2) for k in range(3)] for f in (min, max))

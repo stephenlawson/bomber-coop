@@ -20,6 +20,7 @@ var _ground_material: ShaderMaterial
 var _clouds: Array[MeshInstance3D] = []
 var _to_sun := Vector3(-0.62, 0.50, -0.42).normalized()
 var _ready_to_draw := false
+var _pinned: Array[Array] = []       # node, x, z, height
 
 
 func _ready() -> void:
@@ -89,6 +90,19 @@ func _make_ground() -> void:
 	_ground_material.shader = preload("res://shaders/ground.gdshader")
 	_ground_material.set_shader_parameter("noise", Materials.noise())
 	_ground_material.set_shader_parameter("haze", HAZE)
+	_ground_material.set_shader_parameter("sun_dir", _to_sun)
+	_ground_material.set_shader_parameter("isles", Land.ISLES)
+	var paved := PackedVector4Array()
+	var kinds := PackedFloat32Array()
+	for strip: Array in Land.strips():
+		paved.append(Vector4(strip[0], strip[1], strip[2], strip[3]))
+		kinds.append(strip[4])
+	_ground_material.set_shader_parameter("strip_count", paved.size())
+	paved.resize(48)
+	kinds.resize(48)
+	_ground_material.set_shader_parameter("strips", paved)
+	_ground_material.set_shader_parameter("strip_kinds", kinds)
+	_ground_material.set_shader_parameter("bases", [Vector4(330, 0, 420, 1400), Vector4(Land.TARGET.x, Land.TARGET.y + 80.0, 480, 420)])
 	_ground = _flat(220000.0, 96, _ground_material)
 
 
@@ -117,16 +131,45 @@ func _flat(size: float, cuts: int, mat: Material) -> MeshInstance3D:
 	return node
 
 
+## Burnt ground where bombs fell: x, z, size.
+func show_craters(list: PackedVector3Array) -> void:
+	if not _ready_to_draw:
+		return
+	var out := list.duplicate()
+	_ground_material.set_shader_parameter("crater_count", mini(list.size(), 32))
+	out.resize(32)
+	_ground_material.set_shader_parameter("craters", out)
+
+
+## Keeps something in one spot of the world, however far the plane flies.
+func pin(node: Node3D, x: float, z: float, up := 0.0) -> void:
+	_pinned.append([node, x, z, up])
+	add_child(node)
+
+
 static func wrapped(s: FlightState, size: float) -> Vector2:
 	return Vector2(fposmod(s.x, size), fposmod(s.z, size))
 
 
 func show_from(s: FlightState) -> void:
 	basis = s.basis().inverse()
+	for i in range(_pinned.size() - 1, -1, -1):
+		var row: Array = _pinned[i]
+		if is_instance_valid(row[0]):
+			row[0].position = Vector3(row[1] - s.x, row[3] - s.altitude, row[2] - s.z)
+		else:
+			_pinned.remove_at(i)
 	if not _ready_to_draw:
 		return
 	_environment.sky_rotation = basis.get_euler()
 	_ground.position.y = -s.altitude
+	_ground_material.set_shader_parameter("place", Vector3(s.x, s.altitude, s.z))
+	# Near the ground, shadows have to reach the buildings.
+	var low := 1.0 - clampf((s.altitude - 30.0) / 120.0, 0.0, 1.0)
+	_sun.directional_shadow_max_distance = lerpf(45.0, 220.0, low)
+	_sun.directional_shadow_split_1 = lerpf(0.10, 0.025, low)
+	_sun.directional_shadow_split_2 = lerpf(0.25, 0.09, low)
+	_sun.directional_shadow_split_3 = lerpf(0.5, 0.33, low)
 	_ground_material.set_shader_parameter("field_base",
 		Vector2i(floori(s.x / FIELD), floori(s.z / FIELD)))
 	_ground_material.set_shader_parameter("field_frac", wrapped(s, FIELD) / FIELD)

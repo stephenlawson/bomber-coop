@@ -435,7 +435,7 @@ func _add_gauge(key: String, at: Vector3, radius: float, tilt: Basis, still := 0
 func update_gauges(s: FlightState) -> void:
 	if _gauges.is_empty():
 		return
-	var climb := s.speed * sin(s.pitch)
+	var climb := FlightModel.climb_rate(s)
 	_set_gauge("speed", "value", s.speed * 2.237 / 300.0)
 	_set_gauge("altitude", "value", s.altitude * 3.2808 / 30000.0)
 	_set_gauge("heading", "value", fposmod(s.heading / TAU + 0.5, 1.0))

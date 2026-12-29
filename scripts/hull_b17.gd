@@ -23,6 +23,7 @@ const WAIST_GUN := Vector3(0.70, 0.30, 1.78)
 
 var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
 var _controls: Dictionary = {}     # wheels and throttles
+var _horizons: Array[MeshInstance3D] = []
 var _engine_health := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 
 
@@ -171,9 +172,9 @@ func _add_cockpit() -> void:
 				_needles[key] = [part, _points_at(part, i)]
 		if key.ends_with("Wheel") or key.begins_with("QuadrantPower"):
 			_controls[key] = part
-	# The painted horizons cannot move, so working ones go on top.
-	for x: float in [-0.451, 0.451]:
-		_add_gauge("horizon", deck.position + Vector3(x, 1.0, -0.858), 0.047, Basis.IDENTITY)
+		if key.ends_with("_HORIZON"):
+			part.set_surface_override_material(0, part.mesh.surface_get_material(0).duplicate())
+			_horizons.append(part)
 
 
 ## Which way a needle was drawn, clockwise from the top.
@@ -188,8 +189,12 @@ func _points_at(part: MeshInstance3D, surface: int) -> float:
 func update_gauges(s: FlightState) -> void:
 	super(s)
 	var feet := s.altitude * 3.2808
-	var climb := s.speed * sin(s.pitch) * 196.85      # feet per minute
+	var climb := FlightModel.climb_rate(s) * 196.85      # feet per minute
 	var half := deg_to_rad(150.0)                     # most scales start at the lower left
+	for disc in _horizons:
+		disc.rotation.z = s.bank
+		# Its picture slides past the little gold airplane.
+		(disc.get_surface_override_material(0) as StandardMaterial3D).uv1_offset.y = clampf(-s.pitch * 0.12, -0.047, 0.047)
 	for key: String in _needles:
 		var angle: float
 		var engine := int(key.substr(6, 1)) - 1 if key.begins_with("Engine") else -1
@@ -197,7 +202,8 @@ func update_gauges(s: FlightState) -> void:
 		match key.get_slice("_", 1):
 			"AIRSPEED": angle = lerpf(-half, half, clampf(s.speed * 2.237 / 400.0, 0.0, 1.0))
 			"ALTITUDE": angle = fposmod(feet / 10000.0, 1.0) * TAU
-			"CLIMB": angle = lerpf(-half, half, clampf(climb / 2000.0, 0.0, 1.0))
+			"ALTITUDE10K": angle = fposmod(feet / 100000.0, 1.0) * TAU
+			"CLIMB": angle = -PI * 0.5 + half * clampf(climb / 2000.0, -1.0, 1.0)
 			"HEADING": angle = s.heading
 			"TURN": angle = clampf(s.bank, -1.2, 1.2)
 			"RPM": angle = lerpf(-half, half, (0.20 + 0.45 * s.throttle) * signf(running))

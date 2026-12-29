@@ -1,6 +1,9 @@
 extends Node
 ## Takes screenshots from fixed spots, for checking the look by eye.
 ##   --shots=folder            every view below
+##   --look="x,y,z,yaw,pitch,fov x,y,..."   views from anywhere, in meters and
+##                             degrees (yaw 0 looks forward, 90 left), saved as look0, look1...
+##   --place=x,z,height,heading,pitch,gear   holds the plane there; height 0 is on its wheels
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
 
@@ -124,7 +127,14 @@ func _run() -> void:
 		people.append(person)
 	if only.contains("fight"):
 		_stage()
-	for view: Array in (VIEWS_B17 if b17 else VIEWS_B29):
+	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
+	if Args.has("look"):
+		views.clear()
+		only = ""
+		for spec in Args.text("look").split(" ", false):
+			var n := spec.split_floats(",")
+			views.append(["look%d" % views.size(), Vector3(n[0], n[1], n[2]), deg_to_rad(n[3]), deg_to_rad(n[4]), 0.0, n[5] if n.size() > 5 else 60.0])
+	for view: Array in views:
 		if only != "" and not view[0] in only.split(","):
 			continue
 		state.bank = view[4]
@@ -132,17 +142,33 @@ func _run() -> void:
 		var wait := Time.get_ticks_msec() + 450
 		while Time.get_ticks_msec() < wait:
 			state.bank = view[4]
+			_hold(state)
 			await get_tree().process_frame
 			for person in people:
 				var pose: Array = person.get_meta("pose")
 				person.visible = view[0].begins_with("crew")
 				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2] == "crawl", 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
-			camera.fov = 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
+			camera.fov = view[5] if view.size() > 5 else 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
 			camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+## Keeps the plane at the place asked for.
+func _hold(state: FlightState) -> void:
+	if not Args.has("place"):
+		return
+	var n := Args.text("place").split_floats(",")
+	state.x = n[0]
+	state.z = n[1]
+	state.heading = deg_to_rad(n[3])
+	state.pitch = deg_to_rad(n[4])
+	state.gear = n[5] if n.size() > 5 else 1.0
+	state.lever = state.gear
+	state.speed = 0.0 if n[2] == 0.0 else 75.0
+	state.altitude = n[2] if n[2] > 0.0 else FlightModel.rest_height(state)
 
 
 ## Fighters that hang still beside the plane, and some damage, to look at.

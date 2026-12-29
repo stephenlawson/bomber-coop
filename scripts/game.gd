@@ -305,7 +305,7 @@ func send_flight(data: PackedFloat64Array, sent_at: float, epoch: int) -> void:
 func flight_update(data: PackedFloat64Array, sent_at: float, epoch: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(false, func() -> void:
-		if sender == flying_id() and data.size() == 10:
+		if sender == flying_id() and data.size() == FlightState.SIZE:
 			flight.receive_update(data, sent_at, epoch))
 
 

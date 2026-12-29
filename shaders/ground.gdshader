@@ -1,6 +1,6 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled, cull_back;
-// Countryside seen from the air. The mesh is always centered on the plane. The
+render_mode fog_disabled, ambient_light_disabled, cull_back;
+// Countryside, sea and airfields, from the air or standing on them. The mesh is always centered on the plane. The
 // offsets below say which part of the world that is, and are worked out in
 // 64-bit on the CPU so the ground never shimmers however far you fly.
 
@@ -12,6 +12,17 @@ uniform vec2 cloud_offset;  // position modulo 16384 m, moved along the sun ray
 uniform vec3 haze : source_color = vec3(0.62, 0.70, 0.78);
 uniform float cloud_cover = 0.53;
 uniform sampler2D noise : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+
+// Where the plane is, from the middle of the home runway: x, height, z.
+uniform vec3 place;
+uniform vec3 sun_dir = vec3(0.4, 0.5, 0.3);
+uniform vec3 isles[3];        // the same as in scripts/land.gd
+uniform int strip_count = 0;
+uniform vec4 strips[48];      // paved: middle x and z, half width, half length
+uniform float strip_kinds[48];
+uniform vec4 bases[2];        // where the strips are: middle x and z, half width, half length
+uniform int crater_count = 0;
+uniform vec3 craters[32];     // x, z, size
 
 const float FIELD = 340.0;
 varying vec2 flat_pos;
@@ -34,7 +45,28 @@ vec3 rand3(ivec2 c) {
 	return vec3(float(h & 0xffffu), float(k & 0xffffu), float(m & 0xffffu)) / 65535.0;
 }
 
+// How far inland a place is, in meters. Below zero is sea. Matches land.gd.
+float inland(vec2 p) {
+	vec2 q = p - vec2(600.0, 0.0);
+	float a = atan(q.y, q.x);
+	float d = 4600.0 + 500.0 * sin(2.0 * a + 0.6) + 300.0 * sin(3.0 * a + 2.0) + 150.0 * sin(7.0 * a) - length(q);
+	for (int i = 0; i < 3; i++) {
+		q = p - isles[i].xy;
+		a = atan(q.y, q.x);
+		d = max(d, isles[i].z * (1.0 + 0.22 * sin(2.0 * a + float(i) * 1.7) + 0.10 * sin(5.0 * a + float(i) * 3.1)) - length(q));
+	}
+	return max(d, -29500.0 + 1500.0 * sin(p.x / 7000.0 + 1.0) + 500.0 * sin(p.x / 2100.0) - p.y);
+}
+
+// The sun lights everything evenly, except where something casts a shadow.
+void light() {
+	if (LIGHT_IS_DIRECTIONAL) {
+		DIFFUSE_LIGHT += vec3(mix(0.40, 1.0, ATTENUATION));
+	}
+}
+
 void fragment() {
+	vec2 world = flat_pos + place.xz;
 	float dist = length(view_pos);
 	float footprint = max(length(dFdx(flat_pos)), length(dFdy(flat_pos)));
 
@@ -46,6 +78,12 @@ void fragment() {
 	float n_fine = texture(noise, near_uv * 16.0).r;
 
 	// Irregular fields: warped cells with a boxy distance.
+	// Close up, grass and gravel.
+	float n_close = texture(noise, near_uv * 128.0).r;
+	float n_blade = texture(noise, near_uv.yx * 700.0).r;
+	float close = 1.0 - smoothstep(0.03, 0.35, footprint);
+	float mid_close = 1.0 - smoothstep(0.3, 3.0, footprint);
+
 	vec2 warp = (vec2(texture(noise, far_uv * 8.0).r, texture(noise, far_uv.yx * 8.0 + 0.5).r) - 0.5) * 1.5;
 	vec2 p = flat_pos / FIELD + field_frac + warp;
 	ivec2 cell = ivec2(floor(p));
@@ -80,14 +118,125 @@ void fragment() {
 	color = mix(color, vec3(0.026, 0.044, 0.020) * mix(0.6, 1.5, n_fine), wood);
 
 	// Rivers follow the middle line of the broad noise.
-	float river = abs(n_far - 0.5 + (n_mid - 0.5) * 0.07);
+	float river = world.y > -27000.0 ? 1.0 : abs(n_far - 0.5 + (n_mid - 0.5) * 0.07);
+	river += 1.0 - smoothstep(1200.0, 1500.0, length(world - bases[1].xy));
 	float water = 1.0 - smoothstep(0.0022, 0.0034 + footprint * 0.00001, river);
 	color = mix(color, vec3(0.062, 0.092, 0.110), water);
+
+	float shore = inland(world) + (n_near - 0.5) * 130.0 + (n_fine - 0.5) * 34.0;
+	// The islands are scrub, not farmland.
+	if (world.y > -27000.0) {
+		vec3 scrub = mix(vec3(0.075, 0.120, 0.038), vec3(0.150, 0.168, 0.070), smoothstep(0.40, 0.62, n_near * 0.6 + n_fine * 0.4));
+		scrub = mix(scrub, vec3(0.028, 0.055, 0.022) * mix(0.6, 1.5, n_fine), smoothstep(0.50, 0.58, n_mid * 0.35 + n_near * 0.45 + n_fine * 0.20));
+		color = scrub;
+	}
+	float grain = mix(1.0, mix(0.62, 1.38, n_close), mid_close) * mix(1.0, mix(0.55, 1.45, n_blade), close);
+	color *= grain;
+
+	// Airfields and factories.
+	float hard = 0.0;
+	for (int b = 0; b < 2; b++) {
+		vec2 away = abs(world - bases[b].xy) - bases[b].zw;
+		if (max(away.x, away.y) > 300.0) {
+			continue;
+		}
+		// Mown grass and bare ground around them.
+		float near_base = 1.0 - smoothstep(-60.0, 200.0, max(away.x, away.y) + (n_near - 0.5) * 260.0);
+		vec3 mown = b == 0 ? vec3(0.125, 0.155, 0.060) : vec3(0.150, 0.138, 0.095);
+		mown = mix(mown, vec3(0.255, 0.225, 0.160), smoothstep(0.52, 0.70, n_fine * 0.55 + n_near * 0.45)) * grain;
+		color = mix(color, mown, near_base);
+		for (int i = 0; i < strip_count; i++) {
+			vec2 at = world - strips[i].xy;
+			vec2 q = abs(at) - strips[i].zw;
+			float edge = max(q.x, q.y);
+			int kind = int(strip_kinds[i] + 0.5);
+			float reach = kind == 0 ? 9.0 : 2.5;
+			if (edge > reach + footprint * 2.0 + 3.0) {
+				continue;
+			}
+			float ragged = (kind <= 1 ? 2.4 : 0.8) * (n_close - 0.5) + (kind == 1 ? 3.0 * (n_fine - 0.5) : 0.0);
+			float on = 1.0 - smoothstep(-0.10 - footprint * 0.7, 0.10 + footprint * 0.7, edge + ragged * (kind == 0 ? 0.15 : 1.0));
+			float around = 1.0 - smoothstep(0.0, reach, edge + ragged);
+			vec3 paved = vec3(0.110, 0.108, 0.104);
+			if (kind == 0) {
+				paved *= mix(0.80, 1.22, n_fine) * mix(0.86, 1.12, n_near);
+				// Seams of tar between the lanes, and cracks.
+				float lane = abs(mod(at.x + 4.0, 8.0) - 4.0);
+				paved *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.10 + footprint, lane)) * mid_close;
+				float crack = abs(texture(noise, near_uv * 37.0).r - 0.5);
+				paved *= 1.0 - 0.45 * (1.0 - smoothstep(0.003, 0.010, crack)) * mid_close;
+				// Black rubber where the wheels come down.
+				float along = strips[i].w - abs(at.y);
+				float tires = exp(-pow((abs(at.x) - 4.3) / 2.6, 2.0)) * smoothstep(60.0, 260.0, along) * (1.0 - smoothstep(420.0, 800.0, along));
+				paved *= 1.0 - 0.50 * tires * mix(0.6, 1.2, texture(noise, vec2(at.x * 0.09, at.y * 0.002)).r);
+				// Worn white paint: a dashed middle line and bars at the ends.
+				float px = footprint * 0.7 + 0.03;
+				float dash = (1.0 - smoothstep(0.45, 0.45 + px, abs(at.x))) * step(0.42, fract(at.y / 60.0)) * step(110.0, along);
+				float bars = step(20.0, along) * step(along, 66.0) * (1.0 - smoothstep(1.0, 1.0 + px, abs(mod(abs(at.x), 5.0) - 2.5))) * step(abs(at.x), 27.5);
+				paved = mix(paved, vec3(0.46, 0.45, 0.42) * mix(0.8, 1.1, n_fine), clamp(dash + bars, 0.0, 1.0) * mix(0.55, 0.95, n_close) * step(edge, -1.0));
+			} else if (kind == 1) {
+				paved = vec3(0.330, 0.300, 0.235) * mix(0.80, 1.20, n_fine) * mix(0.75, 1.25, n_close);
+			} else if (kind == 2) {
+				paved = vec3(0.215, 0.208, 0.190) * mix(0.75, 1.2, n_fine) * mix(0.85, 1.12, n_near);
+				vec2 joint = abs(mod(at, 12.0) - 6.0);
+				paved *= 1.0 - 0.30 * (1.0 - smoothstep(0.08, 0.14 + footprint, min(joint.x, joint.y))) * (1.0 - smoothstep(0.5, 4.0, footprint));
+			} else if (kind == 3) {
+				paved = vec3(0.155, 0.142, 0.120) * mix(0.8, 1.2, n_fine);
+			} else {
+				float rail = 1.0 - smoothstep(0.07, 0.10 + footprint * 0.5, abs(abs(at.x) - 0.6));
+				float tie = step(0.5, fract(at.y / 1.3)) * step(abs(at.x), 1.25) * mid_close;
+				paved = mix(vec3(0.150, 0.130, 0.110) * mix(0.7, 1.3, n_close), vec3(0.060, 0.045, 0.032), tie * 0.8);
+				paved = mix(paved, vec3(0.30, 0.28, 0.27), rail * (1.0 - smoothstep(0.3, 1.5, footprint)));
+			}
+			vec3 dirt = vec3(0.265, 0.235, 0.175) * mix(0.75, 1.2, n_close);
+			color = mix(color, dirt, around * (kind == 4 ? 0.3 : 0.75) * (1.0 - hard));
+			color = mix(color, paved, on);
+			hard = max(hard, on);
+		}
+	}
+
+	// The sea, with a beach where it meets the land.
+	float px = footprint * 0.6;
+	float sand = 1.0 - smoothstep(20.0, 46.0 + px, shore);
+	color = mix(color, vec3(0.420, 0.360, 0.250) * mix(0.82, 1.12, n_fine) * grain, sand * (1.0 - hard));
+	float sea = (1.0 - smoothstep(-2.0 - px, 2.0 + px, shore)) * (1.0 - hard);
+	if (sea > 0.0) {
+		float deep = smoothstep(0.0, 520.0, -shore);
+		vec3 wet = mix(vec3(0.085, 0.190, 0.180), vec3(0.018, 0.052, 0.082), sqrt(deep));
+		vec2 w1 = texture(noise, (world + vec2(TIME * 1.6, TIME * 0.9)) / 410.0).rg;
+		float a1 = texture(noise, near_uv * 9.0 + vec2(TIME * 0.0021, -TIME * 0.0013)).r - texture(noise, near_uv * 9.0 + vec2(TIME * 0.0021, 0.004 - TIME * 0.0013)).r;
+		float a2 = texture(noise, near_uv.yx * 31.0 - vec2(TIME * 0.006, TIME * 0.0043)).r - texture(noise, near_uv.yx * 31.0 - vec2(TIME * 0.006, TIME * 0.0043 + 0.006)).r;
+		float calm = 1.0 - smoothstep(4.0, 60.0, footprint);
+		vec3 wave = normalize(vec3((a1 * 1.4 + a2 * 0.9) * calm, 1.0, (a2 * 1.2 - a1 * 0.8) * calm));
+		vec3 look = normalize(vec3(flat_pos.x, -place.y, flat_pos.y));
+		float fresnel = 0.03 + 0.97 * pow(1.0 - clamp(-dot(look, wave), 0.0, 1.0), 5.0);
+		wet = mix(wet, haze * vec3(0.30, 0.34, 0.40), min(fresnel, 0.85));
+		// The path of light under the sun, wide because of the waves.
+		float glint = max(dot(reflect(look, wave), normalize(sun_dir)), 0.0);
+		wet += vec3(1.0, 0.93, 0.80) * (pow(glint, 60.0) * 0.10 + pow(glint, 500.0) * 0.8 * calm);
+		wet *= mix(0.92, 1.08, w1.r);
+		// Surf, rolling in.
+		float surf = smoothstep(0.55, 0.95, sin(shore * 0.16 + TIME * 0.55 + n_fine * 9.0)) * smoothstep(-60.0, -4.0, shore);
+		surf = max(surf, smoothstep(-9.0, 0.0, shore) * mix(0.5, 1.0, n_fine));
+		wet = mix(wet, vec3(0.42, 0.44, 0.44), surf * 0.8);
+		// A few white tops, further out.
+		wet = mix(wet, vec3(0.34, 0.37, 0.39), smoothstep(0.66, 0.74, n_close * 0.5 + n_fine * 0.5) * 0.5 * (1.0 - smoothstep(0.4, 3.0, footprint)));
+		color = mix(color, wet, sea);
+	}
+
+	for (int i = 0; i < crater_count; i++) {
+		float r2 = length(world - craters[i].xy) / craters[i].z;
+		if (r2 < 2.6) {
+			float scorch = 1.0 - smoothstep(0.7, 2.4, r2 + (n_fine - 0.5) * 1.6);
+			color = mix(color, vec3(0.035, 0.030, 0.026), scorch * 0.85 * (1.0 - sea));
+			color = mix(color, vec3(0.22, 0.17, 0.12), smoothstep(0.55, 0.75, r2) * (1.0 - smoothstep(0.85, 1.05, r2)) * 0.6 * (1.0 - sea));
+		}
+	}
 
 	color *= mix(0.82, 1.16, n_near) * mix(0.90, 1.10, n_fine);
 	// Gentle hills, shaded from the slope of the same noise.
 	float slope = texture(noise, far_uv * 4.0 + vec2(0.006, 0.004)).r - n_mid;
-	color *= clamp(1.0 + slope * 2.6, 0.6, 1.4);
+	color *= mix(clamp(1.0 + slope * 2.6, 0.6, 1.4), 1.0, max(sea, hard));
 
 	vec2 cloud_uv = (flat_pos + cloud_offset) / 16384.0;
 	float c = texture(noise, cloud_uv).r * 0.62 + texture(noise, cloud_uv * 4.0).r * 0.38;
@@ -96,4 +245,5 @@ void fragment() {
 	color *= 2.5;
 	float air = 1.0 - exp(-dist / 26000.0);
 	ALBEDO = mix(color, haze, clamp(air, 0.0, 1.0));
+	SPECULAR = 0.0;
 }

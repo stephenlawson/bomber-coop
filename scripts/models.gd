@@ -19,7 +19,7 @@ static func texture(title: String) -> Texture2D:
 static func material(title: String) -> Material:
 	if _materials.has(title):
 		return _materials[title]
-	if title.begins_with("turret_"):
+	if title.begins_with("turret_") or title.begins_with("gear_") and texture(title + "_color") == null and title not in ["gear_lens"]:
 		return material("b29_parts")
 	var glass := texture(title + "_glass")
 	var out: Material
