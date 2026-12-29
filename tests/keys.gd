@@ -3,6 +3,8 @@ extends Node
 ##   godot --headless --path . -- --solo --keys [--plane=b17]
 ##   ... --keys=seats --plane=b17    walks to every gun in the B-17 and works it
 ##   ... --ai --keys=crew             takes seats from the AI crew, at the seat and from the list
+##   ... --ai --keys=turrets          who gets which of the B-29's turrets, and Q to pick one
+##   ... --plane=b17 --keys=own      the hand guns can hit our own wings, engines and tail
 ##   ... --keys=tracers --fighters=0 swings every gun while firing, and measures the tracers
 
 var game: Node
@@ -56,6 +58,142 @@ func _until(code: Key, done: Callable, limit: float) -> bool:
 	return done.call()
 
 
+## The B-29's turrets go round the crew like in the real one.
+func _turrets() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var hull: Hull = game.hull
+	var all := ["bombardier", "top", "left", "right", "tail"]
+	_check(hull.who_aims(all) == {"lower_front": "bombardier", "upper_front": "bombardier", "left_gun": "left", "lower_back": "left", "right_gun": "right", "tail": "tail", "upper_back": "top"},
+		"with nobody shooting, everyone has their own: %s" % hull.who_aims(all))
+	_check(hull.who_aims(all, ["top"]).upper_front == "top", "the top gunner gets the front top turret while the bombardier does not shoot")
+	_check(hull.who_aims(all, ["top", "bombardier"]).upper_front == "bombardier", "the bombardier has first call on it")
+	_check(hull.who_aims(all, ["top", "bombardier"], {"top": 2}).upper_front == "top", "unless the top gunner picked just that one")
+	_check(hull.who_aims(all, ["top", "bombardier"], {"top": 2, "bombardier": 2}).upper_front == "bombardier", "and the bombardier did not")
+	_check(hull.who_aims(all, ["right", "left"], {"right": 2}).lower_back == "right", "a side gunner who picks the rear belly turret gets it")
+	_check(hull.who_aims(["top", "left", "right"]).lower_front == "left" and hull.who_aims(["top", "left", "right"]).tail == "left", "the side gunners cover for an empty nose and tail")
+	_check(not hull.who_aims(["top"]).has("tail") and not hull.who_aims(["bombardier", "left"]).has("upper_back"), "nobody else can use the tail guns or the rear top turret")
+	await _tap(KEY_Q)
+	_check(me.pick == 0, "Q does nothing on your feet")
+	await _tap(KEY_C)
+	await _tap((KEY_1 + hull.stations.keys().find("top")) as Key)
+	_check(me.station == "top", "sit as top gunner")
+	var said: Array[String] = []
+	for i in 3:
+		said.append(game._guns(me).strip_edges())
+		await _tap(KEY_Q)
+	_check(me.pick == 0 and said[1].contains("rear top turret only") and said[2].contains("front top turret") and not said[2].contains("rear"), "Q goes round: %s" % " / ".join(said))
+	await _tap(KEY_Q)
+	me.look_yaw = PI - 0.9
+	me.look_pitch = 0.5
+	await _wait(1.0)
+	_check(game.combat.aims.get("upper_back") == "top" and game.combat.aims.get("upper_front") != "top", "picking the rear one lets go of the front one")
+	_check(absf(angle_difference(hull._aimed("upper_back").x, PI - 0.9)) < 0.1, "and the rear one follows my eyes")
+	# What the others are told.
+	var twin := CrewMember.new()
+	game.add_child(twin)
+	twin.setup(77, "Twin", false, hull)
+	twin.set_station("top")
+	for state: Array in [[true, false, 2], [false, true, 0], [true, true, 4], [false, false, 1]]:
+		me.firing = state[0]
+		me.ducked = state[1]
+		me.pick = state[2]
+		var data := me.pack()
+		me.firing = false
+		me.ducked = false
+		twin._buffer.clear()
+		twin.receive_update(data, Net.now() - 1.0)
+		twin.receive_update(data, Net.now())
+		await _wait(0.1)
+		twin.update_shown(0.016)
+		_check([twin.firing, twin.ducked, twin.pick] == state, "others see trigger %s, head down %s, turret %d" % state)
+	twin.queue_free()
+	me.pick = 1
+	await _tap(KEY_E)
+	_check(me.pick == 0, "getting up lets go of the choice")
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
+
+
+## Nothing keeps the B-17's side guns off their own plane.
+func _own_plane() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var hull: Hull = game.hull
+	var c: Combat = game.combat
+	for station: String in ["left", "right"]:
+		game.ask_for_seat.rpc_id(1, station)
+		await _wait(0.4)
+		var seat: Dictionary = hull.stations[station]
+		var gun: Vector3 = hull.turrets[station + "_gun"].at
+		# What the gunner can reach of our own plane, and where.
+		var found := {}
+		var open := 0
+		for i in 40:
+			for k in 30:
+				me.look_yaw = seat.face + lerpf(-seat.turns, seat.turns, i / 39.0)
+				me.look_pitch = lerpf(seat.down, seat.up, k / 29.0)
+				var asked := Vector2(me.look_yaw, me.look_pitch)
+				me.limit_look()
+				if Vector2(angle_difference(me.look_yaw, asked.x), me.look_pitch - asked.y).length() > 0.001:
+					continue
+				var way := -Basis.from_euler(Vector3(asked.y, asked.x, 0)).z
+				var struck := hull.own_hit(gun + way * 1.02, gun + way * 45.0)
+				if struck.is_empty():
+					open += 1
+				else:
+					found.get_or_add(struck.part, []).append(asked)
+		var sizes := {}
+		for part: String in found:
+			sizes[part] = found[part].size()
+		print("      ", station, " reaches ", sizes, " and open sky ", open)
+		var wing := station + " wing"
+		_check(found.has(wing) and found.has("tail"), "%s: the gun swings onto the wing and the tail" % station)
+		_check(found.keys().any(func(p: String) -> bool: return p.begins_with("engine")), "%s: and onto an engine" % station)
+		_check(not found.has("body"), "%s: but not back into the cabin" % station)
+		for part: String in found:
+			var spot: Vector2 = found[part][found[part].size() / 2]
+			me.look_yaw = spot.x
+			me.look_pitch = spot.y
+			await _wait(0.2)
+			_check(not hull.may_point(station, spot), "%s: an AI gunner would hold fire at the %s" % [station, part])
+			var before := [c.torn.duplicate(), c.engines.duplicate(), c.own_hits]
+			_trigger(true)
+			await _wait(0.8)
+			_trigger(false)
+			await _wait(0.1)
+			var hurt: float = before[1][int(part.trim_prefix("engine"))] - c.engines[int(part.trim_prefix("engine"))] if part.begins_with("engine") else 0.0
+			if part in Combat.SURFACES:
+				hurt = c.torn[Combat.SURFACES.find(part)] - before[0][Combat.SURFACES.find(part)]
+			_check(hurt > 0.03 and c.own_hits > before[2] + 1, "%s: shooting the %s hurts it by %.0f%% with %d rounds" % [station, part, hurt * 100.0, c.own_hits - before[2]])
+		me.look_yaw = seat.face
+		me.look_pitch = 0.3
+		await _wait(0.2)
+		var clean := c.own_hits
+		_trigger(true)
+		await _wait(0.8)
+		_trigger(false)
+		_check(c.own_hits == clean, "%s: straight out of the window hits nothing of ours" % station)
+		game.ask_for_seat.rpc_id(1, "")
+		await _wait(0.3)
+	c._shot_self(me.get_multiplayer_authority(), "left wing", Vector3.ZERO)
+	var total := c.own_hits
+	c._shot_self(1, "left wing", Vector3(-5, 0, -4))
+	_check(c.own_hits == total, "someone who is not at a loose gun cannot report such a hit")
+	# How a torn plane flies.
+	var s := FlightState.new()
+	s.altitude = 2000.0
+	s.speed = 85.0
+	s.throttle = 0.9
+	var whole := s.copy()
+	for i in 600:
+		FlightModel.step(s, Vector2.ZERO, 0.0, 1.0 / 60.0, PackedFloat32Array(), PackedFloat32Array(), 0.0, 0.0, Vector3(1, 0, 0))
+		FlightModel.step(whole, Vector2.ZERO, 0.0, 1.0 / 60.0)
+	_check(s.bank < deg_to_rad(-2.0) and s.speed < whole.speed - 1.5 and absf(whole.bank) < 0.001, "a torn left wing drops %.1f degrees and costs %.0f mph" % [rad_to_deg(-s.bank), (whole.speed - s.speed) * 2.237])
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
+
+
 ## Taking over from the AI crew.
 func _swap_seats() -> void:
 	await _wait(0.5)
@@ -100,6 +238,12 @@ func _run() -> void:
 		return
 	if Args.text("keys") == "seats":
 		await _all_the_guns()
+		return
+	if Args.text("keys") == "turrets":
+		await _turrets()
+		return
+	if Args.text("keys") == "own":
+		await _own_plane()
 		return
 	if Args.text("keys") == "crew":
 		await _swap_seats()
@@ -375,7 +519,7 @@ func _work(station: String, me: CrewMember) -> void:
 		me.limit_look()
 		await get_tree().process_frame
 		for turret: String in hull.turrets:
-			if hull._hits_self(hull.turrets[turret].at, hull.barrel(turret, 0).basis):
+			if not hull.turrets[turret].get("loose", false) and hull._hits_self(hull.turrets[turret].at, hull.barrel(turret, 0).basis):
 				at_itself[turret] = "%.2f %.2f" % [hull._aimed(turret).x, hull._aimed(turret).y]
 		var now := hull._aimed(key)
 		turned = Vector2(maxf(turned.x, absf(angle_difference(before.x, now.x))), maxf(turned.y, absf(now.y - before.y)))
@@ -386,7 +530,7 @@ func _work(station: String, me: CrewMember) -> void:
 			var wall := hull.skin(eyes.z, atan2(eyes.x, eyes.y - middle))
 			if Vector2(eyes.x, eyes.y - middle).length() > Vector2(wall.x, wall.y - middle).length() - 0.10:
 				too_close[station] = eyes
-	_check(at_itself.is_empty(), "no gun ever points at its own plane %s" % at_itself)
+	_check(at_itself.is_empty(), "no gun with a cutoff ever points at its own plane %s" % at_itself)
 	_check(too_close.is_empty(), "the head stays clear of the skin %s" % too_close)
 	_check(turned.x > 0.4 and turned.y > 0.3, "the guns follow, %.2f across and %.2f up or down" % [turned.x, turned.y])
 	if station in ["left", "right"]:
@@ -547,7 +691,9 @@ func _tracers() -> void:
 		if not seat.has("turrets"):
 			continue
 		game.ask_for_seat.rpc_id(1, station)
-		me.look_yaw = seat.get("face", 0.0)
+		# A turret that turns all the way round starts beside its own fin, not behind it.
+		var face: float = seat.get("face", 0.0) + (0.6 if seat.turns == INF else 0.0)
+		me.look_yaw = face
 		me.look_pitch = -0.3 if seat.get("up", 0.0) <= 0.0 else 0.15
 		await _wait(1.2)
 		shots.clear()
@@ -558,7 +704,7 @@ func _tracers() -> void:
 		var glowing := 0
 		_trigger(true)
 		for i in 180:
-			me.look_yaw = seat.get("face", 0.0) + sin(i / 60.0 * 2.2) * reach
+			me.look_yaw = face + sin(i / 60.0 * 2.2) * reach
 			await get_tree().physics_frame
 			var view := (game.combat._plane as Basis) * me.eye_transform().basis
 			for k in shots.count():
@@ -568,7 +714,7 @@ func _tracers() -> void:
 					if first < 0.0:
 						first = i / 60.0
 					# Where the sight was when it left.
-					var past: float = me.look_yaw - (seat.get("face", 0.0) + sin((i / 60.0 - late) * 2.2) * reach)
+					var past: float = me.look_yaw - (face + sin((i / 60.0 - late) * 2.2) * reach)
 					worst = maxf(worst, shots._speed[k].rotated(view.y.normalized(), past).angle_to(-view.z))
 		_trigger(false)
 		_check(first >= 0.0 and first < 0.1, "%s: the first tracer shows after %.2f s" % [station, first])

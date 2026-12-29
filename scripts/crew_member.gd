@@ -25,6 +25,7 @@ var wish := Vector2.ZERO  # x right, y forward
 var hurrying := false
 var firing := false        # holding the trigger
 var ducked := false        # keeps their head down
+var pick := 0              # which of the seat's turrets they chose, counting from 1. 0 is all of them
 var fell_count := 0
 var down := false          # passed out, on the floor
 var dressed := false       # wears a bandage
@@ -99,7 +100,7 @@ func glide(to: Vector3) -> void:
 
 
 func pack() -> PackedFloat32Array:
-	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, (1.0 if firing else 0.0) + (2.0 if ducked else 0.0)])
+	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, (1.0 if firing else 0.0) + (2.0 if ducked else 0.0) + 4.0 * pick])
 
 
 func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
@@ -169,6 +170,7 @@ func set_station(which: String) -> void:
 	seated = which != ""
 	firing = false
 	ducked = false
+	pick = 0
 	if puppet:
 		look_pitch = 0.0
 		if seated:
@@ -264,7 +266,8 @@ func update_shown(delta: float) -> void:
 		look_yaw = lerp_angle(a[3], b[3], w)
 		look_pitch = lerpf(a[4], b[4], w)
 		firing = int(b[5]) % 2 == 1
-		ducked = int(b[5]) >= 2
+		ducked = int(b[5]) & 2 != 0
+		pick = int(b[5]) >> 2
 	if not puppet:
 		position = _shown
 	if _avatar:

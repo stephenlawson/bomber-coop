@@ -58,6 +58,14 @@ float inland(vec2 p) {
 	return max(d, -29500.0 + 1500.0 * sin(p.x / 7000.0 + 1.0) + 500.0 * sin(p.x / 2100.0) - p.y);
 }
 
+// How much of a pixel lies within a stripe. d: how far from its middle, wide: how
+// much ground the pixel covers in that direction. Far off the stripe fades, but
+// it never gets wider.
+float stripe(float d, float half_wide, float wide) {
+	wide = max(wide, 0.02);
+	return clamp((min(d + wide * 0.5, half_wide) - max(d - wide * 0.5, -half_wide)) / wide, 0.0, 1.0);
+}
+
 // The sun lights everything evenly, except where something casts a shadow.
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
@@ -69,6 +77,8 @@ void fragment() {
 	vec2 world = flat_pos + place.xz;
 	float dist = length(view_pos);
 	float footprint = max(length(dFdx(flat_pos)), length(dFdy(flat_pos)));
+	// The same, across and along. Seen from low down, a pixel covers far more ground lengthwise.
+	vec2 covers = vec2(length(vec2(dFdx(flat_pos.x), dFdy(flat_pos.x))), length(vec2(dFdx(flat_pos.y), dFdy(flat_pos.y))));
 
 	vec2 near_uv = (flat_pos + near_offset) / 2048.0;
 	vec2 far_uv = (flat_pos + far_offset) / 32768.0;
@@ -163,14 +173,16 @@ void fragment() {
 				continue;
 			}
 			float ragged = (kind <= 1 ? 2.4 : 0.8) * (n_close - 0.5) + (kind == 1 ? 3.0 * (n_fine - 0.5) : 0.0);
-			float on = 1.0 - smoothstep(-0.10 - footprint * 0.7, 0.10 + footprint * 0.7, edge + ragged * (kind == 0 ? 0.15 : 1.0));
+			vec2 soft = 0.10 + covers * 0.6;
+			vec2 within = 1.0 - smoothstep(-soft, soft, q + ragged * (kind == 0 ? 0.15 : 1.0));
+			float on = within.x * within.y;
 			float around = 1.0 - smoothstep(0.0, reach, edge + ragged);
 			vec3 paved = vec3(0.110, 0.108, 0.104);
 			if (kind == 0) {
 				paved *= mix(0.80, 1.22, n_fine) * mix(0.86, 1.12, n_near);
 				// Seams of tar between the lanes, and cracks.
 				float lane = abs(mod(at.x + 4.0, 8.0) - 4.0);
-				paved *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.10 + footprint, lane)) * mid_close;
+				paved *= 1.0 - 0.35 * (1.0 - smoothstep(0.05, 0.10 + covers.x, lane)) * mid_close;
 				float crack = abs(texture(noise, near_uv * 37.0).r - 0.5);
 				paved *= 1.0 - 0.30 * (1.0 - smoothstep(0.0012, 0.0045, crack)) * mid_close * smoothstep(0.45, 0.60, n_fine);
 				// Black rubber where the wheels come down.
@@ -178,9 +190,8 @@ void fragment() {
 				float tires = exp(-pow((abs(at.x) - 4.3) / 2.6, 2.0)) * smoothstep(60.0, 260.0, along) * (1.0 - smoothstep(420.0, 800.0, along));
 				paved *= 1.0 - 0.50 * tires * mix(0.6, 1.2, texture(noise, vec2(at.x * 0.09, at.y * 0.002)).r);
 				// Worn white paint: a dashed middle line and bars at the ends.
-				float px = footprint * 0.7 + 0.03;
-				float dash = (1.0 - smoothstep(0.45, 0.45 + px, abs(at.x))) * step(0.42, fract(at.y / 60.0)) * step(110.0, along);
-				float bars = step(20.0, along) * step(along, 66.0) * (1.0 - smoothstep(1.0, 1.0 + px, abs(mod(abs(at.x), 5.0) - 2.5))) * step(abs(at.x), 27.5);
+				float dash = stripe(at.x, 0.45, covers.x) * mix(stripe(mod(at.y, 60.0) - 42.6, 17.4, covers.y), 0.58, smoothstep(20.0, 60.0, covers.y)) * step(110.0, along);
+				float bars = stripe(along - 43.0, 23.0, covers.y) * stripe(mod(abs(at.x), 5.0) - 2.5, 1.0, covers.x) * step(abs(at.x), 27.5);
 				paved = mix(paved, vec3(0.46, 0.45, 0.42) * mix(0.8, 1.1, n_fine), clamp(dash + bars, 0.0, 1.0) * mix(0.55, 0.95, n_close) * step(edge, -1.0));
 			} else if (kind == 1) {
 				paved = vec3(0.330, 0.300, 0.235) * mix(0.80, 1.20, n_fine) * mix(0.75, 1.25, n_close);
@@ -194,7 +205,7 @@ void fragment() {
 			} else if (kind == 3) {
 				paved = vec3(0.155, 0.142, 0.120) * mix(0.8, 1.2, n_fine);
 			} else {
-				float rail = 1.0 - smoothstep(0.07, 0.10 + footprint * 0.5, abs(abs(at.x) - 0.6));
+				float rail = 1.0 - smoothstep(0.07, 0.10 + covers.x * 0.5, abs(abs(at.x) - 0.6));
 				float tie = step(0.5, fract(at.y / 1.3)) * step(abs(at.x), 1.25) * mid_close;
 				paved = mix(vec3(0.150, 0.130, 0.110) * mix(0.7, 1.3, n_close), vec3(0.060, 0.045, 0.032), tie * 0.8);
 				paved = mix(paved, vec3(0.30, 0.28, 0.27), rail * (1.0 - smoothstep(0.3, 1.5, footprint)));

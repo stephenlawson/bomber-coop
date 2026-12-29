@@ -34,8 +34,9 @@ static func measure(hull: Hull) -> void:
 ## stick.x: roll right is positive. stick.y: nose up is positive.
 ## engines: health of each, from 0 to 1. pulls: how far each sits from the middle.
 ## brake: the wheel brakes, 0 to 1. drag: speed lost to open doors.
+## torn: how badly the left wing, the right wing and the tail are shot up, 0 to 1.
 static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: float,
-		engines := PackedFloat32Array(), pulls := PackedFloat32Array(), brake := 0.0, drag := 0.0) -> void:
+		engines := PackedFloat32Array(), pulls := PackedFloat32Array(), brake := 0.0, drag := 0.0, torn := Vector3.ZERO) -> void:
 	var power := 1.0
 	var uneven := 0.0
 	for i in engines.size():
@@ -55,7 +56,9 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 		want_bank_rate = clampf(-s.bank * 0.35, -deg_to_rad(4.0), deg_to_rad(4.0))
 	# The plane leans towards a dead engine until the pilot holds against it.
 	want_bank_rate += uneven * deg_to_rad(0.16) * s.throttle
-	var want_pitch_rate := stick.y * deg_to_rad(6.0)
+	# A torn wing carries less, so that side drops.
+	want_bank_rate += (torn.y - torn.x) * deg_to_rad(1.8)
+	var want_pitch_rate := stick.y * deg_to_rad(6.0) * (1.0 - 0.5 * torn.z)
 	if absf(stick.y) < 0.05:
 		want_pitch_rate = clampf(-s.pitch * 0.4, -deg_to_rad(2.5), deg_to_rad(2.5))
 	if solid_ground:
@@ -72,7 +75,7 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 	var falling := -climb_rate(s)
 	advance(s, dt)
 
-	var level_speed := 40.0 + 55.0 * s.throttle * power - 8.0 * s.gear - drag
+	var level_speed := 40.0 + 55.0 * s.throttle * power - 8.0 * s.gear - drag - 5.0 * (torn.x + torn.y)
 	s.speed += ((level_speed - s.speed) / 14.0 - GRAVITY * sin(s.pitch) * 0.45) * dt
 	s.speed = clampf(s.speed, 28.0 if solid_ground else 42.0, 135.0)
 	if solid_ground and s.altitude <= rest_height(s) + 0.001:

@@ -12,6 +12,8 @@ extends Node
 ##   --hurt=health,bleeding,passed out   me, and --friend=... for a crewmate standing by
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
+##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
+
 var game: Node
 const VIEWS_B29 := [
 	["cockpit", Vector3(-0.70, 0.40, -12.60), 0.0, -0.12, 0.0],
@@ -226,6 +228,8 @@ func _run() -> void:
 				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2].ends_with("crawl"), 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
 			camera.fov = view[5] if view.size() > 5 else 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
 			camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
+		if Args.has("flak-near"):
+			await _near_bursts()
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
@@ -259,6 +263,23 @@ func _process(_delta: float) -> void:
 		hull._pivots[key].guns.rotation.x = tilt
 		if hull._pivots[key].has("inside"):
 			hull._pivots[key].inside.basis = Basis.from_euler(Vector3(tilt, turret.rest + turn, 0))
+
+
+## Shells right beside the plane, caught in the middle of the flash.
+func _near_bursts() -> void:
+	seed(5)
+	var c: Combat = game.combat
+	c._smoke.clear()
+	for old in game.find_children("*", "FlakPuff", true, false):
+		old.queue_free()
+	for spec in Args.text("flak-near").split(" ", false):
+		var n := spec.split_floats(",")
+		var puff := FlakPuff.new(false)
+		game.add_child(puff)
+		puff.position = Vector3(n[0], n[1], n[2])
+		for i in 3:
+			game.flak._tear(puff.position, 0.95)
+	await get_tree().create_timer(0.05).timeout
 
 
 ## Keeps the plane at the place asked for.

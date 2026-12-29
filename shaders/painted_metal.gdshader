@@ -7,6 +7,7 @@ uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float base_metal : hint_range(0.0, 1.0) = 0.15;
 uniform float roughness_mid : hint_range(0.0, 1.0) = 0.58;
 uniform bool rivets = true;
+uniform vec3 porthole = vec3(0.0);     // a round hole to look through: x, y, how wide
 // Bare metal when seen from outside the B-29, for window frames that show on
 // both sides. The plane never moves, so the camera's place settles it.
 uniform bool metal_outside = false;
@@ -28,6 +29,9 @@ float three_way(vec3 p, vec3 n, float scale) {
 }
 
 void fragment() {
+	if (length(local_pos.xy - porthole.xy) < porthole.z) {
+		discard;
+	}
 	vec3 n = normalize(local_normal);
 	float broad = three_way(local_pos, n, 0.35);
 	float fine = three_way(local_pos + 3.7, n, 2.3);

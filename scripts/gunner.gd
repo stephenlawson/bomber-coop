@@ -38,7 +38,7 @@ func _init(which: Node, who: CrewMember, how_good: float) -> void:
 ## Which way this seat's guns can shoot, as [up, down].
 static func _covers(world: Node, who: CrewMember) -> Array[bool]:
 	var out: Array[bool] = [false, false]
-	var aims: Dictionary = world.hull.who_aims(world.seats.keys())
+	var aims: Dictionary = world.hull.who_aims(world.seats.keys(), [], world.combat.picks())
 	for turret: String in aims:
 		if aims[turret] == who.station:
 			var both: bool = who.hull.turrets[turret].has("turns")
@@ -113,7 +113,13 @@ func drive(delta: float, busy: Dictionary) -> void:
 		_burst = 0.0
 		if sure and way.length() < lerpf(OPEN_FIRE.x, OPEN_FIRE.y, skill):
 			_burst = randf_range(0.6, 1.6)
-	member.firing = _burst > 0.0 and sure
+	member.firing = _burst > 0.0 and sure and not _own_plane_in_the_way()
+
+
+## Nothing but good sense keeps a gun held by hand off its own plane.
+func _own_plane_in_the_way() -> bool:
+	var gun: String = member.station + "_gun"
+	return member.hull.turrets.get(gun, {}).get("loose", false) and not member.hull.may_point(member.station, Vector2(member.look_yaw, member.look_pitch))
 
 
 ## The closest one, but attackers first, and not the one everybody shoots at.

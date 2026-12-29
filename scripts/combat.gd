@@ -19,12 +19,17 @@ const ENGINE_DAMAGE := 0.06
 const SPLINTER_DAMAGE := 0.18
 const LAST_ENGINES := 0.36      # power fades below 0.35
 const FIELDS := 13
+const HEADER := 8                # numbers about the bomber before the fighters
+const OWN_TEAR := 0.02           # what one of our own heavy rounds does to a wing or the tail
+const SURFACES := ["left wing", "right wing", "tail"]
 const WOUNDING := 2.0            # with more attackers than this, fewer of their bullets wound someone
 const MOST_HOLES := 48
 
 var game: Node
 var fighters: Dictionary = {}        # number -> Fighter
 var engines := PackedFloat32Array([1, 1, 1, 1])   # 1 is new, 0 is dead
+var torn := PackedFloat32Array([0, 0, 0])         # how badly we shot up our own SURFACES, 0 to 1
+var own_hits := 0                    # rounds a gunner put into our own plane
 var kills: Dictionary = {}           # player id -> fighters shot down
 var hits_taken := 0
 var coming := true                   # whether more fighters will show up
@@ -32,6 +37,7 @@ var shake := 0.0
 var rounds_fired := 0
 var rounds_hit := 0
 var spawned := 0
+var aims: Dictionary = {}            # turret -> which station has it now
 var blocked := false                 # my trigger is down but no gun can fire there
 
 var _shots := Shots.new()
@@ -55,7 +61,8 @@ var _phases: Dictionary = {}
 var _call_timer := 0.0
 var _smoke_timers := [0.0, 0.0, 0.0, 0.0]
 var _holes: Array[Node3D] = []
-var _hole_look: Array[Texture2D] = []
+var _hole_look: Texture2D
+var _scold := 0.0                    # no new warning about shooting ourselves for this long
 var _was_dead := [false, false, false, false]
 
 
@@ -73,6 +80,8 @@ func reset() -> void:
 	_smoke.clear()
 	_buffer.clear()
 	engines.fill(1.0)
+	torn.fill(0.0)
+	own_hits = 0
 	kills = {}
 	hits_taken = 0
 	_wait = 20.0
@@ -95,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	if not game._aboard or not Net.is_host():
 		return
 	_reads_bomber()
+	_scold -= delta
 	_send_waves(delta)
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
 	for number: int in fighters.keys():
@@ -110,7 +120,7 @@ func _physics_process(delta: float) -> void:
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
-		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken])
+		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken, torn[0], torn[1], torn[2]])
 		for f: Fighter in fighters.values():
 			data.append_array(PackedFloat32Array(f.pack()))
 		battle_update.rpc(data, Net.now())
@@ -215,6 +225,48 @@ func _hurt(part: String, much: float) -> void:
 				engines[k] = maxf(engines[k], LAST_ENGINES)
 
 
+## A gunner reports a round of their own that went into our plane. Only guns held
+## by hand can do that.
+@rpc("any_peer", "call_local", "reliable")
+func shoot_self(part: String, place: Vector3) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if Net.is_host():
+			_shot_self(sender, part, place))
+
+
+func _shot_self(by: int, part: String, place: Vector3) -> void:
+	if not game.crew.has(by) or not place.is_finite() or place.length() > 40.0:
+		return
+	var guns: Array = game.hull.stations.get(game.crew[by].station, {}).get("turrets", [])
+	if not guns.any(func(gun: String) -> bool: return game.hull.turrets[gun].get("loose", false)):
+		return
+	if part in SURFACES:
+		torn[SURFACES.find(part)] = minf(torn[SURFACES.find(part)] + OWN_TEAR, 1.0)
+	elif part in ["engine0", "engine1", "engine2", "engine3"]:
+		_hurt(part, ENGINE_DAMAGE)
+	elif part != "body":
+		return
+	hits_taken += 1
+	own_hits += 1
+	bomber_hit.rpc(place)
+	if _scold <= 0.0:
+		_scold = 4.0
+		warn_self.rpc(by, part)
+
+
+@rpc("authority", "call_local", "reliable")
+func warn_self(by: int, part: String) -> void:
+	var show := func() -> void:
+		if game._hud:
+			var what := "engine %d" % engine_number(int(part.trim_prefix("engine"))) if part.begins_with("engine") else ("plane" if part == "body" else part)
+			game._hud.notice("%s hitting our own %s" % ["You are" if by == Net.my_id() else game.roster.get(by, "Someone") + " is", what])
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
 ## Splinters of one flak burst: [part, place] for each.
 func take_splinters(hits: Array) -> void:
 	hits_taken += hits.size()
@@ -231,6 +283,8 @@ func damage_report() -> String:
 	for i in 4:
 		if engines[i] <= 0.0:
 			out.append("engine %d lost" % engine_number(i))
+	if own_hits > 0:
+		out.append("%d from our own guns" % own_hits)
 	return "%d hits" % hits_taken + (", " + ", ".join(out) if out else "")
 
 
@@ -239,14 +293,15 @@ func damage_report() -> String:
 @rpc("authority", "unreliable")
 func battle_update(data: PackedFloat32Array, sent_at: float) -> void:
 	Net.receive(false, func() -> void:
-		if (data.size() - 5) % FIELDS != 0:
+		if data.size() < HEADER or (data.size() - HEADER) % FIELDS != 0:
 			return
 		var state := {}
-		for i in range(5, data.size(), FIELDS):
+		for i in range(HEADER, data.size(), FIELDS):
 			state[int(data[i])] = data.slice(i, i + FIELDS)
 		_buffer.push(sent_at, state, Net.now())
 		engines = data.slice(0, 4)
-		hits_taken = int(data[4]))
+		hits_taken = int(data[4])
+		torn = data.slice(5, HEADER))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -276,7 +331,7 @@ func bomber_hit(place: Vector3) -> void:
 			near = clampf(1.3 - mine.shown_position().distance_to(place) / 14.0, 0.15, 1.0)
 		shake = minf(shake + 0.35 * near, 1.0)
 		_add_hole(place)
-		var at := _plane * place
+		var at := _plane * _on_skin(place, 0.05)
 		for i in 5:
 			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
 		_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
@@ -292,7 +347,7 @@ func splinters(places: PackedVector3Array) -> void:
 	var show := func() -> void:
 		for i in places.size():
 			_add_hole(places[i])
-			var at := _plane * places[i]
+			var at := _plane * _on_skin(places[i], 0.05)
 			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
 			_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
 			if i < 4:
@@ -325,7 +380,7 @@ func update(delta: float) -> void:
 	var mine: CrewMember = game.me()
 	var shooting: Dictionary = {}     # turret -> whose rounds count on this PC, or 0
 	var stuck := mine != null and mine.firing
-	var aims: Dictionary = game.hull.who_aims(points.keys(), triggers.keys().filter(func(s: String) -> bool: return triggers[s].firing))
+	aims = game.hull.who_aims(points.keys(), triggers.keys().filter(func(s: String) -> bool: return triggers[s].firing), picks())
 	for turret: String in aims:
 		var member: CrewMember = triggers[aims[turret]]
 		if member.firing:
@@ -417,6 +472,15 @@ func engine_number(i: int) -> int:
 	return out
 
 
+## Which turret each gunner chose, by station.
+func picks() -> Dictionary:
+	var out := {}
+	for member: CrewMember in game.crew.values():
+		if member.seated:
+			out[member.station] = member.pick
+	return out
+
+
 ## What the turrets should point at, measured inside the plane. The real B-29
 ## had a computer that aimed ahead of whatever the gunner kept in the sight, so
 ## this one does too. Holding the fighter in the middle is still your job.
@@ -482,7 +546,17 @@ func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 			var from := _plane * barrel.origin
 			# The first round is always a tracer, so you see at once where the gun points.
 			var single: bool = game.hull.turrets[turret].get("hand", false)
-			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] != 0 else Shots.OURS, single or _bursts.get(turret, 0) % 2 == 0, GUN_RANGE, shooting[turret])
+			var lasts := GUN_RANGE
+			if game.hull.turrets[turret].get("loose", false):
+				var back := _plane.inverse()
+				var struck: Dictionary = game.hull.own_hit(barrel.origin, barrel.origin + back * way * 45.0)
+				if not struck.is_empty():
+					lasts = barrel.origin.distance_to(struck.at) / GUN_SPEED
+					if shooting[turret] == Net.my_id():
+						shoot_self.rpc_id(1, struck.part, struck.at)
+					elif shooting[turret] != 0:
+						_shot_self(shooting[turret], struck.part, struck.at)
+			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] != 0 else Shots.OURS, single or _bursts.get(turret, 0) % 2 == 0, lasts, shooting[turret])
 			_count_round(shooting[turret], 0)
 			_bursts[turret] = _bursts.get(turret, 0) + 1
 			_smoke.puff(Smoke.FLASH, from + way * 0.25, Vector3.ZERO, 0.035, randf_range(0.7, 1.2), 0.5)
@@ -623,35 +697,36 @@ func _make_smoke(delta: float) -> void:
 		_smoke.puff(Smoke.BLACK if burning else Smoke.GRAY, from, air + _scatter(1.2), 1.5, 1.1, 5.0)
 
 
-## Bullet holes: dark on the outside, daylight shining in on the inside.
+## What counts as hit is a rough box, so this is where that is on the real skin.
+func _on_skin(place: Vector3, out := 0.0) -> Vector3:
+	if absf(place.x) >= 1.6 or place.z <= game.hull.shape().first:
+		return place
+	return game.hull.skin(place.z, atan2(place.x, place.y - game.hull.middle(place.z)), -out)
+
+
+## Bullet holes: torn metal, inside and out.
 func _add_hole(place: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if _hole_look.is_empty():
-		_hole_look = _draw_holes()
+	if _hole_look == null:
+		_hole_look = _draw_hole()
+	var spot := _on_skin(place)
+	var body := spot != place
 	var turn := Basis(Vector3.RIGHT, PI) if place.y < 0.4 else Basis.IDENTITY
-	var spot := place
-	var body: bool = absf(place.x) < 1.6 and place.z > game.hull.shape().first
 	if body:
-		var row: Dictionary = game.hull.shape().rows[0]
-		var angle := atan2(place.x, place.y - float(row.y))
-		spot = game.hull.skin(place.z, angle)
-		var out := Vector3(sin(angle), cos(angle), 0.0)
-		turn = Basis(Vector3(cos(angle), -sin(angle), 0.0), out, Vector3.BACK)
+		var angle := atan2(spot.x, spot.y - game.hull.middle(spot.z))
+		turn = Basis(Vector3(cos(angle), -sin(angle), 0.0), Vector3(sin(angle), cos(angle), 0.0), Vector3.BACK)
 	var hole := Node3D.new()
 	hole.transform = Transform3D(turn * Basis(Vector3.UP, randf() * TAU), spot)
 	for inside: bool in [false, true]:
 		if inside and not body:
 			continue
 		var decal := Decal.new()
-		decal.size = Vector3(0.08, 0.35, 0.08) if inside else Vector3(0.24, 0.35 if body else 1.2, 0.24)
-		decal.texture_albedo = _hole_look[1 if inside else 0]
+		decal.size = Vector3(0.13, 0.35, 0.13) if inside else Vector3(0.24, 0.35 if body else 1.2, 0.24)
+		decal.texture_albedo = _hole_look
 		decal.cull_mask = 1 if inside else Hull.OUTSIDE_LAYER
 		decal.upper_fade = 0.01
 		decal.lower_fade = 0.01
-		if inside:
-			decal.texture_emission = _hole_look[2]
-			decal.emission_energy = 2.0
 		hole.add_child(decal)
 	game.hull.add_child(hole)
 	_holes.append(hole)
@@ -661,32 +736,18 @@ func _add_hole(place: Vector3) -> void:
 			old.queue_free()
 
 
-func _draw_holes() -> Array[Texture2D]:
-	var out: Array[Texture2D] = []
-	for inside: bool in [false, true]:
-		var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-		for y in 64:
-			for x in 64:
-				var p := Vector2(x - 31.5, y - 31.5) / 31.5
-				var a := p.angle()
-				var ragged := 1.0 + 0.16 * sin(a * 5.0 + 1.0) + 0.10 * sin(a * 9.0)
-				var r := p.length() / ragged
-				var color := Color(0.80, 0.88, 1.0, 1.0 - smoothstep(0.42, 0.60, r))
-				if not inside:
-					# A black hole, bright torn metal, then scorched paint.
-					color = Color(0.01, 0.01, 0.01, 1.0)
-					if r > 0.30:
-						color = Color(0.62, 0.62, 0.60, 1.0).lerp(Color(0.10, 0.09, 0.08, 0.75), smoothstep(0.38, 0.52, r))
-						color.a *= 1.0 - smoothstep(0.50, 0.85, r)
-				image.set_pixel(x, y, color)
-		image.generate_mipmaps()
-		out.append(ImageTexture.create_from_image(image))
-		if inside:
-			# Glow ignores see-through, so the glowing copy is black around the hole.
-			for y in 64:
-				for x in 64:
-					var c := image.get_pixel(x, y)
-					image.set_pixel(x, y, Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a))
-			image.generate_mipmaps()
-			out.append(ImageTexture.create_from_image(image))
-	return out
+func _draw_hole() -> Texture2D:
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var p := Vector2(x - 31.5, y - 31.5) / 31.5
+			var a := p.angle()
+			var r := p.length() / (1.0 + 0.16 * sin(a * 5.0 + 1.0) + 0.10 * sin(a * 9.0))
+			# A black hole, bright torn metal, then scorched paint.
+			var color := Color(0.01, 0.01, 0.01, 1.0)
+			if r > 0.30:
+				color = Color(0.62, 0.62, 0.60, 1.0).lerp(Color(0.10, 0.09, 0.08, 0.75), smoothstep(0.38, 0.52, r))
+				color.a *= 1.0 - smoothstep(0.50, 0.85, r)
+			image.set_pixel(x, y, color)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)

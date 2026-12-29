@@ -59,10 +59,16 @@ var path: Array[Dictionary] = []
 ## nobody uses it), up (whether it covers the sky or the ground), long (from the
 ## middle to the muzzles), apart (between the two guns). Optionally: turns and
 ## tilts (how far from rest it can swing), hand (held by the gunner, so it moves
-## with their eyes), dips (how far it swings down, where that differs from tilts).
+## with their eyes), dips (how far it swings down, where that differs from tilts),
+## name, order (who goes first where several stations can use it), loose (nothing
+## keeps it from shooting at its own plane).
 var turrets: Dictionary = {}
 ## Rough shape of the plane for bullets: part, box. Engines are engine0 to 3.
 var hit_boxes: Array[Dictionary] = []
+
+## The plane's real shape, for guns that can hit it: look, mesh, back (from hull
+## space into the mesh's own).
+var _own_shape: Array[Dictionary] = []
 
 ## More things guns must stay clear of, such as a gunner's head.
 var keep_off: Array[AABB] = []
@@ -79,7 +85,14 @@ var _kit := MeshKit.new()
 var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
 var _gauges: Dictionary = {}
 var _shape: Dictionary = {}
+var _fence: ImageTexture
 var _paints: Dictionary = {}   # for the equipment models
+
+
+func _enter_tree() -> void:
+	if DisplayServer.get_name() != "headless":
+		_fence_off_cabin()
+	_learn_own_shape()
 
 
 static func make(which: String) -> Hull:
@@ -162,17 +175,24 @@ func _pointing(key: String) -> Basis:
 
 
 ## Which station has each turret. Where two could use one, it goes to whoever is
-## shooting, and otherwise to the gunner who lists it first. The names settle a
-## draw, so that every PC gets the same answer.
-func who_aims(manned: Array, shooting: Array = []) -> Dictionary:
+## shooting. If both are, or neither, a gunner who picked just that turret goes
+## before one who has all of theirs, and then its "order" decides. The names settle
+## a draw, so that every PC gets the same answer. picks: station -> which of its
+## turrets the gunner chose, counting from 1, or 0 for all of them.
+func who_aims(manned: Array, shooting: Array = [], picks: Dictionary = {}) -> Dictionary:
 	var out := {}
 	var rank := {}
 	var sorted := manned.duplicate()
 	sorted.sort()
 	for station: String in sorted:
 		var guns: Array = stations[station].get("turrets", [])
+		var pick: int = picks.get(station, 0)
 		for i in guns.size():
-			var place := i - (10 if station in shooting else 0)
+			if pick > 0 and i != pick - 1:
+				continue
+			var order: Array = turrets[guns[i]].get("order", [])
+			var place := order.find(station) if station in order else i
+			place -= (10 if station in shooting else 0) + (5 if pick > 0 else 0)
 			if stations[station].get("own", false):
 				place -= 100      # nobody else gets these guns while someone sits here
 			if not out.has(guns[i]) or place < rank[guns[i]]:
@@ -262,7 +282,51 @@ func may_point(station: String, look: Vector2) -> bool:
 func may_fire(key: String) -> bool:
 	if not _on_target.get(key, false):
 		return false
-	return not _hits_self(turrets[key].at, _pointing(key))
+	return turrets[key].get("loose", false) or not _hits_self(turrets[key].at, _pointing(key))
+
+
+## Remembers the model's surface, where a gun could hit it. Not part of the
+## picture, so a PC without a screen has it too.
+func _learn_own_shape() -> void:
+	if not turrets.values().any(func(t: Dictionary) -> bool: return t.get("loose", false)):
+		return
+	var plane := Models.make(title)
+	for part: MeshInstance3D in plane.find_children("*", "MeshInstance3D", true, false):
+		var place := part.transform
+		var above := part.get_parent()
+		while above is Node3D:
+			place = (above as Node3D).transform * place
+			above = above.get_parent()
+		_own_shape.append({"look": part.mesh.surface_get_material(0).resource_name, "mesh": part.mesh.generate_triangle_mesh(), "back": place.affine_inverse()})
+	plane.free()
+
+
+## What a round fired from inside the plane hits of the plane itself: part and at,
+## or nothing. Parts are engine0 to engine3, left wing, right wing, tail and body.
+func own_hit(from: Vector3, to: Vector3) -> Dictionary:
+	var out := {}
+	var least := INF
+	for shape_: Dictionary in _own_shape:
+		var back: Transform3D = shape_.back
+		var found: Dictionary = (shape_.mesh as TriangleMesh).intersect_segment(back * from, back * to)
+		if found.is_empty():
+			continue
+		var at: Vector3 = back.affine_inverse() * (found.position as Vector3)
+		if from.distance_to(at) < least:
+			least = from.distance_to(at)
+			out = {"part": _part_at(at, shape_.look), "at": at}
+	return out
+
+
+func _part_at(at: Vector3, look: String) -> String:
+	for box in hit_boxes:
+		if (box.part as String).begins_with("engine") and (box.box as AABB).has_point(at):
+			return box.part
+	if look.ends_with("_tail") or look.ends_with("_fin"):
+		return "tail"
+	if absf(at.x) < 1.4:
+		return "body"
+	return "left wing" if at.x < 0.0 else "right wing"
 
 
 ## Where a bullet leaves the gun, and which way.
@@ -352,6 +416,18 @@ func shape() -> Dictionary:
 	if _shape.is_empty():
 		_shape = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/%s.json" % shape_file))
 	return _shape
+
+
+## Tells the smoke and spark shaders where the cabin is, so they stay out of it.
+func _fence_off_cabin() -> void:
+	var rows: Array = shape().rows
+	var image := Image.create_empty(SIDES, rows.size(), false, Image.FORMAT_RGF)
+	for y in rows.size():
+		for x in SIDES:
+			image.set_pixel(x, y, Color(rows[y].r[x], rows[y].y, 0.0))
+	_fence = ImageTexture.create_from_image(image)
+	RenderingServer.global_shader_parameter_set("hull_skin", _fence)
+	RenderingServer.global_shader_parameter_set("hull_rows", Vector3(shape().first, shape().step, rows.size()))
 
 
 ## How high the middle of the fuselage is.
@@ -565,7 +641,7 @@ func _add_reflector(station: String) -> void:
 
 
 ## A wall across the plane with a round hole in it, seen from both sides.
-func _wall_with_hole(hole: Vector3, wide: float) -> void:
+func _wall_with_hole(hole: Vector3, wide: float, porthole := Vector3.ZERO) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in SIDES:
@@ -581,7 +657,9 @@ func _wall_with_hole(hole: Vector3, wide: float) -> void:
 				st.set_normal(Vector3(0, 0, face))
 				st.set_uv(Vector2(p.x, p.y))
 				st.add_vertex(p + Vector3(0, 0, 0.012 * face))
-	_commit(st, "wall", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58, true))
+	var paint := Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58, true)
+	paint.set_shader_parameter("porthole", porthole)
+	_commit(st, "wall", paint)
 
 
 ## From a point inside the hull, straight out to the skin.
@@ -610,11 +688,11 @@ func _ring(key: String, at: Vector3, radius: float, thick: float, turn := Basis(
 	_kit.add(key, m, Transform3D(turn, at))
 
 
-## A round pressure door with a small window.
-func _add_round_door(at: Vector3, faces: float) -> void:
+## A round pressure door with a small window. key: what it is painted with.
+func _add_round_door(at: Vector3, faces: float, key := "olive", glass := false) -> void:
 	_ring("frame", at, 0.46, 0.035)
 	var back := at - Vector3(0, 0, 0.012 * faces)
-	_kit.tube("olive", back, back - Vector3(0, 0, 0.022 * faces), 0.43, -1.0, 48)
+	_kit.tube(key, back, back - Vector3(0, 0, 0.022 * faces), 0.43, -1.0, 48)
 	var face := back - Vector3(0, 0, 0.024 * faces)
 	for i in 6:
 		var a := i * TAU / 6.0 + 0.26
@@ -622,13 +700,14 @@ func _add_round_door(at: Vector3, faces: float) -> void:
 		_kit.bar("frame", face + out * 0.17, face + out * 0.42, 0.035, 0.018, Vector3(0, 0, -faces))
 		_kit.box("steel", at + out * 0.44 - Vector3(0, 0, 0.045 * faces), Vector3(0.05, 0.05, 0.03), Basis(Vector3.BACK, -a))
 	_ring("steel", face, 0.13, 0.018)
-	_kit.tube("rubber", face, face - Vector3(0, 0, 0.004 * faces), 0.115, -1.0, 32)
+	_kit.tube("pane" if glass else "rubber", face, face - Vector3(0, 0, 0.004 * faces), 0.115, -1.0, 32)
 	_kit.tube("steel", face + Vector3(0.24, -0.06, 0), face + Vector3(0.24, 0.06, -0.03 * faces), 0.011)
 
 
 ## The model's rear body has a gap under the fin and hairline cracks, which
 ## nobody was meant to see from inside. This closes them.
-func _add_lining(paint: Material, from: float, to: float) -> void:
+## holes: more places to leave open, as [middle, how far round it].
+func _add_lining(paint: Material, from: float, to: float, holes: Array = []) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var z := from
@@ -638,6 +717,8 @@ func _add_lining(paint: Material, from: float, to: float) -> void:
 			var a0 := i * TAU / SIDES - PI
 			var a1 := a0 + TAU / SIDES
 			var p := [skin(z, a0, 0.014), skin(next, a0, 0.014), skin(next, a1, 0.014), skin(z, a1, 0.014)]
+			if holes.any(func(hole: Array) -> bool: return (hole[0] as Vector3).distance_to((p[0] + p[2]) * 0.5) < hole[1]):
+				continue
 			for k: int in [0, 2, 1, 0, 3, 2]:
 				st.set_uv(Vector2.ZERO)
 				st.add_vertex(p[k])

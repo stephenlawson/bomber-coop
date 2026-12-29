@@ -18,6 +18,7 @@ var brake := 0.0
 var mission: Mission
 var meters_flown := 0.0
 var engines := PackedFloat32Array()
+var torn := Vector3.ZERO           # left wing, right wing, tail
 var engine_places := PackedFloat32Array()   # how far right each one sits
 
 var _previous := FlightState.new()
@@ -99,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		drag = mission.doors * 4.0
 		if get_parent().pilot_id == 0 or get_parent().wounds.down(get_parent().pilot_id):
 			held = 1.0          # parking brake
-	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, drag)
+	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, drag, torn)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0

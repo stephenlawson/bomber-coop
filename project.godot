@@ -44,3 +44,14 @@ texture={
 "mipmaps/generate": true,
 "detect_3d/compress_to": 0
 }
+
+[shader_globals]
+
+hull_skin={
+"type": "sampler2D",
+"value": ""
+}
+hull_rows={
+"type": "vec3",
+"value": Vector3(0, 0.1, 0)
+}

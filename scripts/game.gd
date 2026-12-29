@@ -528,6 +528,7 @@ func _process(delta: float) -> void:
 	combat.update(delta)
 	wounds.update(delta)
 	flight.engines = combat.engines
+	flight.torn = Vector3(combat.torn[0], combat.torn[1], combat.torn[2])
 	_check_ground()
 	if _sound:
 		_sound.follow(flight.shown, combat.engines)
@@ -731,6 +732,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_trade(hull.stations.keys()[at])
 			return
 		match event.physical_keycode:
+			KEY_Q:
+				_next_turret(mine)
 			KEY_C:
 				_list_open = not _list_open
 			KEY_E:
@@ -884,7 +887,7 @@ func _update_hud(mine: CrewMember) -> void:
 			text += "\nE   " + ("Move them aside and take the controls" if by == "pilot" else "Move them aside and sit as %s" % hull.stations[by].label)
 		_hud.prompt(text)
 	elif mine.seated:
-		_hud.prompt("Your guns cannot point there" if combat.blocked else "")
+		_hud.prompt(_why_blocked(mine) if combat.blocked else "")
 	else:
 		var what := choice(mine)
 		if what.has("seat") and not can_take(what.seat):
@@ -914,6 +917,8 @@ func _update_hud(mine: CrewMember) -> void:
 				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
 			if mends:
 				help = "Left click fire   Right click look closer   Damaged engines mend while you hold your fire   E leave seat"
+			if (hull.stations[mine.station].turrets as Array).size() > 1:
+				help = help.replace("Right click", "Q pick a turret   Right click")
 		elif mine.station == "navigator":
 			help = "F fold the chart away or open it   E leave seat"
 		elif mends:
@@ -921,7 +926,7 @@ func _update_hud(mine: CrewMember) -> void:
 		var report := _engine_report() if mends else ""
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
-		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), report, help])
+		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), _guns(mine) + report, help])
 	else:
 		_hud.status("")
 	_hud.debug("%d fps   aboard: %d   flying: %s\nflown %.1f km   at %.1f, %.1f km\nfake lag %d ms, uneven %d ms, lost %d%%" % [
@@ -936,7 +941,41 @@ func _engine_report() -> String:
 		if combat.engines[i] < 0.995:
 			var how := "out" if combat.engines[i] <= 0.0 else "%d%%" % ceili(combat.engines[i] * 100.0)
 			out += "    engine %d %s" % [combat.engine_number(i), how]
+	for i in 3:
+		if combat.torn[i] > 0.0:
+			out += "    %s %d%%" % [Combat.SURFACES[i], roundi(100.0 - combat.torn[i] * 100.0)]
 	return out
+
+
+## Several stations in the B-29 can work more than one turret. Goes from all of
+## them to just the first, the second, and so on.
+func _next_turret(mine: CrewMember) -> void:
+	var guns: Array = hull.stations[mine.station].get("turrets", []) if mine.seated else []
+	if guns.size() > 1:
+		mine.pick = (mine.pick + 1) % (guns.size() + 1)
+
+
+## Which turrets follow me, and who has the others I could use.
+func _guns(mine: CrewMember) -> String:
+	var guns: Array = hull.stations[mine.station].get("turrets", [])
+	if guns.size() < 2:
+		return ""
+	if mine.pick > 0:
+		guns = [guns[mine.pick - 1]]
+	var have: Array[String] = []
+	var others: Array[String] = []
+	for key: String in guns:
+		var who: String = combat.aims.get(key, "")
+		if who == mine.station:
+			have.append(hull.turrets[key].name)
+		elif who != "":
+			others.append("%s has the %s" % [hull.stations[who].label, hull.turrets[key].name])
+	var out := "    guns: " + (", ".join(have) if have else "none")
+	return out + (" only" if mine.pick > 0 and have else "") + ("    (" + ", ".join(others) + ")" if others else "")
+
+
+func _why_blocked(mine: CrewMember) -> String:
+	return "Your guns cannot point there" if mine.station in combat.aims.values() else "Someone else has that turret. Q picks another"
 
 
 func _score() -> String:

@@ -18,6 +18,10 @@ const BACK_WALL := 4.55
 const TUNNEL := 0.77           # height of the middle of the tunnel
 const TUNNEL_WIDE := 0.43
 const TUNNEL_FLOOR := 0.385
+const ASTRODOME := -8.70       # the navigator's dome, over the front of the tunnel
+const HOOPS_FROM := -8.35      # where the tunnel's cloth begins
+const HOOPS := 0.47
+const TUNNEL_LAMPS := [-7.0, -4.3, -1.6]
 const DOME := 1.47             # the top gunner's place along the plane
 const BLISTER := Vector3(1.40, 0.11, 1.75)
 const GUN := Vector3(1.28, 0.11, 1.75)    # where the right window's gun turns
@@ -62,26 +66,29 @@ func _init() -> void:
 		"engineer": {"mends": true, "label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
 			"face": PI, "turns": 1.9},
 		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "spot": Vector3(0.0, 0.42, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
-			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front", "tail"],
+			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front"],
 			"around": Vector3(0.0, 1.29, DOME), "out": Vector3(0, -SightingStation.RISE * 0.66, -0.25), "behind": Vector3(0, SightingStation.RISE * 0.66, 0.25)},
 		"tail": {"label": "tail gunner", "seat": Vector3(0.0, TAIL_SIGHT.y - EYE_SEATED, 14.05), "exit": Vector3(0.0, _crawlway(13.0) + 0.03, 13.0),
 			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "own": true, "cramped": true, "turrets": ["tail"],
 			"around": TAIL_SIGHT - Vector3(0, SightingStation.RISE * 0.80, 0), "behind": Vector3(0, SightingStation.RISE * 0.80, 0.28)},
 		"left": {"label": "left gunner", "seat": Vector3(-0.84, -1.12, BLISTER.z), "exit": Vector3(-0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["left_gun", "lower_back", "tail"]},
+			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["left_gun", "lower_back", "lower_front", "tail"]},
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["right_gun", "lower_back", "tail"]},
+			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["right_gun", "lower_back", "lower_front", "tail"]},
 	}
+	# Who gets each turret follows the real plane. The nose gunner had first call on
+	# the two front ones, the side gunners on the rear belly, and only the top
+	# gunner could use the rear top one.
 	# dome is how tall each one is, wide is half its width, and low is where its
 	# edge is, measured outward from the point the guns turn around.
 	turrets = {
-		"upper_front": {"at": Vector3(0, 1.37, -10.65), "rest": 0.0, "up": true, "long": 1.36, "apart": 0.24, "dome": 0.34, "wide": 0.61, "low": -0.125},
-		"lower_front": {"at": Vector3(0, -1.79, -10.50), "rest": 0.0, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.090},
-		"upper_back": {"at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.095},
-		"lower_back": {"at": Vector3(0, -0.755, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.100},
-		"tail": {"at": Vector3(0, 0.47, 14.80), "rest": PI, "up": true, "long": 1.10, "apart": 0.22, "turns": 0.70, "tilts": 0.50, "dome": 0.145, "wide": 0.24, "low": 0.0},
-		"left_gun": {"at": Vector3(-GUN.x, GUN.y, GUN.z), "rest": PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
-		"right_gun": {"at": GUN, "rest": -PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
+		"upper_front": {"name": "front top turret", "order": ["bombardier", "top"], "at": Vector3(0, 1.37, -10.65), "rest": 0.0, "up": true, "long": 1.36, "apart": 0.24, "dome": 0.34, "wide": 0.61, "low": -0.125},
+		"lower_front": {"name": "front belly turret", "order": ["bombardier", "left", "right"], "at": Vector3(0, -1.79, -10.50), "rest": 0.0, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.090},
+		"upper_back": {"name": "rear top turret", "at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.095},
+		"lower_back": {"name": "rear belly turret", "order": ["left", "right"], "at": Vector3(0, -0.755, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.100},
+		"tail": {"name": "tail guns", "order": ["tail", "left", "right"], "at": Vector3(0, 0.47, 14.80), "rest": PI, "up": true, "long": 1.10, "apart": 0.22, "turns": 0.70, "tilts": 0.50, "dome": 0.145, "wide": 0.24, "low": 0.0},
+		"left_gun": {"name": "window gun", "at": Vector3(-GUN.x, GUN.y, GUN.z), "rest": PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
+		"right_gun": {"name": "window gun", "at": GUN, "rest": -PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
 	}
 	keep_off = [AABB(Vector3(-0.44, 1.0, DOME - 0.44), Vector3(0.88, 0.63, 0.88)), AABB(Vector3(-0.22, 1.0, -8.92), Vector3(0.44, 0.42, 0.44))]
 	hit_boxes = [
@@ -187,9 +194,14 @@ func _add_airframe() -> void:
 			inside.set_shader_parameter("tail_map", Models.texture("b29_tail_cut"))
 			inside.set_shader_parameter("cut_by_place", true)
 			_second_look(part, inside, 1)
+		if look in ["b29_top", "b29_bottom"]:
+			_clear_body(part)
 		if look.begins_with("gear_"):
 			_hang_gear(part, look)
 	_add_lining(inside, BACK_WALL, 14.78)
+	# The skin is made of panels with hairline gaps, and daylight came in there.
+	_add_lining(inside, COCKPIT_BACK, AFT_WALL, [[Vector3(0, 1.20, ASTRODOME), 0.30]])
+	_add_lining(inside, AFT_WALL, BACK_WALL, [[Vector3(0, 1.15, DOME), 0.55], [BLISTER, 0.62], [BLISTER * Vector3(-1, 1, 1), 0.62]])
 	for key: String in ["upper_front", "lower_front", "upper_back", "lower_back", "tail"]:
 		_add_dome(key)
 		_add_turret_guns(key)
@@ -197,6 +209,62 @@ func _add_airframe() -> void:
 			_add_fairing(key)
 	for hub: Array in shape().engines:
 		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.05), 5.1)
+
+
+## The model's wing carries on straight through the body, where the bombs hang.
+## This leaves out what nobody can see from outside.
+func _clear_body(part: MeshInstance3D) -> void:
+	var place := part.transform
+	var above := part.get_parent()
+	while above is Node3D and above != self:
+		place = above.transform * place
+		above = above.get_parent()
+	var within := func(p: Vector3) -> bool:
+		if p.z < FRONT_WALL or p.z > AFT_WALL:
+			return false
+		var center := middle(p.z)
+		var out := Vector2(p.x, p.y - center)
+		var edge := skin(p.z, atan2(out.x, out.y), 0.03)
+		return out.length() < Vector2(edge.x, edge.y - center).length()
+	var arrays := part.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var spots: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	var todo: Array[PackedInt32Array] = []      # three corners, and how often it was cut
+	for i in range(0, corners.size(), 3):
+		todo.append(PackedInt32Array([corners[i], corners[i + 1], corners[i + 2], 0]))
+	while not todo.is_empty():
+		var t: PackedInt32Array = todo.pop_back()
+		var hidden := 0
+		for k in 3:
+			hidden += 1 if within.call(place * points[t[k]]) else 0
+		if hidden == 3:
+			continue
+		if hidden == 0 or t[3] == 4:
+			keep.append_array(t.slice(0, 3))
+			continue
+		# It goes through the wall, so cut it in four and look again.
+		var m := points.size()
+		for k in 3:
+			var a := t[k]
+			var b := t[(k + 1) % 3]
+			points.append((points[a] + points[b]) * 0.5)
+			normals.append((normals[a] + normals[b]).normalized())
+			spots.append((spots[a] + spots[b]) * 0.5)
+		for piece: Array in [[t[0], m, m + 2], [m, t[1], m + 1], [m + 2, m + 1, t[2]], [m, m + 1, m + 2]]:
+			todo.append(PackedInt32Array([piece[0], piece[1], piece[2], t[3] + 1]))
+	arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = spots
+	arrays[Mesh.ARRAY_INDEX] = keep
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, part.mesh.surface_get_material(0))
+	part.mesh = mesh
 
 
 ## The tailplane runs through the body, so it gets a casing.
@@ -471,6 +539,8 @@ func _add_ribs() -> void:
 			for i in SIDES:
 				var a0 := i * TAU / SIDES - PI
 				var a1 := a0 + TAU / SIDES
+				if cabin[1] == AFT_WALL and absf(a0 + a1) < 1.2:
+					continue      # the tunnel is in the way
 				if (bare or absf((a0 + a1) * 0.5) < deg_to_rad(150.0)) and not is_window(z, (a0 + a1) * 0.5, 2):
 					_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
 			z += 0.70
@@ -511,10 +581,20 @@ func _add_floors() -> void:
 ## ladder. faces is 1.0 if the cabin is on the nose side.
 func _add_wall(z: float, floor_at: float, faces: float) -> void:
 	var hole := Vector3(0, TUNNEL, z)
-	_wall_with_hole(hole, TUNNEL_WIDE)
+	# The window in the door looks into the bomb bay.
+	var window := Vector3(0, floor_at + 0.55, 0.112)
+	_wall_with_hole(hole, TUNNEL_WIDE, window)
+	var door := "door%d" % int(faces)
+	var paint := Materials.painted(Color(0.33, 0.325, 0.215), 0.1, 0.05, 0.78)
+	paint.set_shader_parameter("porthole", window)
+	_kit.material(door, paint)
+	var pane := Materials.glass()
+	pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pane.albedo_color = Color(0.03, 0.045, 0.04, 0.15)
+	_kit.material("pane", pane)
 	_ring("frame", hole + Vector3(0, 0, -0.03 * faces), TUNNEL_WIDE + 0.015, 0.028)
 	_ring("alloy", hole + Vector3(0, 0, -0.05 * faces), TUNNEL_WIDE + 0.055, 0.010)
-	_add_round_door(Vector3(0, floor_at + 0.55, z - 0.03 * faces), faces)
+	_add_round_door(Vector3(0, floor_at + 0.55, z - 0.03 * faces), faces, door, true)
 	# Stiffeners, clear of the door.
 	for x: float in [-0.78, -0.56, 0.56, 0.78]:
 		_kit.box("frame", Vector3(x, floor_at + 0.75, z - 0.03 * faces), Vector3(0.035, 1.45, 0.045))
@@ -524,47 +604,143 @@ func _add_wall(z: float, floor_at: float, faces: float) -> void:
 		_kit.tube("alloy", Vector3(-0.44, y, z - 0.10 * faces), Vector3(0.44, y, z - 0.10 * faces), 0.015)
 
 
+## A spot on the tunnel's wall. in_: how far in from it. The skin is close above,
+## so the top is a little flatter than a circle.
+func _in_tunnel(a: float, z: float, in_ := 0.0) -> Vector3:
+	var p := Vector3(sin(a), cos(a), 0.0) * (TUNNEL_WIDE - in_)
+	return Vector3(p.x, minf(TUNNEL + p.y, skin(z, 0.0).y - 0.040 - in_), z)
+
+
+## Follows wartime photographs: bare metal round the navigator's dome, then a
+## long sleeve of pleated cloth with hoops, a pipe, and bundles of laced cable.
 func _add_tunnel() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 40
-	var steps := int((AFT_WALL - FRONT_WALL) / 0.05)
-	var at := func(i: int, z: float) -> Vector3:
-		var a := i * TAU / sides
-		# Quilted padding, sewn down every 30 cm.
-		var puff := 0.0 if cos(a) < -0.55 else 0.030 * sqrt(absf(sin(z / 0.30 * PI)) * absf(sin(a * 5.0)))
-		return Vector3(sin(a) * (TUNNEL_WIDE - puff), TUNNEL + cos(a) * (TUNNEL_WIDE - puff), z)
-	for s in steps:
-		var z0 := FRONT_WALL + (AFT_WALL - FRONT_WALL) * s / steps
-		var z1 := FRONT_WALL + (AFT_WALL - FRONT_WALL) * (s + 1.0) / steps
-		for i in sides:
-			var a := (i + 0.5) * TAU / sides
-			# Leave a hole under the navigator's dome.
-			if Vector2(sin(a) * TUNNEL_WIDE, (z0 + z1) * 0.5 + 8.70).length() < 0.21 and cos(a) > 0.0:
-				continue
-			var p := [at.call(i, z0), at.call(i, z1), at.call(i + 1, z1), at.call(i + 1, z0)]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_uv(Vector2(0, 0))
-				st.add_vertex(p[k])
-	st.index()
-	st.generate_normals()
-	var quilt := Materials.painted(Color(0.50, 0.52, 0.40), 0.0, 0.0, 0.95)
-	_commit(st, "tunnel", quilt)
+	_tunnel_part("tunnel_mouth", FRONT_WALL, HOOPS_FROM, 0.0, Materials.painted(Color(0.50, 0.51, 0.50), 0.4, 0.75, 0.40, true))
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://shaders/tunnel_cloth.gdshader")
+	cloth.set_shader_parameter("noise", Materials.noise())
+	cloth.set_shader_parameter("first_hoop", HOOPS_FROM)
+	_tunnel_part("tunnel", HOOPS_FROM, AFT_WALL, 0.022, cloth)
+	# The mat.
+	var mat := SurfaceTool.new()
+	mat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 12:
+		var a0 := PI + lerpf(-0.60, 0.60, i / 12.0)
+		var a1 := PI + lerpf(-0.60, 0.60, (i + 1) / 12.0)
+		var p := [_in_tunnel(a0, FRONT_WALL, 0.036), _in_tunnel(a1, FRONT_WALL, 0.036), _in_tunnel(a1, AFT_WALL, 0.036), _in_tunnel(a0, AFT_WALL, 0.036)]
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			mat.set_normal((Vector3(0, TUNNEL, p[k].z) - p[k]).normalized())
+			mat.set_uv(Vector2.ZERO)
+			mat.add_vertex(p[k])
+	var felt := Materials.painted(Color(0.27, 0.215, 0.15), 0.0, 0.0, 0.97)
+	_commit(mat, "mat", felt)
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in sides:       # the outside of the tube, seen from the bomb bay
+	for i in 40:       # the outside of the tube, seen from the bomb bay
 		var p: Array[Vector3] = []
 		for corner: Array in [[i, FRONT_WALL], [i + 1, FRONT_WALL], [i + 1, AFT_WALL], [i, AFT_WALL]]:
-			var a: float = corner[0] * TAU / sides
+			var a: float = corner[0] * TAU / 40.0
 			p.append(Vector3(sin(a) * 0.45, TUNNEL + cos(a) * 0.45, corner[1]))
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			shell.set_normal((p[k] - Vector3(0, TUNNEL, p[k].z)).normalized())
 			shell.set_uv(Vector2.ZERO)
 			shell.add_vertex(p[k])
-	_commit(shell, "tube", Materials.painted(Color(0.55, 0.56, 0.55), 0.2, 0.7, 0.45))
-	_kit.box("wood", Vector3(0, TUNNEL_FLOOR - 0.012, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.30, 0.012, AFT_WALL - FRONT_WALL))
-	for x: float in [-0.25, 0.25]:
-		_kit.tube("rubber", Vector3(x, TUNNEL + 0.31, FRONT_WALL), Vector3(x, TUNNEL + 0.31, AFT_WALL), 0.010, -1.0, 8)
+	_commit(shell, "tube", Materials.painted(Color(0.33, 0.36, 0.25), 0.2, 0.15, 0.6))
+	_add_dome_collar()
+	_kit.material("bulb", _glow(Color(1.0, 0.84, 0.62), 1.6))
+	_kit.material("loom", Materials.painted(Color(0.105, 0.100, 0.090), 0.0, 0.0, 0.85))
+	_kit.material("lacing", Materials.painted(Color(0.50, 0.46, 0.36), 0.0, 0.0, 0.9))
+	# Bolts round both mouths.
+	for end: float in [FRONT_WALL + 0.03, AFT_WALL - 0.03]:
+		for i in 36:
+			var a := (i + 0.5) * TAU / 36.0
+			if absf(a - PI) > 0.62:
+				_kit.ball("steel", _in_tunnel(a, end, 0.004), Vector3.ONE * 0.012)
+	var z := HOOPS_FROM
+	while z < AFT_WALL - 0.02:
+		var hoop := PackedVector3Array()
+		for i in 40:
+			hoop.append(_in_tunnel(i * TAU / 40.0, z, 0.024 if z > HOOPS_FROM else 0.012))
+		_kit.hose("loom" if z > HOOPS_FROM else "alloy", hoop, 0.0045 if z > HOOPS_FROM else 0.017, 8, true)
+		# The pipe stands off from the wall at every hoop.
+		var pipe := _in_tunnel(-1.42, z, 0.055)
+		_kit.bar("lacing", _in_tunnel(-1.42, z, 0.012), pipe + Vector3(0.012, 0, 0), 0.045, 0.012, Vector3.UP)
+		_kit.tube("alloy", pipe - Vector3(0, 0, 0.012), pipe + Vector3(0, 0, 0.012), 0.017, -1.0, 10)
+		z += HOOPS
+	var pipe_line := PackedVector3Array()
+	for step: Array in [[HOOPS_FROM - 0.12, -0.02], [HOOPS_FROM - 0.12, 0.035], [HOOPS_FROM - 0.105, 0.050], [HOOPS_FROM - 0.085, 0.055],
+			[AFT_WALL - 0.165, 0.055], [AFT_WALL - 0.145, 0.050], [AFT_WALL - 0.13, 0.035], [AFT_WALL - 0.13, -0.02]]:
+		pipe_line.append(_in_tunnel(-1.42, step[0], step[1]))
+	_kit.hose("alloy", pipe_line, 0.011, 10)
+	for bundle: Array in [[1.30, 0.016, 0.3], [2.30, 0.022, 1.7], [-2.30, 0.022, 4.1]]:      # how far round, how thick, and its own wobble
+		var line := PackedVector3Array()
+		z = FRONT_WALL
+		while z <= AFT_WALL:
+			var sag := absf(sin((z - HOOPS_FROM) / HOOPS * PI))
+			# They come out of the wall near one end and go back into it near the other.
+			var clear := smoothstep(0.02, 0.22, minf(z - FRONT_WALL, AFT_WALL - z))
+			line.append(_in_tunnel(bundle[0] + 0.035 * sag * signf(bundle[0]) + 0.012 * sin(z * 5.0 + bundle[2]), z, lerpf(-0.05, 0.030 + bundle[1], clear)))
+			z += 0.05
+		_kit.hose("loom", line, bundle[1], 8)
+		for i in range(2, line.size() - 1, 3):      # waxed cord, tied every hand's width
+			var along := (line[i + 1] - line[i]).normalized() * 0.006
+			_kit.tube("lacing", line[i] - along, line[i] + along, bundle[1] + 0.0025, -1.0, 8)
+	for at: float in TUNNEL_LAMPS:
+		var top := _in_tunnel(0.0, at, 0.020)
+		_kit.tube("alloy", top + Vector3(0, 0.02, 0), top - Vector3(0, 0.012, 0), 0.050, -1.0, 24)
+		_kit.tube("bulb", top - Vector3(0, 0.012, 0), top - Vector3(0, 0.020, 0), 0.036, 0.026, 24)
+
+
+## One stretch of the tube, seen from inside. puff: how far the padding swells between hoops.
+func _tunnel_part(title: String, from: float, to: float, puff: float, paint: Material) -> void:
+	const AROUND := 40
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := int(ceilf((to - from) / 0.047))
+	var at := func(i: int, z: float) -> Vector3:
+		return _in_tunnel(i * TAU / AROUND, z, puff * (1.0 - absf(sin((z - HOOPS_FROM) / HOOPS * PI)) * 0.75) if puff > 0.0 else 0.0)
+	for s in steps:
+		var z0 := lerpf(from, to, float(s) / steps)
+		var z1 := lerpf(from, to, (s + 1.0) / steps)
+		for i in AROUND:
+			var a := (i + 0.5) * TAU / AROUND
+			# Leave a hole under the navigator's dome.
+			if Vector2(sin(a) * TUNNEL_WIDE, (z0 + z1) * 0.5 - ASTRODOME).length() < 0.24 and cos(a) > 0.0:
+				continue
+			var p := [at.call(i, z0), at.call(i, z1), at.call(i + 1, z1), at.call(i + 1, z0)]
+			var uv := [Vector2(i, z0), Vector2(i, z1), Vector2(i + 1, z1), Vector2(i + 1, z0)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				st.set_uv((uv[k] as Vector2) * Vector2(TAU * TUNNEL_WIDE / AROUND, 1.0))
+				st.add_vertex(p[k])
+	st.index()
+	st.generate_normals()
+	_commit(st, title, paint)
+
+
+## A metal plate and a short sleeve between the tunnel and the navigator's dome.
+func _add_dome_collar() -> void:
+	const WIDE := 0.205
+	const PLATE := 0.33
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spot := func(i: int, r: float) -> Vector3:
+		var way := Vector2(sin(i * TAU / 48.0), cos(i * TAU / 48.0)) * r
+		return _in_tunnel(asin(way.x / TUNNEL_WIDE), ASTRODOME + way.y, 0.006)
+	for i in 48:
+		var up := Vector3(0, skin(ASTRODOME, 0.0).y + 0.02, 0)
+		var a: Vector3 = spot.call(i, WIDE)
+		var b: Vector3 = spot.call(i + 1, WIDE)
+		var rows := [[a, b, spot.call(i + 1, PLATE), spot.call(i, PLATE)], [Vector3(a.x, up.y, a.z), Vector3(b.x, up.y, b.z), b, a]]
+		for quad: Array in rows:
+			for k: int in [0, 2, 1, 0, 3, 2]:
+				st.set_uv(Vector2.ZERO)
+				st.add_vertex(quad[k])
+	st.generate_normals()
+	var metal := Materials.painted(Color(0.50, 0.51, 0.50), 0.4, 0.75, 0.40)
+	_commit(st, "dome_collar", metal)
+	for i in 28:
+		var way := Vector2(sin(i * TAU / 28.0), cos(i * TAU / 28.0)) * 0.285
+		_kit.ball("steel", _in_tunnel(asin(way.x / TUNNEL_WIDE), ASTRODOME + way.y, 0.008), Vector3.ONE * 0.012)
+	_ring("rubber", Vector3(0, _in_tunnel(0.0, ASTRODOME, 0.0).y, ASTRODOME), WIDE + 0.006, 0.010, Basis.IDENTITY)
 
 
 func _add_bomb_bays() -> void:
@@ -577,6 +753,11 @@ func _add_bomb_bays() -> void:
 				var at := Vector3(side * 0.74, -1.12 + row * 0.44, middle)
 				_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
 				_kit.box("steel", at + Vector3(-0.24 * side, 0.03, 0.0), Vector3(0.09, 0.05, 0.42))
+	# The wing runs through the body between the two bays.
+	for end: float in [BAYS[0] + BAY_LONG * 0.5 + 0.04, BAYS[1] - BAY_LONG * 0.5 - 0.04]:
+		_kit.box("frame", Vector3(0, -0.12, end), Vector3(2.70, 0.86, 0.03))
+		for x: float in [-0.9, -0.3, 0.3, 0.9]:
+			_kit.box("frame", Vector3(x, -0.12, end), Vector3(0.05, 0.86, 0.08))
 	_kit.box("alloy", Vector3(0, -1.02, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.26, 0.04, AFT_WALL - FRONT_WALL - 0.1))
 
 
@@ -849,8 +1030,8 @@ func _lamps() -> Array[Vector3]:
 
 func _add_lights() -> void:
 	var glows: Array = _lamps().map(func(at: Vector3) -> Array: return [at, 0.34, 3.4])
-	for z: float in [-7.0, -4.3, -1.6]:
-		glows.append([Vector3(0, TUNNEL + 0.30, z), 0.10, 2.2])
+	for z: float in TUNNEL_LAMPS:
+		glows.append([Vector3(0, TUNNEL + 0.27, z), 0.20, 2.6])
 	for spot: Array in glows:
 		var lamp := OmniLight3D.new()
 		lamp.position = spot[0]

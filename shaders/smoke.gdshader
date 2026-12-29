@@ -1,6 +1,7 @@
 shader_type spatial;
 // Soft puffs that always face you. INSTANCE_CUSTOM: age 0 to 1, kind, seed.
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://shaders/outside_only.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 varying flat vec3 look;
@@ -14,6 +15,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_the_cabin((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
+		discard;
+	}
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float t = look.x;

@@ -9,6 +9,7 @@ extends Node
 ## --bot=bomber   the bombardier for a mission
 ## --bot=medic    goes to whoever is hurt and helps them
 ## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
+## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
 ## --from / --until / --again   when a pilot bot sits, leaves and sits again
 
@@ -123,6 +124,7 @@ func _sit(mine: CrewMember, station: String, delta: float) -> void:
 		mine.look_yaw = rotate_toward(mine.look_yaw, yaw, 1.4 * delta)
 		mine.look_pitch = move_toward(mine.look_pitch, pitch, 1.4 * delta)
 		mine.firing = way.length() < 620.0 and absf(angle_difference(mine.look_yaw, yaw)) + absf(mine.look_pitch - pitch) < 0.02
+	mine.pick = int(Args.number("pick"))
 	mine.limit_look()
 
 

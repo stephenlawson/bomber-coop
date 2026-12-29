@@ -3,6 +3,7 @@ shader_type spatial;
 // drifts off. Also the flash and dust of a gun. INSTANCE_CUSTOM: order, two
 // random numbers, kind (0 ball, 1 arm, 2 flash).
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://shaders/outside_only.gdshaderinc"
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 haze : source_color = vec3(0.60, 0.68, 0.76);
@@ -59,6 +60,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (in_the_cabin((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) {
+		discard;
+	}
 	vec2 p = (UV - 0.5) * 2.0;
 	float r = length(p);
 	float grain = texture(noise, UV * 0.24 + look.y).r;

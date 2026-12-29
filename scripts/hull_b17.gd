@@ -22,7 +22,7 @@ const COPILOT_SEAT := Vector3(0.44, DECK, -8.60)
 const SEAT_EXIT := Vector3(0.0, DECK + 0.05, -8.17)
 const WINDOW := Vector4(1.77, 0.425, 0.94, 0.78)    # middle along, middle up, long, tall
 const WINDOW_BEND := 7.0       # how square its corners are
-const WAIST_GUN := Vector3(0.84, 0.425, 1.77)    # where the right one turns
+const WAIST_GUN := Vector3(0.95, 0.425, 1.77)    # where the right one turns
 const NOSE_FLOOR := -0.46
 const TAIL_WALL := 9.45        # the tail gunner's room is behind this
 const TAIL_END := 9.98         # as far back as you can crawl
@@ -84,10 +84,10 @@ func _init() -> void:
 	for side: float in [-1.0, 1.0]:
 		var station := "left" if side < 0.0 else "right"
 		stations[station] = {"label": station + " waist gunner", "seat": Vector3(0.31 * side, FLOOR, WAIST_GUN.z), "exit": Vector3(0.0, FLOOR + 0.03, WAIST_GUN.z),
-			"face": -PI * 0.5 * side, "turns": 0.92, "up": 0.45, "down": -0.68, "round": true, "stand": true, "stops": true,
+			"face": -PI * 0.5 * side, "turns": 1.06, "up": 0.45, "down": -0.68, "round": true, "stand": true,
 			"spot": WAIST_GUN * Vector3(side, 1, 1), "turrets": [station + "_gun"]}
 		turrets[station + "_gun"] = {"at": WAIST_GUN * Vector3(side, 1, 1), "rest": -PI * 0.5 * side, "up": true, "long": 1.02, "apart": 0.0,
-			"turns": 1.2, "tilts": 1.0, "hand": true}
+			"turns": 1.2, "tilts": 1.0, "hand": true, "loose": true}
 		# The bombardier and the navigator took turns at these.
 		var cheek := station + "_cheek"
 		var out := 0.52

@@ -89,15 +89,16 @@ The navigator gets a chart with the plane's real position and the heading to ste
 | Mouse | Aims. A turret with a computer or a sight aims ahead for you: hold the fighter in the middle, inside the ring of dots. A gun you hold yourself, and the B-17's tail guns, shoot where they point, so aim ahead of a fighter that crosses |
 | Left button | Fire |
 | Right button | Look closer |
+| Q | In the B-29: aim just one of your turrets, then the next, then all of them again |
 
-| Seat | Guns |
-|---|---|
-| Left and right gunner | The gun at the window. The belly turret follows along, and the tail guns too if nobody sits there |
-| Top gunner | Both top turrets, plus the tail guns if nobody sits there |
-| Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin |
-| Bombardier | Both front turrets |
+| B-29 seat | First call on | Also gets, when nobody with first call shoots them |
+|---|---|---|
+| Bombardier | Both front turrets | |
+| Top gunner | Rear top turret | Front top turret |
+| Left and right gunner | The gun at the window, and the rear belly turret | Front belly turret, and the tail guns if nobody sits there |
+| Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin | |
 
-When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.
+The real B-29 shared its turrets out much like this. When two gunners could use the same one, it goes to whoever is shooting, and the line at the bottom left says which ones are yours. Turrets stop before they point at your own plane. **The B-17's side guns do not:** nothing but your own care keeps them off your wings, engines and tail, and a few seconds of fire can cost you an engine. An engineer in their seat slowly nurses the worst engine back to health.
 
 In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets seven or eight at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
 
