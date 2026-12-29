@@ -30,7 +30,7 @@ Made with ChatGPT on 28 December 2026. It builds shapes with code instead of fro
 
 | File | Result |
 |---|---|
-| `gunner_sight.glb` | In the game. A lens behind the glass blocked the view, so the converter removes it |
+| `gunner_sight.glb` | Not used any more. The game builds one after photographs of the real sight |
 | `top_gunner_chair.glb` | In the game. Seat turns with the gunner |
 | `engineer_panel.glb` | In the game, with working gauges on top of its painted ones |
 | `radar_station.glb`, `radio_station.glb` | In the game |
@@ -78,6 +78,18 @@ All 12 are good and in the game. Sizes, directions, hinges and triangle counts a
 The second versions of `jeep` (lower windshield) and `quonset_hut` (real ribs, rust) are in the game too. Nothing left to change.
 
 The originals are sorted into folders, see [assets/incoming](../assets/incoming/README.md).
+
+## Trains, hangar and gun directors: how they went
+
+All 11 came in December 2026 and are in the game. Sizes, directions and hinges are right. Nothing needs changing.
+
+| File | Where it is |
+|---|---|
+| `boxcar`, `coal_wagon`, `tank_wagon`, `locomotive` | On the railway at the target. Far away the game draws simpler ones |
+| `japanese_truck` | At the target |
+| `gun_director`, `rangefinder` | In the middle of every anti-aircraft battery. They follow the plane |
+| `hangar`, `fuel_tank`, `water_tower` | On the airfield |
+| `b17_bomb_bay_doors` | On the B-17 |
 
 ## Next batch for ChatGPT
 

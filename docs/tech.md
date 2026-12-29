@@ -69,7 +69,10 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 - The host flies the fighters and decides when the bomber is hit.
 - **Each gunner's own PC decides what they hit**, and tells the host. What you see is what counts, even with lag.
-- The guns aim ahead of a fighter for you once it is near the middle of the sight. The real B-29 had a computer that did this.
+- The turrets aim ahead of a fighter for you once it is near the middle of the sight. The real B-29 had a computer that did this. Guns aimed by eye (`by_eye` in `scripts/hull.gd`) only get a nudge of up to 1.2 degrees, so the tracers always leave where the barrel points.
+- The first round of every burst is a tracer. Ours go dark after 0.55 seconds, so old ones don't hang about while you swing the gun. `--keys=tracers` measures all of this.
+- The B-29's sights (`scripts/sighting_station.gd`) follow photographs of the real pedestal sight: the base stays put, the yoke turns, the sight tilts, and the gunner's head moves round behind it. The ring of dots closes round the fighter's wings.
+- E picks the seat or passage you look at most directly, out of those within reach (`choices` in `scripts/game.gd`).
 - Every turret knows which directions point at its own plane or a gunner's dome, and rides over them (`keep_clear` in `scripts/hull.gd`).
 - A side gunner's eyes move with the gun, so the ring sight always lines up (`eye` in `scripts/hull_b29.gd`).
 - Bullets and fighters are measured from the bomber, not from the map, so distance flown does not matter.
@@ -131,6 +134,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
 - `--start=x,z,height,heading` starts a mission in the air, and `--homeward` starts it after the bombs are gone.
 - `godot --path . -- --solo --mission --bot=mission --snap=<folder>/f#.jpg --count=8 --every=5` takes pictures of what a player sees. Add `--from="x,y,z,yaw,pitch,fov"` to see it from outside.
+- `--solo --bot=stand --stand=x,y,z,turn,tilt --snap=file.jpg --at=3` shows what a player standing there sees, names included. `--bot=tail --face=turn,tilt` holds a gunner's view still.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
 Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.

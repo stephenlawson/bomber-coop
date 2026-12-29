@@ -9,6 +9,7 @@ extends MultiMeshInstance3D
 enum {OURS, MINE, THEIRS}      # MINE were fired by this player and can hit
 const MOST := 420
 const STREAK := 0.016          # how many seconds of flight a tracer smears over
+const BURNS := 0.55            # tracers from the bomber go dark after this many seconds, so old ones do not clutter the view
 
 var _at := PackedVector3Array()
 var _speed := PackedVector3Array()
@@ -91,6 +92,10 @@ func draw_from(eye: Vector3) -> void:
 		var wide := maxf(0.045, away.length() * 0.0016)
 		multimesh.set_instance_transform(shown, Transform3D(Basis(side * wide, along * long, side.cross(along)), middle))
 		var fade := clampf(_left[i] * 4.0, 0.0, 1.0)
+		if _kind[i] != THEIRS:
+			fade = clampf((BURNS - _flown[i] / _speed[i].length()) * 5.0, 0.0, 1.0)
+			if fade <= 0.0:
+				continue
 		multimesh.set_instance_color(shown, (Color(1.0, 0.42, 0.14) if _kind[i] != THEIRS else Color(0.95, 0.85, 0.55)) * fade)
 		shown += 1
 	multimesh.visible_instance_count = shown

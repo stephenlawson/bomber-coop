@@ -9,9 +9,15 @@ var _task := Label.new()
 var _corner := Label.new()
 var _crew := Label.new()
 var _notice_left := 0.0
+var _signs := Control.new()
+var _marks := []           # [where, name, whether E means this one, how bright]
 
 
 func _ready() -> void:
+	_signs.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signs.draw.connect(_draw_signs)
+	add_child(_signs)
 	_style(_prompt, 20, HORIZONTAL_ALIGNMENT_CENTER)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE, 90)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -61,6 +67,33 @@ func status(text: String) -> void:
 func notice(text: String) -> void:
 	_notice.text = text
 	_notice_left = 5.0
+
+
+## Names on the seats and doorways around you.
+func marks(what: Array) -> void:
+	if what.is_empty() and _marks.is_empty():
+		return
+	_marks = what
+	_signs.queue_redraw()
+
+
+func _draw_signs() -> void:
+	var font := ThemeDB.fallback_font
+	for mark: Array in _marks:
+		var at: Vector2 = mark[0]
+		var color := Color(1.0, 0.80, 0.42) if mark[2] else Color(0.93, 0.91, 0.82, mark[3])
+		var tall := 19 if mark[2] else 15
+		var shade := Color(0, 0, 0, 0.65 * color.a)
+		_signs.draw_circle(at, 6.5 if mark[2] else 4.0, shade, true, -1.0, true)
+		_signs.draw_circle(at, 4.5 if mark[2] else 2.6, color, true, -1.0, true)
+		if mark[2]:
+			_signs.draw_arc(at, 12.0, 0.0, TAU, 40, shade, 4.0, true)
+			_signs.draw_arc(at, 12.0, 0.0, TAU, 40, color, 2.0, true)
+		var text: String = ("E   " if mark[2] else "") + mark[1]
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x
+		var from := at + Vector2(-wide * 0.5, -20.0 if mark[2] else -11.0)
+		_signs.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, 5, shade)
+		_signs.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, color)
 
 
 ## The current step of the mission.

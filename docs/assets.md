@@ -24,11 +24,11 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | Script | Makes |
 |---|---|
 | `tools/prepare_b29.py <downloads>` | B-29 outside and cockpit, fitted together |
-| `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT |
+| `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT, the B-17's wheels, bomb racks and bay doors |
 | `tools/prepare_fighter.py <downloads>` | The Zero |
 | `tools/prepare_deck.py assets/incoming` | The B-17's flight deck |
 | `tools/prepare_b17_guns.py assets/incoming` | The B-17's top and ball turrets, nose room and tail position. Its other guns and nose glass are built in `scripts/b17_guns.gd` |
-| `tools/prepare_scenery.py assets/incoming` | Trucks, tower, huts, ship and cranes for the airfield and target |
+| `tools/prepare_scenery.py assets/incoming` | Trucks, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 
 For example:

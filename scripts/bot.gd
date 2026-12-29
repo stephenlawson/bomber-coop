@@ -8,6 +8,8 @@ extends Node
 ## --bot=mission  flies the whole mission, and drops the bombs too if nobody else can
 ## --bot=bomber   the bombardier for a mission
 ## --bot=medic    goes to whoever is hurt and helps them
+## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
+## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
 ## --from / --until / --again   when a pilot bot sits, leaves and sits again
 
 var game: Node
@@ -28,6 +30,13 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_fly(mine)
 		"walker":
 			_walk(mine)
+		"stand":
+			var spot := Args.text("stand").split_floats(",")
+			if _goal == 0:
+				_goal = 1
+				mine.climb_to(Vector3(spot[0], spot[1], spot[2]))
+			mine.look_yaw = deg_to_rad(spot[3])
+			mine.look_pitch = deg_to_rad(spot[4])
 		"mission":
 			_fly_mission(mine)
 		"medic":
@@ -92,13 +101,22 @@ func _sit(mine: CrewMember, station: String, delta: float) -> void:
 		return
 	var seat: Dictionary = mine.hull.stations[station]
 	var target := _pick_target(mine) if seat.has("turrets") else null
-	if target == null:
+	if Args.has("face"):
+		# Keeps looking one way, in degrees from the middle of the seat's view.
+		var look := Args.text("face").split_floats(",")
+		mine.look_yaw = seat.get("face", 0.0) + deg_to_rad(look[0])
+		mine.look_pitch = deg_to_rad(look[1])
+		mine.firing = Args.has("fire")
+	elif target == null:
 		mine.firing = false
 		mine.look_yaw = seat.get("face", 0.0) + sin(_time * 0.5) * 0.9
 		mine.look_pitch = sin(_time * 0.8) * 0.4
 	else:
 		# Swings after the fighter no faster than a person would, a bit unsteadily.
-		var way: Vector3 = game.flight.shown.basis().inverse() * target.shown_at - mine.eye_transform().origin
+		var goal: Vector3 = target.shown_at
+		if mine.hull.by_eye(station):       # has to aim ahead by itself
+			goal += target.shown_speed * goal.length() / Combat.GUN_SPEED
+		var way: Vector3 = game.flight.shown.basis().inverse() * goal - mine.eye_transform().origin
 		var yaw := atan2(-way.x, -way.z) + sin(_time * 2.3) * 0.006
 		var pitch := atan2(way.y, Vector2(way.x, way.z).length()) + sin(_time * 3.1) * 0.005
 		mine.look_yaw = rotate_toward(mine.look_yaw, yaw, 1.4 * delta)

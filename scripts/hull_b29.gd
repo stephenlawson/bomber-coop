@@ -24,7 +24,8 @@ const GUN := Vector3(1.28, 0.11, 1.75)    # where the right window's gun turns
 const TAIL_WALL := 12.35       # the tail gunner's room is behind this
 const TAIL_END := 13.32        # as far back as you can crawl
 const TAIL_FLOOR := -0.12
-const TAIL_SIGHT := Vector3(0, 0.87, 14.30)   # the gunner's head swings around this
+const TAIL_SIGHT := Vector3(0, 0.87, 14.30)   # the glass of the tail gunner's sight
+const NOSE_SIGHT := Vector3(0, 0.20, -13.98)  # the hinge of the bombardier's
 const BAYS := [-7.55, -1.35]   # the middle of each bomb bay
 const BAY_LONG := 2.9
 const BAY_WIDE := 0.52         # how far round the belly each door reaches, in radians
@@ -55,14 +56,17 @@ func _init() -> void:
 	stations = {
 		"pilot": {"label": "pilot", "seat": Vector3(-0.70, -1.02, -12.60), "exit": aisle},
 		"bombardier": {"label": "bombardier", "seat": Vector3(0.0, -1.13, -13.62), "exit": Vector3(0.0, FLOOR + 0.03, -13.05),
-			"turns": 1.05, "up": 0.60, "down": -0.80, "round": true, "turrets": ["lower_front", "upper_front"]},
+			"turns": 1.05, "up": 0.60, "down": -0.80, "round": true, "turrets": ["lower_front", "upper_front"],
+			"around": NOSE_SIGHT, "behind": Vector3(0, SightingStation.RISE * 0.90, 0.33)},
 		"navigator": {"label": "navigator", "seat": Vector3(-0.78, FLOOR, -10.75), "exit": Vector3(0.0, FLOOR + 0.03, -10.60), "turns": 1.9},
 		"engineer": {"mends": true, "label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
 			"face": PI, "turns": 1.9},
-		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
-			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front", "tail"]},
+		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "spot": Vector3(0.0, 0.42, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
+			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front", "tail"],
+			"around": Vector3(0.0, 1.29, DOME), "out": Vector3(0, -SightingStation.RISE * 0.66, -0.25), "behind": Vector3(0, SightingStation.RISE * 0.66, 0.25)},
 		"tail": {"label": "tail gunner", "seat": Vector3(0.0, TAIL_SIGHT.y - EYE_SEATED, 14.05), "exit": Vector3(0.0, _crawlway(13.0) + 0.03, 13.0),
-			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "own": true, "cramped": true, "turrets": ["tail"]},
+			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "own": true, "cramped": true, "turrets": ["tail"],
+			"around": TAIL_SIGHT - Vector3(0, SightingStation.RISE * 0.80, 0), "behind": Vector3(0, SightingStation.RISE * 0.80, 0.28)},
 		"left": {"label": "left gunner", "seat": Vector3(-0.84, -1.12, BLISTER.z), "exit": Vector3(-0.40, AFT + 0.03, BLISTER.z + 0.34),
 			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["left_gun", "lower_back", "tail"]},
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
@@ -94,9 +98,9 @@ func _init() -> void:
 	var back := Vector3(0.0, AFT, AFT_WALL + 0.42)
 	var tail_door := Vector3(0.0, AFT, BACK_WALL - 0.45)
 	passages = [
-		{"near": front, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, FRONT_WALL + 0.30), "face": PI, "label": "Climb into the tunnel to the gunners"},
-		{"near": back, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, AFT_WALL - 0.30), "face": 0.0, "label": "Climb into the tunnel to the cockpit"},
-		{"near": tail_door, "to": Vector3(0.0, _crawlway(BACK_WALL + 0.45) + 0.02, BACK_WALL + 0.45), "face": PI, "label": "Crawl to the tail"},
+		{"near": front, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, FRONT_WALL + 0.30), "face": PI, "spot": Vector3(0.0, TUNNEL, FRONT_WALL), "label": "Climb into the tunnel to the gunners", "name": "Tunnel to the gunners"},
+		{"near": back, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, AFT_WALL - 0.30), "face": 0.0, "spot": Vector3(0.0, TUNNEL, AFT_WALL), "label": "Climb into the tunnel to the cockpit", "name": "Tunnel to the cockpit"},
+		{"near": tail_door, "to": Vector3(0.0, _crawlway(BACK_WALL + 0.45) + 0.02, BACK_WALL + 0.45), "face": PI, "spot": Vector3(0.0, AFT + 0.80, BACK_WALL), "label": "Crawl to the tail", "name": "Crawlway to the tail"},
 	]
 	path = [
 		{"at": Vector3(0.0, FLOOR, -12.3)}, {"at": front, "use": true}, {"at": Vector3(0.0, TUNNEL, AFT_WALL + 0.9)},
@@ -639,8 +643,8 @@ func _add_gunners() -> void:
 	for i in 3:
 		var a := i * TAU / 3.0 + 0.5
 		_kit.tube("frame", Vector3(sin(a) * 0.36, 1.20, DOME + cos(a) * 0.36), Vector3(sin(a) * 0.62, 1.10, DOME + cos(a) * 0.62), 0.012)
-	_add_sight("bombardier", 1.0, 0.50, Vector3.INF)
-	_add_sight("top", 0.52, 0.245, Vector3(0, 1.20, DOME + 0.30))
+	_add_nose_sight()
+	_add_top_sight()
 	for side: float in [-1.0, 1.0]:
 		var station := "left" if side < 0.0 else "right"
 		var seat: Vector3 = stations[station].seat
@@ -663,6 +667,46 @@ func _add_gunners() -> void:
 		# The switch box beside each gunner.
 		var box := skin(BLISTER.z + 0.62, deg_to_rad(88.0 * side), 0.10)
 		_kit.box("panel", box, Vector3(0.08, 0.24, 0.20))
+
+
+## The bombardier's sight hangs on two hinged arms from the side of the nose, so
+## that it can be pushed away for the bomb run.
+func _add_nose_sight() -> void:
+	const SIZE := 0.90
+	_add_station("bombardier", SIZE)
+	var base := SightingStation.base(self, SIZE)
+	base.position = NOSE_SIGHT
+	add_child(base)
+	var low := NOSE_SIGHT + Vector3(0, SightingStation.BASE * SIZE, 0)
+	_kit.box("steel", low - Vector3(0, 0.012, 0), Vector3(0.20, 0.022, 0.15))
+	var wall := skin(-13.55, deg_to_rad(108.0), 0.05)
+	var elbow := Vector3(0.44, low.y - 0.045, -13.86)
+	for lift: float in [-0.022, 0.022]:
+		_kit.tube("steel", low + Vector3(0.05, -0.045 + lift, 0), elbow + Vector3(0, lift, 0), 0.0095)
+		_kit.tube("steel", elbow + Vector3(0, lift, 0), Vector3(wall.x, elbow.y + lift, wall.z), 0.0095)
+	for joint: Vector3 in [low + Vector3(0.05, -0.045, 0), elbow, Vector3(wall.x, elbow.y, wall.z)]:
+		_kit.tube("olive", joint - Vector3(0, 0.040, 0), joint + Vector3(0, 0.040, 0), 0.020, -1.0, 20)
+
+
+## The top gunner's hangs from a rail round the dome and turns with the chair.
+func _add_top_sight() -> void:
+	const SIZE := 0.66
+	var turning := _add_station("top", SIZE)
+	var kit := MeshKit.new()
+	for key: String in ["steel", "olive"]:
+		kit.material(key, _kit.look(key))
+	var arc := PackedVector3Array()
+	for i in 17:
+		var a := lerpf(-0.75, 0.75, i / 16.0)
+		arc.append(Vector3(sin(a) * 0.335, -0.075, 0.25 - cos(a) * 0.335))
+	kit.hose("olive", arc, 0.010, 10)
+	for side: float in [-1.0, 1.0]:
+		var rail := Vector3(sin(0.55) * 0.335 * side, -0.075, 0.25 - cos(0.55) * 0.335)
+		kit.tube("steel", rail, Vector3(0.050 * side, SightingStation.BASE * SIZE + 0.02, -0.004), 0.008)
+		kit.box("steel", rail, Vector3(0.030, 0.034, 0.030))
+	kit.finish(turning)
+	var base := SightingStation.base(self, SIZE)
+	turning.add_child(base)
 
 
 # --- the tail gunner ---------------------------------------------------------
@@ -752,7 +796,15 @@ func _add_tail() -> void:
 		_kit.tube("steel", left, right, 0.018)
 		for x: float in [-0.14, 0.14]:
 			_kit.tube("steel", Vector3(x, left.y, seat.z + along), Vector3(x, seat.y + 0.29, seat.z + along), 0.012)
-	_add_tail_sight()
+	_add_station("tail", 0.80)
+	var stand := SightingStation.base(self, 0.80)
+	stand.position = stations.tail.around
+	add_child(stand)
+	# The shelf it is bolted to.
+	var shelf: Vector3 = stations.tail.around + Vector3(0, SightingStation.BASE * 0.80 - 0.008, 0)
+	_kit.box("olive", shelf, Vector3(0.24, 0.014, 0.17))
+	for side: float in [-1.0, 1.0]:
+		_kit.tube("frame", shelf + Vector3(0.10 * side, -0.005, 0.0), skin(shelf.z, deg_to_rad(112.0 * side), 0.01), 0.013)
 	_prop("oxygen_bottle", skin(12.75, deg_to_rad(-82.0), 0.13) - Vector3(0, 0.27, 0), Basis(Vector3.UP, PI * 0.5), 0.62)
 
 

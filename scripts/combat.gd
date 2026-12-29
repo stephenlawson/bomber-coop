@@ -12,6 +12,8 @@ const TURRET_EVERY := 0.045          # two barrels taking turns
 const FIGHTER_EVERY := 0.055
 const GUN_RANGE := 1.25              # seconds a bullet stays dangerous
 const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this close to the middle
+const MOST_LEAD := deg_to_rad(1.2)   # how much a gun held by hand may shoot aside of its own barrel
+const WINGS := 6.0                   # half the span of a fighter
 const HIT_DAMAGE := 9.0
 const ENGINE_DAMAGE := 0.06
 const SPLINTER_DAMAGE := 0.18
@@ -40,6 +42,8 @@ var _send_timer := 0.0
 var _plane := Basis.IDENTITY         # how the bomber is turned in the world
 var _moving := Vector3.ZERO          # how fast it flies
 var _gun_timers: Dictionary = {}
+var _bursts: Dictionary = {}         # turret -> rounds since the trigger went down
+var _framed := 0.0                   # how wide the fighter in my sight looks
 var _speakers: Dictionary = {}       # turret -> AudioStreamPlayer3D
 var _claims: Dictionary = {}         # fighter -> hits not yet reported
 var _claim_timer := 0.0
@@ -301,6 +305,8 @@ func update(delta: float) -> void:
 		if guns.is_empty() or member.down:
 			continue
 		points[member.station] = aim_point(member)
+		if member.is_me:
+			game.hull.frame_target(member.station, _framed, delta)
 		triggers[member.station] = member
 	var mine: CrewMember = game.me()
 	var shooting: Dictionary = {}     # turret -> whether it is me
@@ -401,6 +407,8 @@ func aim_point(member: CrewMember) -> Vector3:
 	var view := member.eye_transform()
 	var eye := _plane * view.origin
 	var look := -(_plane * view.basis.z)
+	if game.hull.by_eye(member.station):
+		return _plane.inverse() * _by_eye(member, eye, look)
 	var best: Fighter
 	var least := HELP_ANGLE
 	for f: Fighter in fighters.values():
@@ -408,6 +416,8 @@ func aim_point(member: CrewMember) -> Vector3:
 		if f.phase != Fighter.DOWN and way.length() < 1300.0 and look.angle_to(way) < least:
 			least = look.angle_to(way)
 			best = f
+	if member.is_me:
+		_framed = atan(WINGS / best.shown_at.distance_to(eye)) if best else 0.0
 	if best == null:
 		return view.origin - view.basis.z * 450.0
 	var away := (best.shown_at - eye).length()
@@ -418,12 +428,30 @@ func aim_point(member: CrewMember) -> Vector3:
 	return _plane.inverse() * (best.shown_at + best.shown_speed * time + off)
 
 
+## A gun without a computer: the bullets follow the barrel. Aiming ahead is up to
+## the gunner. Close to the right spot they get a nudge too small to see.
+func _by_eye(member: CrewMember, eye: Vector3, look: Vector3) -> Vector3:
+	var gun: Vector3 = _plane * game.hull.turrets[game.hull.stations[member.station].turrets[0]].at
+	var out := eye + look * 450.0
+	var least := MOST_LEAD * 2.0
+	for f: Fighter in fighters.values():
+		var goal := f.shown_at
+		for i in 2:
+			goal = f.shown_at + f.shown_speed * goal.distance_to(gun) / GUN_SPEED
+		var turned := look.angle_to(goal - eye)
+		if f.phase != Fighter.DOWN and goal.length() < 1300.0 and turned < least:
+			least = turned
+			out = gun + look.slerp((goal - gun).normalized(), minf(1.0, MOST_LEAD / maxf(turned, 0.001))) * goal.distance_to(gun)
+	return out
+
+
 func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 	for turret: String in game.hull.turrets:
 		var ready_to: bool = shooting.has(turret) and game.hull.may_fire(turret)
 		_speak(turret, ready_to)
 		if not ready_to:
 			_gun_timers[turret] = 0.0
+			_bursts[turret] = 0
 			continue
 		var left: float = _gun_timers.get(turret, 0.0) - delta
 		while left <= 0.0:
@@ -435,7 +463,10 @@ func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 			var turn := _plane * barrel.basis
 			var way := (turn * Vector3(randfn(0.0, 0.0022), randfn(0.0, 0.0022), -1.0)).normalized()
 			var from := _plane * barrel.origin
-			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] else Shots.OURS, rounds_fired % 3 == 0, GUN_RANGE)
+			# The first round is always a tracer, so you see at once where the gun points.
+			var single: bool = game.hull.turrets[turret].get("hand", false)
+			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] else Shots.OURS, single or _bursts.get(turret, 0) % 2 == 0, GUN_RANGE)
+			_bursts[turret] = _bursts.get(turret, 0) + 1
 			_smoke.puff(Smoke.FLASH, from + way * 0.25, Vector3.ZERO, 0.035, randf_range(0.7, 1.2), 0.5)
 		_gun_timers[turret] = left
 

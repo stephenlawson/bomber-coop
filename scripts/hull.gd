@@ -20,7 +20,7 @@ const GUN_TILTS_AT := 0.4225    # height of the hinge in the waist gun model
 const EYE_SEATED := 1.42       # above the spot given as "seat"
 const BEHIND_GUN := Vector3(0, 0.243, 0.52)   # a window gunner's eye, in line with the ring sight
 const SIGHT_SIZE := 0.85
-const TURN_SPEED := 2.4        # how fast turrets turn, in radians per second
+const TURN_SPEED := 7.0        # how fast turrets turn, in radians per second. Faster than the real ones, so they keep up with a mouse
 
 var title := ""
 var shape_file := ""
@@ -40,7 +40,8 @@ var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here
 ## points), turns (how far you can look to each side), up and down (how far you
 ## can tilt your head), round (the limits are an oval, for a round window), swivel
 ## (the chair turns with you), turrets, stand (seat is where your feet are), low (feet forward), hidden
-## (nobody can see you in there), stops (your gun cannot be swung at your own
+## (nobody can see you in there), around, out and behind (for a sight on a stand: the
+## hinge, how far the sight sits from there, and the eye behind it), stops (your gun cannot be swung at your own
 ## plane), spot (what to look at to sit there, in a crowded cabin).
 var stations: Dictionary = {}
 ## Ways through: stand near "near", press E, end up at "to".
@@ -142,15 +143,10 @@ func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my
 		var look: Vector2 = looks.get(station, Vector2(stations[station].get("face", 0.0), 0.0))
 		var turn := Basis.from_euler(Vector3(look.y, look.x, 0))
 		var eyes := eye(station, look)
-		sight.node.transform = Transform3D(turn, eyes + turn * Vector3(0, -sight.drop, -sight.reach))
+		sight.node.transform = Transform3D(turn, eyes - turn.z * float(sight.reach))
 		sight.glass.visible = station == my_station
-		if sight.arm == null:
-			continue
-		# The arm rides around the rim, so it never crosses the view.
-		var foot: Vector3 = sight.foot
-		var middle := Vector3(eyes.x, foot.y, eyes.z)
-		foot = middle + Basis(Vector3.UP, look.x) * Vector3(0, 0, -foot.distance_to(middle))
-		_stretch(sight.arm, foot, eyes + turn * Vector3(0, -0.20 * sight.size, -sight.reach))
+		if sight.has("yoke"):
+			sight.yoke.transform = Transform3D(Basis(Vector3.UP, look.x), sight.node.position - turn * Vector3(0, SightingStation.RISE * sight.size, 0))
 
 
 func _aimed(key: String) -> Vector2:
@@ -222,9 +218,18 @@ func _hits_self(from: Vector3, turn: Basis) -> bool:
 ## always look along its sights.
 func eye(station: String, look: Vector2) -> Vector3:
 	var gun: String = station + "_gun"
+	var turn := Basis.from_euler(Vector3(look.y, look.x, 0))
 	if turrets.has(gun):
-		return turrets[gun].at + Basis.from_euler(Vector3(look.y, look.x, 0)) * BEHIND_GUN
+		return turrets[gun].at + turn * (BEHIND_GUN + Vector3(0, 0, turrets[gun].get("back", 0.0)))
+	var seat: Dictionary = stations[station]
+	if seat.has("around"):
+		return seat.around + Basis(Vector3.UP, look.x) * (seat.get("out", Vector3.ZERO) as Vector3) + turn * (seat.behind as Vector3)
 	return stations[station].seat + Vector3(0, EYE_SEATED, 0)
+
+
+## Whether this seat has no sight computer, so that aiming ahead is up to the gunner.
+func by_eye(station: String) -> bool:
+	return turrets.has(station + "_gun") or stations[station].get("by_eye", false)
 
 
 ## A gun jumps back a little with every round.
@@ -421,7 +426,7 @@ func _prop(title: String, at: Vector3, turn := Basis.IDENTITY, size := 1.0) -> N
 			"enamel": Materials.painted(Color(0.27, 0.31, 0.24), 0.22, 0.1, 0.62), "alloy": _kit.look("alloy"), "canvas": _kit.look("leather"),
 			"khaki": _kit.look("leather"), "veneer": _kit.look("wood"), "blued": _gunmetal(0.085), "worn": _gunmetal(0.20),
 			"boot": _kit.look("leather"), "copper": Materials.painted(Color(0.42, 0.24, 0.14), 0.1, 0.7, 0.45), "rubber": _kit.look("rubber"),
-			"seam": _kit.look("steel"), "glass": Materials.glass(),
+			"seam": _kit.look("steel"), "belly": Materials.painted(Color(0.50, 0.50, 0.47), 0.25, 0.10, 0.60), "glass": Materials.glass(),
 		}
 	var node: Node3D = (load("res://assets/models/prop_%s.glb" % title) as PackedScene).instantiate()
 	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -489,57 +494,70 @@ func _pivot(key: String) -> Dictionary:
 	return _pivots[key]
 
 
-## The gunner's sight. It swings with the gunner's eyes; the turrets follow it.
-func _add_sight(station: String, size: float, reach: float, foot: Vector3, drop := 0.012) -> void:
+## A glowing ring that swings with the gunner's eyes; the turrets follow it.
+func _add_sight(station: String, size: float, reach: float) -> void:
 	var node := Node3D.new()
 	add_child(node)
-	# The bombardier only has the ring, so the bombsight stays in view.
-	var whole := foot != Vector3.INF
-	if whole:
-		# Line up the middle of the sight glass with the gunner's eye.
-		var head := _prop("sight_head", Vector3(0, -0.36, 0) * SIGHT_SIZE * size, Basis.IDENTITY, SIGHT_SIZE * size)
-		head.reparent(node, false)
 	var glass := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.146, 0.129) * SIGHT_SIZE * size
 	glass.mesh = quad
 	var ring := ShaderMaterial.new()
 	ring.shader = preload("res://shaders/reticle.gdshader")
+	ring.set_shader_parameter("tint", Vector3.ZERO)
 	glass.material_override = ring
-	if not whole:
-		ring.set_shader_parameter("tint", Vector3.ZERO)
 	node.add_child(glass)
-	var arm: MeshInstance3D
-	if whole:
-		arm = MeshInstance3D.new()
-		var rod := CylinderMesh.new()
-		rod.top_radius = 0.018 * size
-		rod.bottom_radius = 0.022 * size
-		rod.height = 1.0
-		arm.mesh = rod
-		arm.material_override = _kit.look("steel")
-		add_child(arm)
-	_sights[station] = {"node": node, "arm": arm, "foot": foot, "glass": glass, "reach": reach, "size": size, "drop": drop}
+	_sights[station] = {"node": node, "glass": glass, "reach": reach}
 
 
-## The tail gunner's sight, in a steel frame.
-func _add_tail_sight() -> void:
-	_add_sight("tail", 0.62, 0.25, Vector3.INF)
-	var model := _prop("tail_sight", Vector3(0, -0.60, -0.02), Basis(Vector3.UP, PI), 0.46)
-	model.reparent(_sights.tail.node, false)
-	var rim := MeshKit.new()
-	rim.material("steel", _kit.look("steel"))
-	var wide := Vector2(0.146, 0.129) * SIGHT_SIZE * 0.62 * 0.5
+## The B-29's pedestal sight. Where it hinges comes from the station. Returns
+## the part that turns with it.
+func _add_station(station: String, size: float) -> Node3D:
+	var behind: Vector3 = stations[station].behind
+	var node := Node3D.new()
+	var yoke := Node3D.new()
+	add_child(node)
+	add_child(yoke)
+	node.add_child(SightingStation.head(self, size))
+	yoke.add_child(SightingStation.yoke(self, size))
+	var glass := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = SightingStation.GLASS * size
+	glass.mesh = quad
+	var dots := ShaderMaterial.new()
+	dots.shader = preload("res://shaders/dot_ring.gdshader")
+	dots.set_shader_parameter("spread", quad.size * 0.5 / behind.z)
+	glass.material_override = dots
+	node.add_child(glass)
+	_sights[station] = {"node": node, "yoke": yoke, "glass": glass, "reach": behind.z, "size": size, "dots": dots, "ring": 0.035}
+	return yoke
+
+
+## Closes the ring of dots round a fighter whose wings look this wide, in
+## radians from the middle. 0 is no fighter.
+func frame_target(station: String, wide: float, delta: float) -> void:
+	var sight: Dictionary = _sights.get(station, {})
+	if sight.has("dots"):
+		sight.ring = lerpf(sight.ring, clampf(wide, 0.011, 0.085) if wide > 0.0 else 0.035, 1.0 - exp(-delta * 7.0))
+		sight.dots.set_shader_parameter("ring", sight.ring)
+
+
+## A small reflector sight round the glowing ring: the glass in a steel frame, and
+## the lamp in a box below it.
+func _add_reflector(station: String) -> void:
+	var kit := MeshKit.new()
+	kit.material("steel", _kit.look("steel"))
+	kit.material("dark", Materials.painted(Color(0.035, 0.035, 0.036), 0.10, 0.20, 0.55))
+	var wide: Vector2 = (_sights[station].glass.mesh as QuadMesh).size * 0.5
 	for x: float in [-1.0, 1.0]:
-		rim.tube("steel", Vector3(wide.x * x, -wide.y, 0), Vector3(wide.x * x, wide.y, 0), 0.0035, -1.0, 8)
-		rim.tube("steel", Vector3(-wide.x, wide.y * x, 0), Vector3(wide.x, wide.y * x, 0), 0.0035, -1.0, 8)
-	rim.finish(_sights.tail.node)
-
-
-## Stretches a rod between two points.
-func _stretch(rod: MeshInstance3D, from: Vector3, to: Vector3) -> void:
-	var along := MeshKit.aim((to - from).normalized())
-	rod.transform = Transform3D(along * Basis.from_scale(Vector3(1, from.distance_to(to), 1)), (from + to) * 0.5)
+		kit.tube("steel", Vector3(wide.x * x, -wide.y, 0), Vector3(wide.x * x, wide.y, 0), 0.0035, -1.0, 8)
+	kit.tube("steel", Vector3(-wide.x, wide.y, 0), Vector3(wide.x, wide.y, 0), 0.0035, -1.0, 8)
+	kit.box("dark", Vector3(0, -wide.y - 0.020, 0), Vector3(wide.x * 2.0 + 0.008, 0.040, 0.050))
+	kit.tube("dark", Vector3(0, -wide.y - 0.040, 0), Vector3(0, -wide.y - 0.110, 0), 0.027, 0.022, 24)
+	kit.tube("steel", Vector3(0, -wide.y - 0.110, 0), Vector3(0, -wide.y - 0.40, -0.05), 0.011, -1.0, 12)
+	for x: float in [-1.0, 1.0]:
+		kit.tube("steel", Vector3(x * wide.x * 0.7, -wide.y - 0.020, 0.025), Vector3(x * wide.x * 0.7, -wide.y - 0.020, 0.031), 0.006, -1.0, 12)
+	kit.finish(_sights[station].node)
 
 
 ## A wall across the plane with a round hole in it, seen from both sides.

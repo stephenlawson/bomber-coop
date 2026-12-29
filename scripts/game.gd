@@ -6,7 +6,8 @@ extends Node
 
 const SEND_EVERY := 1.0 / 30.0
 const SEAT_REACH := 1.1
-const HOW_TO_MOVE := "Mouse to look, WASD to walk, E to sit down or climb"
+const PASSAGE_REACH := 0.80
+const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E"
 
 var flight := Flight.new()
 var hull: Hull
@@ -506,27 +507,46 @@ func _read_controls(mine: CrewMember) -> void:
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
 
 
-## The closest seat within reach, or an empty name. In a crowded cabin it is the
-## one closest to the middle of your view.
-func near_seat(mine: CrewMember) -> String:
-	var best := ""
-	var closest := INF
+## Everything here that E could mean, and what is close by: seat or passage, spot
+## (where it is), label (what E would do), name, near (whether it is within reach)
+## and off (how far from the middle of your view).
+func choices(mine: CrewMember) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if mine.seated:
+		return out
 	var at := mine.shown_position()
 	for station: String in hull.stations:
-		var seat: Vector3 = hull.stations[station].seat
-		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
+		var place: Dictionary = hull.stations[station]
+		var seat: Vector3 = place.seat
 		if mine.crawling != hull.is_crawl(seat):
 			continue      # on the other side of a wall
-		if away < SEAT_REACH:
-			if hull.crowded:
-				away = _off_center(mine, hull.stations[station].get("spot", seat + Vector3(0, 0.8, 0)))
-			if away < closest:
-				closest = away
-				best = station
-	var passage := near_passage(mine)
-	if hull.crowded and not passage.is_empty() and _off_center(mine, passage.near) < closest:
-		return ""
+		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
+		var name_: String = (place.label as String).capitalize()
+		if seats.has(station):
+			name_ += ": " + str(roster.get(seats[station], "taken"))
+		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < SEAT_REACH,
+			"label": "Take the controls" if station == "pilot" else "Sit as %s" % place.label if not place.get("stand", false) else "Take the %s's place" % place.label})
+	if not mine.crawling:
+		for passage in hull.passages:
+			var away := Vector2(at.x - passage.near.x, at.z - passage.near.z).length()
+			out.append({"passage": passage, "spot": passage.get("spot", passage.near), "name": passage.get("name", passage.label), "away": away, "near": away < PASSAGE_REACH, "label": passage.label})
+	for choice in out:
+		choice.off = _off_center(mine, choice.spot)
+	return out
+
+
+## The one within reach that you look at most directly, or nothing.
+func choice(mine: CrewMember) -> Dictionary:
+	var best := {}
+	for one in choices(mine):
+		if one.near and (best.is_empty() or one.off < best.off):
+			best = one
 	return best
+
+
+## The seat E would take, or an empty name.
+func near_seat(mine: CrewMember) -> String:
+	return choice(mine).get("seat", "")
 
 
 func _off_center(mine: CrewMember, spot: Vector3) -> float:
@@ -534,22 +554,44 @@ func _off_center(mine: CrewMember, spot: Vector3) -> float:
 	return (-eyes.basis.z).angle_to(spot - eyes.origin)
 
 
+## The closest way through, wherever you look.
 func near_passage(mine: CrewMember) -> Dictionary:
+	var best := {}
+	var least := PASSAGE_REACH
 	if not mine.crawling and not mine.seated:
 		for passage in hull.passages:
-			var at := mine.shown_position()
-			if Vector2(at.x - passage.near.x, at.z - passage.near.z).length() < 0.55:
-				return passage
-	return {}
+			var away := Vector2(mine.shown_position().x - passage.near.x, mine.shown_position().z - passage.near.z).length()
+			if away < least:
+				least = away
+				best = passage
+	return best
+
+
+## Names in the picture: bright for what E would do now, faint for what is close.
+func _marks(mine: CrewMember) -> Array:
+	var out := []
+	if mine.seated or Args.has("shots"):
+		return out
+	var best := choice(mine)
+	for one in choices(mine):
+		var chosen: bool = not best.is_empty() and one.spot == best.spot
+		if not chosen and not one.near and (one.away > 2.8 or one.off > 0.75) or _camera.is_position_behind(one.spot):
+			continue
+		out.append([_camera.unproject_position(one.spot), one.name, chosen, 1.0 if chosen else (0.80 if one.near else 0.50)])
+	return out
 
 
 func use_passage(mine: CrewMember) -> bool:
 	var passage := near_passage(mine)
 	if passage.is_empty():
 		return false
+	_go_through(mine, passage)
+	return true
+
+
+func _go_through(mine: CrewMember, passage: Dictionary) -> void:
 	mine.climb_to(passage.to)
 	mine.look_yaw = passage.face
-	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -572,13 +614,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:
-				var seat := near_seat(mine)
+				var what := choice(mine)
 				if mine.seated:
 					ask_for_seat.rpc_id(1, "")
-				elif seat != "":
-					ask_for_seat.rpc_id(1, seat)
-				else:
-					use_passage(mine)
+				elif what.has("seat"):
+					ask_for_seat.rpc_id(1, what.seat)
+				elif what.has("passage"):
+					_go_through(mine, what.passage)
 			KEY_F:
 				if mine.station == "bombardier":
 					sight.set_open(not sight.open)
@@ -700,6 +742,7 @@ func _update_hud(mine: CrewMember) -> void:
 	if _report_open or chart_open:
 		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
 		_hud.status("")
+		_hud.marks([])
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
@@ -711,17 +754,13 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.prompt(text)
 	elif mine.seated:
 		_hud.prompt("Your guns cannot point there" if combat.blocked else "")
-	elif near_seat(mine) != "":
-		var seat := near_seat(mine)
-		var label: String = hull.stations[seat].label
-		if seats.has(seat):
-			_hud.prompt("%s is the %s" % [roster.get(seats[seat], "Someone"), label])
-		else:
-			_hud.prompt("E   Take the controls" if seat == "pilot" else "E   Sit as %s" % label)
-	elif not near_passage(mine).is_empty():
-		_hud.prompt("E   " + near_passage(mine).label)
 	else:
-		_hud.prompt("")
+		var what := choice(mine)
+		if what.has("seat") and seats.has(what.seat):
+			_hud.prompt("%s is the %s" % [roster.get(seats[what.seat], "Someone"), hull.stations[what.seat].label])
+		else:
+			_hud.prompt("E   " + what.label if not what.is_empty() else "")
+	_hud.marks(_marks(mine))
 	if mine.station == "pilot":
 		var wheels := ""
 		var keys := "W/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat"
@@ -738,6 +777,8 @@ func _update_hud(mine: CrewMember) -> void:
 		var mends: bool = hull.stations[mine.station].get("mends", false)
 		if hull.stations[mine.station].has("turrets"):
 			help = "Hold a fighter in the middle of the sight   Left click fire   Right click look closer   E leave seat"
+			if hull.by_eye(mine.station):
+				help = "Aim ahead of fighters that cross, and follow your tracers   Left click fire   Right click look closer   E leave seat"
 			if mine.station == "bombardier" and mission.on:
 				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
 			if mends:

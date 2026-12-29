@@ -182,7 +182,7 @@ func _add_top() -> void:
 	_moving_model(pivot.base, "b17_top", low, 1.0, {"green": "drab", "edge": "drab", "glass": "glass"})
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_top_guns", low, 1.0, {}))
 	_build_on(pivot.base, HullB17.TOP_GUNS, _add_top_glass)
-	_hull._add_sight("top", 0.80, 0.44, Vector3.INF, 0.0)
+	_hull._add_sight("top", 0.80, 0.44)
 	# Two foot plates that hang from the ring while someone stands in the turret.
 	var step := Node3D.new()
 	_hull.add_child(step)
@@ -249,7 +249,7 @@ func _add_ball() -> void:
 	var low := Vector3(0, -0.65 * BALL_SIZE, 0)
 	_moving_model(pivot.guns, "b17_ball", low, BALL_SIZE, {"green": "ball", "edge": "ball", "rim": "ball", "seam": "ball", "glass": "glass"})
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_ball_guns", low, BALL_SIZE, {}))
-	_hull._add_sight("ball", 1.0, 0.44, Vector3.INF, 0.0)
+	_hull._add_sight("ball", 1.0, 0.44)
 	_build_on(pivot.base, BALL, _add_ball_arms)
 	# The hatch above it, in the cabin floor.
 	var hatch := Vector3(BALL.x, HullB17.FLOOR, BALL.z)
@@ -300,7 +300,8 @@ func _add_chin_shell() -> void:
 func _add_chin() -> void:
 	_build_on(_hull._pivot("chin").base, HullB17.CHIN_GUNS, _add_chin_shell)
 	_add_barrels("chin", _chin_front(CHIN_GUNS, HullB17.CHIN_GUNS.y, 0.0).distance_to(HullB17.CHIN_GUNS + Vector3(CHIN_GUNS, 0, 0)) - 0.03)
-	_hull._add_sight("bombardier", 1.0, 0.50, Vector3.INF, 0.0)
+	_hull._add_sight("bombardier", 1.0, 0.50)
+	_hull._add_reflector("bombardier")
 	# Behind it, the belly's own fairing carries on until it meets the turret.
 	var rows: Array[PackedVector3Array] = []
 	for step in 3:
@@ -454,13 +455,17 @@ func _add_nose_room() -> void:
 	_hull._prop("b17_nose", Vector3(0, NOSE_FLOOR, NOSE_ROOM), Basis.IDENTITY, 0.95)
 
 
+## A gun in the window on either side of the nose. It swings in a ball in the glass.
 func _add_cheek_guns() -> void:
 	for side: float in [-1.0, 1.0]:
-		var at := Vector3(0.955 * side, 0.285, -11.23)
-		var way := Vector3(0.42 * side, -0.12, -1.0).normalized()
-		var turn := Basis.looking_at(-way, Vector3.UP)
-		_model("waist_gun_top", at - turn * Vector3(0, Hull.GUN_TILTS_AT, 0.25), turn, 1.0, {})
-		_outer.tube("steel", at - way * 0.02, at + way * 0.05, 0.062, 0.050, 24)
+		var key := "left_cheek_gun" if side < 0.0 else "right_cheek_gun"
+		var pivot: Dictionary = _hull._pivot(key)
+		var gun := _hull._prop("waist_gun_top", Vector3(0, -Hull.GUN_TILTS_AT, 0.25), Basis(Vector3.UP, PI))
+		gun.reparent(pivot.guns, false)
+		var at: Vector3 = _hull.turrets[key].at
+		var way := Vector3(sin(0.52) * side, 0.0, -cos(0.52))
+		_outer.ball("steel", at, Vector3.ONE * 0.105)
+		_outer.tube("steel", at - way * 0.028, at + way * 0.028, 0.066, 0.060, 28)
 
 
 ## The clear bubble the navigator took star sights from.
@@ -486,7 +491,8 @@ func _add_tail() -> void:
 	for side: float in [-1.0, 1.0]:
 		_outer.ball("rubber", HullB17.TAIL_GUNS + Vector3(TAIL_GUNS * side, 0, 0.0), Vector3(0.10, 0.14, 0.10))
 	_add_barrels("tail", 0.03)
-	_hull._add_tail_sight()
+	_add_ring_sight()
+	_add_tail_window()
 	# The gunner's room. The back halves of the guns swing in their cradle.
 	_hull._prop("b17_tail", TAIL_ROOM, Basis.IDENTITY, TAIL_SIZE)
 	var hinge := TAIL_ROOM + Vector3(0, 0.745, 0.88) * TAIL_SIZE
@@ -497,3 +503,50 @@ func _add_tail() -> void:
 	var guns := _hull._prop("b17_tail_guns", back * (TAIL_ROOM - hinge), back, TAIL_SIZE)
 	guns.reparent(inside, false)
 	_hull._pivots.tail.inside = inside
+
+
+## A wire ring and a bead just outside the rear window. They move with the guns,
+## which sit too low to look along.
+func _add_ring_sight() -> void:
+	_hull._add_sight("tail", 0.62, 0.36)
+	_hull._sights.tail.glass.free()
+	var node: Node3D = _hull._sights.tail.node
+	var glass := Node3D.new()        # what only the gunner sees: nothing here
+	node.add_child(glass)
+	_hull._sights.tail.glass = glass
+	var kit := MeshKit.new()
+	kit.material("wire", Materials.painted(Color(0.035, 0.035, 0.036), 0.0, 0.3, 0.5))
+	const OUT := -0.10
+	for r: float in [0.012, 0.030, 0.050]:
+		var ring := PackedVector3Array()
+		for i in 48:
+			var a := i * TAU / 48.0
+			ring.append(Vector3(cos(a) * r, sin(a) * r, OUT))
+		kit.hose("wire", ring, 0.0013 if r < 0.05 else 0.0021, 8, true)
+	for i in 4:
+		var way := Vector3(cos(i * PI * 0.5), sin(i * PI * 0.5), 0)
+		kit.tube("wire", way * 0.012 + Vector3(0, 0, OUT), way * 0.050 + Vector3(0, 0, OUT), 0.0012, -1.0, 8)
+	kit.tube("wire", Vector3(0, -0.050, OUT), Vector3(0, -0.150, OUT), 0.0040, -1.0, 10)
+	# The bead, further out, shows through the middle of the ring.
+	kit.ball("wire", Vector3(0, 0, OUT - 0.22), Vector3.ONE * 0.0055)
+	kit.tube("wire", Vector3(0, 0, OUT - 0.22), Vector3(0, -0.150, OUT - 0.22), 0.0016, -1.0, 8)
+	kit.tube("wire", Vector3(0, -0.150, OUT + 0.01), Vector3(0, -0.150, OUT - 0.23), 0.0050, -1.0, 10)
+	kit.finish(node)
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		part.layers = Hull.OUTSIDE_LAYER
+
+
+## Steel frames round the two rear windows.
+func _add_tail_window() -> void:
+	for pane: Array in [[0.470, 0.708, 0.172, 0.160], [0.800, 1.000, 0.165, 0.130]]:
+		var rim := PackedVector3Array()
+		var middle := Vector2(0.0, (pane[0] + pane[1]) * 0.5)
+		var tall: float = (pane[1] - pane[0]) * 0.5
+		for i in 64:
+			var a := i * TAU / 64.0
+			var x := signf(cos(a)) * pow(absf(cos(a)), 0.35)
+			var y := signf(sin(a)) * pow(absf(sin(a)), 0.35)
+			var high := middle.y + y * tall
+			var along := lerpf(10.905, 10.870, clampf((high - 0.47) / 0.23, 0.0, 1.0)) if high < 0.72 else lerpf(10.826, 10.735, (high - 0.80) / 0.20)
+			rim.append(Vector3(x * lerpf(pane[2], pane[3], (y + 1.0) * 0.5), high, along - 0.012))
+		_inner.hose("frame", rim, 0.0105, 10, true)

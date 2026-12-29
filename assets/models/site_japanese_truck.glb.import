@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://1fvq03stu6xa"
-path="res://.godot/imported/prop_sight_head.glb-085c9ba3c69261e309b0e7c800ab2643.scn"
+uid="uid://brxjqk304g7ki"
+path="res://.godot/imported/site_japanese_truck.glb-a42318a5530a64d56f52c3e68e3eeb41.scn"
 
 [deps]
 
-source_file="res://assets/models/prop_sight_head.glb"
-dest_files=["res://.godot/imported/prop_sight_head.glb-085c9ba3c69261e309b0e7c800ab2643.scn"]
+source_file="res://assets/models/site_japanese_truck.glb"
+dest_files=["res://.godot/imported/site_japanese_truck.glb-a42318a5530a64d56f52c3e68e3eeb41.scn"]
 
 [params]
 

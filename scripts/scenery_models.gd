@@ -15,6 +15,7 @@ static var paints := {
 	"brass": K.look(0.300, 0.200, 0.070, K.METAL), "worn": K.look(0.190, 0.185, 0.170, K.METAL), "alloy": K.look(0.300, 0.305, 0.300, K.METAL),
 	"khaki": K.look(0.250, 0.215, 0.145, K.CANVAS), "copper": K.look(0.190, 0.080, 0.035, K.METAL), "brown": K.look(0.120, 0.062, 0.035),
 	"boot": K.look(0.095, 0.060, 0.036, K.CANVAS), "blued": K.look(0.045, 0.047, 0.052, K.METAL),
+	"scope": K.look(0.030, 0.080, 0.045, K.GLASS), "veneer": K.look(0.150, 0.105, 0.065, K.WOOD),
 }
 
 ## Where a piece needs another paint than its name suggests.
@@ -26,6 +27,16 @@ const OTHERS := {
 	"aa_gun_barrel": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
 	"searchlight": {"green": "field", "edge": "field_edge", "rim": "field_dark"}, "searchlight_yoke": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
 	"searchlight_drum": {"green": "field", "edge": "field_edge", "rim": "field_dark", "glass": "mirror"},
+	"coal_wagon": {"black": "coal", "blued": "coal", "rubber": "coal"},
+	"boxcar": {"brown": "wagon", "wood": "wagon"},
+	"water_tower": {"brown": "wood", "wood": "old_wood"},
+	"fuel_tank": {"green": "tank", "edge": "tank_top", "worn": "tank_top", "rim": "tank_dark", "seam": "tank_top"},
+	"hangar": {"green": "hangar", "edge": "hangar_side", "seam": "hangar_roof", "rim": "field_dark", "ivory": "hangar_side"},
+	"japanese_truck": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"gun_director": {"green": "field", "edge": "field_edge", "rim": "field_dark"}, "gun_director_turn": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"gun_director_scope": {"green": "field", "edge": "field_edge", "rim": "field_dark", "scope": "glass"},
+	"rangefinder": {"green": "field", "edge": "field_edge", "rim": "field_dark"}, "rangefinder_turn": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"rangefinder_tube": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
 	"dock_crane": {"rim": "crane", "seam": "crane", "ink": "crane"},
 }
 
@@ -33,6 +44,9 @@ static var _more := {
 	"iron": K.look(0.225, 0.235, 0.220, K.IRON), "hull_red": K.look(0.150, 0.040, 0.026), "hull": K.look(0.026, 0.027, 0.029),
 	"deck": K.look(0.115, 0.095, 0.075), "house": K.look(0.42, 0.41, 0.36), "hatch": K.look(0.170, 0.150, 0.115, K.CANVAS),
 	"field": K.look(0.105, 0.092, 0.050), "field_edge": K.look(0.150, 0.132, 0.080), "field_dark": K.look(0.070, 0.062, 0.038),
+	"coal": K.look(0.017, 0.016, 0.016, K.EARTH), "wagon": K.look(0.125, 0.052, 0.034, K.WOOD), "old_wood": K.look(0.120, 0.090, 0.058, K.WOOD),
+	"tank": K.look(0.115, 0.120, 0.088), "tank_top": K.look(0.170, 0.172, 0.140), "tank_dark": K.look(0.075, 0.077, 0.060),
+	"hangar": K.look(0.105, 0.112, 0.082), "hangar_side": K.look(0.150, 0.150, 0.125), "hangar_roof": K.look(0.175, 0.180, 0.160, K.IRON),
 	"mirror": K.look(0.200, 0.225, 0.235, K.GLASS),
 	"rust": K.look(0.150, 0.066, 0.032), "crane": K.look(0.075, 0.085, 0.080),
 }

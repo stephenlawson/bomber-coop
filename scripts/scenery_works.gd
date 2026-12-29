@@ -634,11 +634,13 @@ func _add_yard() -> void:
 				stuff.lamp.append(K.at(x, 0, -240.0 + i * 60.0, PI if x > 0.0 else 0.0))
 	var prop := Scenery.prop()
 	const SEEN := 9000.0
+	const NEAR := 700.0
 	Scenery.crowd(self, Props.crates(3, 1.5).mesh(), prop, stuff.crates, SEEN)
 	Scenery.crowd(self, Props.drums(5, 6, 4).mesh(), prop, stuff.drums, SEEN)
 	Scenery.crowd(self, Props.long_stack(2, false).mesh(), prop, stuff.timber, SEEN)
 	Scenery.crowd(self, Props.long_stack(3, true).mesh(), prop, stuff.pipes, SEEN)
-	Scenery.crowd(self, Props.cargo_truck().mesh(), prop, stuff.truck, SEEN)
+	Scenery.crowd(self, Props.works_truck().mesh(), prop, stuff.truck, NEAR, 100.0)
+	Scenery.crowd(self, Props.works_truck_far().mesh(), prop, stuff.truck, SEEN, 100.0, NEAR)
 	Scenery.crowd(self, Props.heap(4.0, 2.0, K.look(0.10, 0.085, 0.07, K.EARTH), 2).mesh(), prop, stuff.heap, SEEN)
 	Scenery.crowd(self, Props.lamp_post().mesh(), prop, stuff.lamp, 4000.0)
 	var still := K.new()
@@ -723,7 +725,7 @@ func _add_railway(shades: Array) -> void:
 			var count := _rng.randi_range(4, 13)
 			var kind := _rng.randi() % 3
 			if _rng.randf() < 0.3 and count > 6:
-				kinds[3].append(K.at(x, 0.12, z - 11.0))
+				kinds[3].append(K.at(x, 0.12, z - 11.2))
 			for i in count:
 				var clear := true
 				for road: float in [-250.0, 0.0, 240.0]:
@@ -731,13 +733,13 @@ func _add_railway(shades: Array) -> void:
 				if clear:
 					kinds[kind if _rng.randf() < 0.8 else _rng.randi() % 3].append(K.at(x, 0.12, z))
 					shades.append([x, z, 2.7, 10.2, 3.6])
-				z += 11.3
+				z += 11.4
 			z += _rng.randf_range(40.0, 150.0)
 	for kind in 4:
 		var typed: Array[Transform3D] = []
 		typed.assign(kinds[kind])
-		var kit: SceneryKit = Props.wagon(kind) if kind < 3 else Props.locomotive()
-		Scenery.crowd(self, kit.mesh(), Scenery.prop(), typed, 12000.0)
+		Scenery.crowd(self, Props.wagon(kind).mesh(), Scenery.prop(), typed, 700.0, 100.0)
+		Scenery.crowd(self, Props.wagon_far(kind).mesh(), Scenery.prop(), typed, 12000.0, 100.0, 700.0)
 
 
 # --- the water --------------------------------------------------------------

@@ -6,7 +6,8 @@ Put new files straight into this folder. They get checked, then sorted.
 
 | Folder | What is in it |
 |---|---|
-| `airfield` | Vehicles, buildings, ship and crane |
+| `airfield` | Everything outside the planes: vehicles, trains, buildings, tanks, anti-aircraft guns, ship and crane |
 | `b17` | B-17 parts that are in the game |
 | `b29` | B-29 parts that are in the game |
+| `both` | Parts that both planes use |
 | `notes` | ChatGPT's own notes and preview pictures |

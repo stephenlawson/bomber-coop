@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bwp2f7wq3xbgs"
-path="res://.godot/imported/prop_tail_sight.glb-a57db967e04417b52f27d03171c47d1b.scn"
+uid="uid://dyg618a6yxj2j"
+path="res://.godot/imported/prop_b17_bay_door_right.glb-53ded81699fdad654891ac217d25e3fb.scn"
 
 [deps]
 
-source_file="res://assets/models/prop_tail_sight.glb"
-dest_files=["res://.godot/imported/prop_tail_sight.glb-a57db967e04417b52f27d03171c47d1b.scn"]
+source_file="res://assets/models/prop_b17_bay_door_right.glb"
+dest_files=["res://.godot/imported/prop_b17_bay_door_right.glb-53ded81699fdad654891ac217d25e3fb.scn"]
 
 [params]
 

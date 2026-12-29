@@ -153,7 +153,13 @@ static func truck_front(k: SceneryKit) -> void:
 			wheel(k, Vector3(side * 0.69, 0.48, z), 0.48, 0.21, side)
 
 
-static func cargo_truck(covered := true) -> SceneryKit:
+## A Japanese army truck.
+static func works_truck() -> SceneryKit:
+	return SceneryModels.kit("japanese_truck")
+
+
+## The same from far away.
+static func works_truck_far() -> SceneryKit:
 	var k := SceneryKit.new()
 	truck_front(k)
 	k.paint = old_wood
@@ -170,20 +176,6 @@ static func cargo_truck(covered := true) -> SceneryKit:
 	k.box(Vector3(0, 1.40, -0.15), Vector3(2.15, 0.70, 0.05))
 	k.paint = tire
 	k.lathe(ring([Vector2(0.0, -0.1), Vector2(0.46, -0.1), Vector2(0.48, 0.0), Vector2(0.46, 0.1), Vector2(0.0, 0.1)]), 16, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.75, 1.32, -0.02)))
-	if covered:
-		k.paint = canvas
-		var rows: Array[PackedVector3Array] = []
-		for i in 9:         # sags a little between the hoops
-			var row := PackedVector3Array()
-			var sag := 0.0 if i % 2 == 0 else 0.045
-			for p: Vector2 in [Vector2(1.10, 1.44), Vector2(1.10, 2.05), Vector2(1.03, 2.38), Vector2(0.82, 2.58), Vector2(0.42, 2.68), Vector2(0.0, 2.71), Vector2(-0.42, 2.68), Vector2(-0.82, 2.58), Vector2(-1.03, 2.38), Vector2(-1.10, 2.05), Vector2(-1.10, 1.44)]:
-				row.append(Vector3(p.x * (1.0 - sag * 0.6), p.y - sag * smoothstep(1.5, 2.6, p.y), -0.17 + i * 0.42))
-			rows.append(row)
-		k.loft(rows, false)
-		k.paint = P.look(0.05, 0.047, 0.03, P.CANVAS)
-		k.quad(Vector3(1.05, 1.44, -0.16), Vector3(-1.05, 1.44, -0.16), Vector3(-0.85, 2.55, -0.16), Vector3(0.85, 2.55, -0.16))
-	else:
-		k.add(crates(5, 0.62), P.at(0.1, 1.07, 1.6, 0.1))
 	return k
 
 
@@ -416,25 +408,9 @@ static func runway_light() -> SceneryKit:
 
 
 ## A bolted steel fuel tank inside its bank of earth.
+## A steel fuel tank inside a bank of earth.
 static func fuel_tank() -> SceneryKit:
-	var k := kit(P.look(0.20, 0.205, 0.185))
-	k.lathe(ring([Vector2(3.6, 0.1), Vector2(3.6, 1.7)]), 28)
-	k.lathe(ring([Vector2(3.64, 1.7), Vector2(3.64, 1.78)]), 28)
-	k.lathe(ring([Vector2(3.6, 1.78), Vector2(3.6, 3.4)]), 28)
-	k.lathe(ring([Vector2(3.64, 3.4), Vector2(3.64, 3.48)]), 28)
-	k.lathe(ring([Vector2(3.6, 3.48), Vector2(3.6, 5.0), Vector2(3.68, 5.05), Vector2(3.6, 5.12), Vector2(0.4, 5.75), Vector2(0.4, 6.0), Vector2(0.0, 6.05)]), 28)
-	k.paint = P.look(0.10, 0.10, 0.095)
-	for i in 28:
-		var a := i * TAU / 28.0
-		k.box(Vector3(cos(a) * 3.62, 2.55, -sin(a) * 3.62), Vector3(0.05, 4.9, 0.09), Basis(Vector3.UP, a))
-	for x: float in [-0.22, 0.22]:
-		k.bar(Vector3(x, 0, 3.78), Vector3(x, 5.6, 3.78), 0.04)
-	for i in 16:
-		k.box(Vector3(0, 0.3 + i * 0.33, 3.78), Vector3(0.44, 0.03, 0.03))
-	k.tube(Vector3(3.5, 0.4, 0), Vector3(7.8, 0.4, 0), 0.10)
-	k.paint = P.look(0.30, 0.04, 0.03)
-	k.lathe(ring([Vector2(0.18, 0.0), Vector2(0.20, 0.03), Vector2(0.18, 0.06)]), 10, P.at(4.6, 0.75, 0))
-	k.tube(Vector3(4.6, 0.4, 0), Vector3(4.6, 0.78, 0), 0.03, -1.0, 6)
+	var k := SceneryModels.kit("fuel_tank")
 	k.paint = P.look(0.215, 0.185, 0.115, P.EARTH)
 	var rows: Array[PackedVector3Array] = []
 	for step: Vector2 in [Vector2(5.4, 0.0), Vector2(6.0, 0.75), Vector2(6.6, 1.05), Vector2(7.2, 0.8), Vector2(8.6, -0.05)]:
@@ -454,27 +430,7 @@ static func tower() -> SceneryKit:
 
 ## A wooden water tank on a stand.
 static func water_tower() -> SceneryKit:
-	var k := kit(P.look(0.10, 0.08, 0.055, P.WOOD))
-	for x: float in [-1.7, 1.7]:
-		for z: float in [-1.7, 1.7]:
-			k.bar(Vector3(x * 1.2, 0, z * 1.2), Vector3(x, 6.2, z), 0.22)
-	for side in 4:
-		var turn := Basis(Vector3.UP, side * PI * 0.5)
-		k.bar(turn * Vector3(-2.0, 0.4, -2.0), turn * Vector3(1.75, 5.9, -1.75), 0.10, 0.04)
-		k.bar(turn * Vector3(2.0, 0.4, -2.0), turn * Vector3(-1.75, 5.9, -1.75), 0.10, 0.04)
-		k.box(turn * Vector3(0, 3.1, -1.9), Vector3(3.9, 0.16, 0.10), turn)
-	k.box(Vector3(0, 6.3, 0), Vector3(4.6, 0.22, 4.6))
-	k.paint = P.look(0.165, 0.125, 0.082, P.WOOD)
-	k.lathe(ring([Vector2(2.15, 6.4), Vector2(2.02, 9.3)]), 20)
-	k.paint = P.look(0.06, 0.06, 0.058)
-	for y: float in [6.7, 7.2, 7.8, 8.5, 9.1]:
-		var r := lerpf(2.17, 2.04, (y - 6.4) / 2.9)
-		k.lathe(ring([Vector2(r, y), Vector2(r, y + 0.07)]), 20)
-	k.paint = P.look(0.13, 0.125, 0.105, P.IRON)
-	k.lathe(ring([Vector2(2.35, 9.25), Vector2(0.0, 10.4)]), 20)
-	k.paint = steel
-	k.tube(Vector3(0, 0, 0), Vector3(0, 6.3, 0), 0.10)
-	return k
+	return SceneryModels.kit("water_tower")
 
 
 ## The windsock. It points along +z.
@@ -502,7 +458,15 @@ static func windsock() -> SceneryKit:
 # --- the factory yard -------------------------------------------------------
 
 ## Railway wagons, along z and 11 m long: 0 closed, 1 open with coal, 2 tank.
+## A railway wagon: 0 covered, 1 coal, 2 tank. And 3 is the engine.
 static func wagon(kind: int) -> SceneryKit:
+	return SceneryModels.kit(["boxcar", "coal_wagon", "tank_wagon", "locomotive"][kind])
+
+
+## The same from far away.
+static func wagon_far(kind: int) -> SceneryKit:
+	if kind == 3:
+		return _locomotive_far()
 	var k := kit(P.look(0.030, 0.029, 0.028))
 	k.box(Vector3(0, 0.98, 0), Vector3(2.5, 0.26, 10.2))
 	for z: float in [-3.6, -2.0, 2.0, 3.6]:
@@ -551,8 +515,7 @@ static func wagon(kind: int) -> SceneryKit:
 	return k
 
 
-## A steam engine for the works railway.
-static func locomotive() -> SceneryKit:
+static func _locomotive_far() -> SceneryKit:
 	var k := kit(P.look(0.022, 0.022, 0.023))
 	k.box(Vector3(0, 1.1, 0), Vector3(2.5, 0.25, 9.6))
 	var lying := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 2.35, 0))

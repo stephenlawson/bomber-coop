@@ -26,7 +26,8 @@ const WAIST_GUN := Vector3(0.84, 0.425, 1.77)    # where the right one turns
 const NOSE_FLOOR := -0.46
 const TAIL_WALL := 9.45        # the tail gunner's room is behind this
 const TAIL_END := 9.98         # as far back as you can crawl
-const TAIL_SIGHT := Vector3(0.0, 0.72, 10.78)    # the gunner's head swings around this
+const TAIL_SIGHT := Vector3(0.0, 0.595, 10.885)   # the middle of the rear window; the gunner looks through it from any side
+const CHEEK_GUN := Vector3(0.955, 0.285, -11.23)  # where the right one comes out of its window
 const HATCH := Vector3(0.0, DECK, -7.97)         # down to the nose
 const TOP_GUNS := Vector3(0.0, 2.126, -7.38)     # where the turrets' guns tilt
 const CHIN_GUNS := Vector3(0.0, -1.10, -10.52)
@@ -71,8 +72,8 @@ func _init() -> void:
 			"turns": INF, "up": 1.35, "down": 0.0, "swivel": true, "stand": true, "spot": TOP_GUNS, "turrets": ["top"], "mends": true},
 		"ball": {"label": "ball turret gunner", "seat": B17Guns.BALL - Vector3(0, 0.90, 0), "exit": Vector3(0.0, FLOOR + 0.03, 0.62),
 			"face": PI, "turns": INF, "up": 0.0, "down": -1.45, "swivel": true, "hidden": true, "spot": Vector3(0, FLOOR, B17Guns.BALL.z), "turrets": ["ball"]},
-		"tail": {"label": "tail gunner", "seat": TAIL_SIGHT - Vector3(0, EYE_SEATED, 0.28), "exit": Vector3(0.0, _crawlway(9.6) + 0.03, 9.6),
-			"face": PI, "turns": 0.50, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"]},
+		"tail": {"label": "tail gunner", "seat": Vector3(0.0, -0.70, 10.50), "exit": Vector3(0.0, _crawlway(9.6) + 0.03, 9.6),
+			"face": PI, "turns": 0.50, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"], "by_eye": true, "around": TAIL_SIGHT, "behind": Vector3(0, 0, 0.36)},
 	}
 	turrets = {
 		"chin": {"at": CHIN_GUNS, "rest": 0.0, "up": false, "long": 1.12, "apart": B17Guns.CHIN_GUNS * 2.0, "turns": 1.5, "tilts": 0.26, "dips": 0.80},
@@ -87,6 +88,14 @@ func _init() -> void:
 			"spot": WAIST_GUN * Vector3(side, 1, 1), "turrets": [station + "_gun"]}
 		turrets[station + "_gun"] = {"at": WAIST_GUN * Vector3(side, 1, 1), "rest": -PI * 0.5 * side, "up": true, "long": 1.02, "apart": 0.0,
 			"turns": 1.2, "tilts": 1.0, "hand": true}
+		# The bombardier and the navigator took turns at these.
+		var cheek := station + "_cheek"
+		var out := 0.52
+		stations[cheek] = {"label": station + " nose gunner", "seat": Vector3(0.36 * side, NOSE_FLOOR, -10.45), "exit": Vector3(0.0, NOSE_FLOOR + 0.03, -10.45),
+			"face": -out * side, "turns": 0.46, "up": 0.34, "down": -0.40, "round": true, "stand": true, "stops": true,
+			"spot": CHEEK_GUN * Vector3(side, 1, 1) + Vector3(-0.10 * side, 0.0, 0.35), "turrets": [cheek + "_gun"]}
+		turrets[cheek + "_gun"] = {"at": CHEEK_GUN * Vector3(side, 1, 1), "rest": -out * side, "up": true, "long": 0.77, "apart": 0.0, "back": 0.25,
+			"turns": 0.8, "tilts": 0.8, "hand": true}
 	hit_boxes = [
 		{"part": "body", "box": AABB(Vector3(-0.70, -0.30, -12.1), Vector3(1.40, 1.15, 0.7))},          # glass nose
 		{"part": "body", "box": AABB(Vector3(-1.05, -0.25, -11.4), Vector3(2.10, 1.50, 1.5))},
@@ -109,8 +118,8 @@ func _init() -> void:
 		keep_off.append(AABB(Vector3(hub[0] - 1.8, hub[1] - 1.8, hub[2] + 0.20), Vector3(3.6, 3.6, 0.2)))
 	var back := Vector3(0.0, FLOOR, 3.62)
 	passages = [
-		{"near": HATCH, "to": Vector3(0.0, NOSE_FLOOR + 0.03, -10.38), "face": 0.0, "label": "Climb down to the nose"},
-		{"near": back, "to": Vector3(0.0, _crawlway(4.62) + 0.03, 4.62), "face": PI, "label": "Crawl to the tail"},
+		{"near": HATCH, "to": Vector3(0.0, NOSE_FLOOR + 0.03, -10.38), "face": 0.0, "label": "Climb down to the nose", "name": "Hatch to the nose"},
+		{"near": back, "to": Vector3(0.0, _crawlway(4.62) + 0.03, 4.62), "face": PI, "spot": Vector3(0.0, FLOOR + 0.60, 4.10), "label": "Crawl to the tail", "name": "Crawlway to the tail"},
 	]
 	path = [
 		{"at": back, "use": true}, {"at": Vector3(0, 0, 9.6), "turn": true}, {"at": back}, {"at": HATCH, "use": true},
@@ -374,8 +383,12 @@ func show_engines(health: PackedFloat32Array) -> void:
 
 ## Twelve bombs, six above each other on each side of the catwalk.
 func _add_bomb_bay() -> void:
-	_add_bay_doors(BAY, BAY_LONG, BAY_WIDE, Materials.painted(Color(0.50, 0.50, 0.47), 0.25, 0.10, 0.60))
 	for side: float in [-1.0, 1.0]:
+		var door := _prop("b17_bay_door_left" if side < 0.0 else "b17_bay_door_right", Vector3(0.87 * side, -0.91, BAY))
+		for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+			part.layers = OUTSIDE_LAYER
+		door.visible = false
+		_bay_doors.append([door, side])
 		_prop("b17_bomb_rack", Vector3(0.50 * side, FLOOR, BAY), Basis(Vector3.UP, 0.0 if side > 0.0 else PI))
 		for row in 6:
 			var at := Vector3(side * 0.70, _bomb_height(row), BAY)

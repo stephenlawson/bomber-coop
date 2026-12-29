@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either one. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in the B-29 or ten in the B-17. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up.
 
 ![The bomber](docs/images/outside.jpg)
 
@@ -55,7 +55,7 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | Space | | Wheel brakes |
 | H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
 | Tab | Show the briefing | Same |
-| E | Sit down, or climb into the tunnel or the tail (when close) | Leave the seat |
+| E | Take the seat, or go through the doorway, that you look at. Names appear on everything close by, and the bright one with the E is the one you get | Leave the seat |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
@@ -85,7 +85,7 @@ The navigator gets a chart with the plane's real position and the heading to ste
 
 | Control | What it does |
 |---|---|
-| Mouse | Aims. Hold the fighter in the middle of the sight, and the guns lead it for you |
+| Mouse | Aims. A turret with a computer or a sight aims ahead for you: hold the fighter in the middle, inside the ring of dots. A gun you hold yourself, and the B-17's tail guns, shoot where they point, so aim ahead of a fighter that crosses |
 | Left button | Fire |
 | Right button | Look closer |
 
@@ -127,12 +127,11 @@ The host picks the plane on the start screen, and everyone who joins gets the sa
 | Pilot | Cockpit | Flies |
 | Bombardier | In the nose, through the hatch in the cockpit floor (E) | Chin turret, bomb doors, bombsight |
 | Navigator | In the nose | Chart |
+| Left and right nose gunner | In the nose, behind the glass | The gun in the cheek window |
 | Top gunner | Right behind the pilots | Top turret. Damaged engines mend while they hold their fire |
 | Ball turret gunner | In the floor behind the radio room | Ball turret |
 | Left and right waist gunner | At the side windows | The gun at the window |
 | Tail gunner | Crawl there from the back of the waist (E) | Tail guns |
-
-The bomb bay doors are simple shapes for now.
 
 ## Where things stand
 

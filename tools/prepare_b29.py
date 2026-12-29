@@ -26,6 +26,8 @@ TAIL_FROM, TAIL_END = 13.0, 14.85
 TAIL_CUT = (1024, 512)
 # His windows, as angles: left, right, down, up.
 TAIL_PANES = [(-2.05, -1.08, -0.44, 0.42), (-1.02, -0.55, -0.44, 0.44), (-0.49, 0.49, -0.35, 0.38), (0.55, 1.02, -0.44, 0.44), (1.08, 2.05, -0.44, 0.42)]
+# The file's own gun sight, folded away beside the bombardier. The game builds one that moves.
+OLD_SIGHT = (0.22, -0.15, -14.60), (0.60, 0.44, -14.02)
 TURRETS = {"upper_front": (1.17, -10.65), "lower_front": (-1.66, -10.50), "upper_back": (1.18, 3.17), "lower_back": (-0.54, 8.90)}
 
 
@@ -349,6 +351,8 @@ def cockpit(folder, skin_rows, shapes):
                     add(shapes, "cockpit_floor" if floor else "cockpit_frame", [t])
             continue
         if p.mid[2] > SHELL_END and p not in hatch:
+            continue
+        if all(OLD_SIGHT[0][k] < p.low[k] and p.high[k] < OLD_SIGHT[1][k] for k in range(3)):
             continue
         name = None
         for t, material in zip(p.triangles(), p.materials):

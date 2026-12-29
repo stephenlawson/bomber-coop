@@ -12,6 +12,7 @@ var _turns: Array[Node3D] = []        # battery by battery, gun by gun
 var _barrels: Array[Node3D] = []
 var _yokes: Array[Node3D] = []        # the searchlights, one per battery
 var _drums: Array[Node3D] = []
+var _sights: Array[Node3D] = []       # the director and the rangefinder of each battery
 
 
 func _ready() -> void:
@@ -26,9 +27,17 @@ func _ready() -> void:
 	var barrel := SceneryModels.kit("aa_gun_barrel").mesh()
 	var yoke := SceneryModels.kit("searchlight_yoke").mesh()
 	var drum := SceneryModels.kit("searchlight_drum").mesh()
+	var legs: Array[Array] = [[] as Array[Transform3D], [] as Array[Transform3D]]
+	var sights: Array[Mesh] = []
+	for part: String in ["gun_director_turn", "gun_director_scope", "rangefinder_turn", "rangefinder_tube"]:
+		sights.append(SceneryModels.kit(part).mesh())
 	for b in Land.BATTERIES.size():
 		var middle: Vector2 = Land.BATTERIES[b]
 		sight.append(K.at(middle.x, 0, middle.y, b * 1.3))
+		for i in 2:
+			var at := middle + Vector2(-1.7 if i == 0 else 1.7, 0.0).rotated(-b * 1.3)
+			legs[i].append(K.at(at.x, 0, at.y, b * 1.3))
+			_sights.append(_mount(Vector3(at.x, 1.15, at.y), sights[i * 2], 0.71 if i == 0 else 0.40, sights[i * 2 + 1]))
 		for g in Flak.PITS.size():
 			var at: Vector2 = middle + Flak.PITS[g]
 			pits.append(K.at(at.x, 0, at.y, (at - middle).angle() * -1.0 - PI * 0.5))
@@ -44,7 +53,9 @@ func _ready() -> void:
 	Scenery.crowd(self, bed, prop, beds, SEEN)
 	Scenery.crowd(self, SceneryModels.kit("searchlight").mesh(), prop, lamps, SEEN)
 	Scenery.crowd(self, Props.crates(5).mesh(), prop, boxes, SEEN)
-	Scenery.crowd(self, _director().mesh(), prop, sight, SEEN)
+	Scenery.crowd(self, _shelter().mesh(), prop, sight, SEEN)
+	Scenery.crowd(self, SceneryModels.kit("gun_director").mesh(), prop, legs[0] as Array[Transform3D], SEEN)
+	Scenery.crowd(self, SceneryModels.kit("rangefinder").mesh(), prop, legs[1] as Array[Transform3D], SEEN)
 
 
 ## A part that turns, with one on it that tilts. Returns the second.
@@ -79,6 +90,9 @@ func follow(s: FlightState, flak: Flak) -> void:
 		if turned and not flak.silenced(b):
 			_yokes[b].rotation.y = atan2(-to.x, -to.z)
 			_drums[b].rotation.x = clampf(atan2(to.y, Vector2(to.x, to.z).length()), 0.1, 1.45)
+			for sight: Node3D in [_sights[b * 2], _sights[b * 2 + 1]]:
+				sight.get_parent().rotation.y = _yokes[b].rotation.y
+				sight.rotation.x = _drums[b].rotation.x
 
 
 ## A ring of sandbags with a gap at the back, on trodden earth.
@@ -93,24 +107,9 @@ func _pit() -> SceneryKit:
 	return k
 
 
-static var _olive := K.look(0.095, 0.088, 0.050)
-static var _dark := K.look(0.070, 0.066, 0.042)
-static var _steel := K.look(0.150, 0.148, 0.140, K.METAL)
-
-
-## The rangefinder in the middle of the battery.
-func _director() -> SceneryKit:
+## What the men in the middle of the battery hide behind.
+func _shelter() -> SceneryKit:
 	var k := K.new()
-	for i in 3:
-		var out := Basis(Vector3.UP, i * TAU / 3.0) * Vector3.FORWARD
-		k.paint = _dark
-		k.bar(Vector3(0, 1.1, 0), out * 0.8, 0.06)
-	k.paint = _olive
-	k.tube(Vector3(0, 1.0, 0), Vector3(0, 1.45, 0), 0.16)
-	k.tube(Vector3(-1.5, 1.55, 0), Vector3(1.5, 1.55, 0), 0.13, -1.0, 12)
-	k.paint = _steel
-	for x: float in [-1.45, 1.45]:
-		k.box(Vector3(x, 1.55, -0.10), Vector3(0.12, 0.12, 0.14))
-	k.add(Props.sandbags(3.6, 5), Transform3D(Basis.IDENTITY, Vector3(0, 0, 2.4)))
-	k.add(Props.sandbags(3.6, 5), Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.4)))
+	k.add(Props.sandbags(3.6, 5), Transform3D(Basis.IDENTITY, Vector3(0, 0, 2.9)))
+	k.add(Props.sandbags(3.6, 5), Transform3D(Basis.IDENTITY, Vector3(0, 0, -2.9)))
 	return k

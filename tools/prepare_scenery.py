@@ -12,13 +12,16 @@ from pathlib import Path
 from prepare_models import MODELS, Glb, Shape, write_glb
 
 NAMES = ("fuel_truck", "jeep", "bomb_cart", "control_tower", "quonset_hut", "work_stand", "cargo_ship", "dock_crane",
-         "cargo_truck", "power_cart", "bomb_stack", "aa_gun", "searchlight")
+         "cargo_truck", "power_cart", "bomb_stack", "aa_gun", "searchlight",
+         "boxcar", "coal_wagon", "tank_wagon", "locomotive", "fuel_tank", "water_tower", "hangar", "japanese_truck", "gun_director", "rangefinder")
 
 # Parts that move get a file of their own: where the hinge is, and by how many
 # degrees the part was modeled raised. The game wants it level.
 MOVING = {
     "aa_gun": {"Upper": ("turn", (0, 0.82, 0), 0.0), "WheelControl": ("turn", (0, 0.82, 0), 0.0), "Barrel": ("barrel", (0, 1.60, 0), 26.4)},
     "searchlight": {"Yoke": ("yoke", (0, 0.84, 0), 0.0), "Crank": ("yoke", (0, 0.84, 0), 0.0), "Drum": ("drum", (0, 1.96, 0), 14.3)},
+    "gun_director": {"Azimuth": ("turn", (0, 1.15, 0), 0.0), "Control": ("turn", (0, 1.15, 0), 0.0), "Optics": ("scope", (0, 1.86, 0), 0.0)},
+    "rangefinder": {"Azimuth": ("turn", (0, 1.15, 0), 0.0), "Control": ("turn", (0, 1.15, 0), 0.0), "Rangefinder": ("tube", (0, 1.55, 0), 0.0)},
 }
 
 

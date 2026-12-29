@@ -2,6 +2,7 @@ extends Node
 ## Presses real keys to check a person can walk to the seat, fly and get up.
 ##   godot --headless --path . -- --solo --keys [--plane=b17]
 ##   ... --keys=seats --plane=b17    walks to every gun in the B-17 and works it
+##   ... --keys=tracers --fighters=0 swings every gun while firing, and measures the tracers
 
 var game: Node
 var _bad := 0
@@ -17,6 +18,13 @@ func _hold(code: Key, down: bool) -> void:
 	event.keycode = code
 	event.pressed = down
 	Input.parse_input_event(event)
+
+
+func _trigger(down: bool) -> void:
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = down
+	Input.parse_input_event(button)
 
 
 func _wait(seconds: float) -> void:
@@ -54,6 +62,9 @@ func _run() -> void:
 	if Args.text("keys") == "seats":
 		await _all_the_guns()
 		return
+	if Args.text("keys") == "tracers":
+		await _tracers()
+		return
 	await _wait(0.5)
 	var me: CrewMember = game.me()
 	var b17: bool = game.hull.title == "b17"
@@ -61,6 +72,7 @@ func _run() -> void:
 	var floor_at: float = HullB17.DECK if b17 else HullB29.FLOOR
 	var there: bool = await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 6.0)
 	_check(there and me.shown_position().y > floor_at - 0.05, "walk forward to the pilot, reached %s" % me.shown_position())
+	_look_at(me, game.hull.stations.pilot.seat + Vector3(0, 0.8, 0))
 	await _tap(KEY_E)
 	_check(me.station == "pilot" and game.pilot_id == 1, "E takes the pilot's seat")
 	_hold(KEY_D, true)
@@ -77,8 +89,11 @@ func _run() -> void:
 	_check(game.flight.shown.heading > 0.05, "banking turns the plane, heading %.0f" % rad_to_deg(game.flight.shown.heading))
 	await _tap(KEY_E)
 	_check(not me.seated and game.pilot_id == 0, "E leaves the seat")
+	me.look_yaw = 0.0
+	me.look_pitch = 0.0
 	var back := -2.0 if b17 else HullB29.FRONT_WALL - 0.55
 	there = await _until(KEY_S, func() -> bool: return me.shown_position().z > back, 6.0)
+	me.look_pitch = 0.0
 	_check(there and me.fell_count == 0, "walk back out, reached %s" % me.shown_position())
 	if Args.text("keys") == "tail":
 		await _to_the_tail(me)
@@ -104,6 +119,22 @@ func _through_the_tunnel(me: CrewMember) -> void:
 	await _tap(KEY_E)
 	_check(not me.seated and me.shown_position().y > HullB29.AFT - 0.05 and not game.hull.is_outside(me.shown_position()),
 		"E gets down again, at %s" % me.shown_position())
+	# Between the tunnel and the seat, E takes whichever you look at.
+	var tunnel: Dictionary = game.hull.passages[1]
+	for at: float in [0.55, 0.82, 1.10]:
+		me.climb_to(Vector3(0.05, HullB29.AFT + 0.03, at))
+		await _wait(0.4)
+		_look_at(me, tunnel.spot)
+		await _tap(KEY_E)
+		_check(me.crawling and me.shown_position().z < HullB29.AFT_WALL, "at z %.2f, looking at the tunnel and E climbs in, got '%s'" % [at, me.station])
+		if me.seated:
+			await _tap(KEY_E)
+		me.climb_to(Vector3(0.05, HullB29.AFT + 0.03, at))
+		await _wait(0.4)
+		_look_at(me, game.hull.stations.top.spot)
+		await _tap(KEY_E)
+		_check(me.station == "top", "at z %.2f, looking at the seat and E sits down, got '%s'" % [at, me.station])
+		await _tap(KEY_E)
 	_check(me.fell_count == 0, "never fell out")
 	for side: String in ["left", "right"]:
 		game.ask_for_seat.rpc_id(1, side)
@@ -245,6 +276,8 @@ func _all_the_guns() -> void:
 	await _tap(KEY_E)
 	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
 	await _work("bombardier", me)
+	await _work("left_cheek", me)
+	await _work("right_cheek", me)
 	me.look_yaw = PI
 	me.look_pitch = 0.0
 	var out: bool = await _until(KEY_W, func() -> bool: return not me.crawling, 6.0)
@@ -306,7 +339,7 @@ func _work(station: String, me: CrewMember) -> void:
 		turned = Vector2(maxf(turned.x, absf(angle_difference(before.x, now.x))), maxf(turned.y, absf(now.y - before.y)))
 		# The gunner's head, against the skin.
 		var eyes := me.eye_transform().origin
-		if station in ["tail", "bombardier", "left", "right"]:
+		if station in ["tail", "bombardier", "left", "right", "left_cheek", "right_cheek"]:
 			var middle := hull.middle(eyes.z)
 			var wall := hull.skin(eyes.z, atan2(eyes.x, eyes.y - middle))
 			if Vector2(eyes.x, eyes.y - middle).length() > Vector2(wall.x, wall.y - middle).length() - 0.10:
@@ -321,14 +354,9 @@ func _work(station: String, me: CrewMember) -> void:
 	me.limit_look()
 	await _wait(1.6)
 	var fired: int = game.combat.rounds_fired
-	var button := InputEventMouseButton.new()
-	button.button_index = MOUSE_BUTTON_LEFT
-	button.pressed = true
-	Input.parse_input_event(button)
+	_trigger(true)
 	await _wait(1.0)
-	button = button.duplicate()
-	button.pressed = false
-	Input.parse_input_event(button)
+	_trigger(false)
 	_check(game.combat.rounds_fired > fired + 5, "it fires, %d rounds" % (game.combat.rounds_fired - fired))
 	await _wait(0.2)
 	if seat.get("mends", false):
@@ -412,7 +440,7 @@ func _mission() -> void:
 	await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 8.0)
 	if b17:
 		_check(absf(seen.call().pitch - FlightModel.stance) < 0.01 and FlightModel.stance > 0.08, "it stands on its tail wheel, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))
-		_look_at(me, game.hull.stations.pilot.seat + Vector3(0, 0.8, 0))
+	_look_at(me, game.hull.stations.pilot.seat + Vector3(0, 0.8, 0))
 	await _tap(KEY_E)
 	_check(me.station == "pilot", "E takes the pilot's seat")
 	_hold(KEY_SHIFT, true)
@@ -461,5 +489,49 @@ func _mission() -> void:
 	await _tap(KEY_F)
 	_check(not game.sight.open, "F closes the bombsight")
 	_check(absf(seen.call().altitude - up) < 25.0 and seen.call().ground == FlightState.FLYING, "it flies level with nobody at the controls")
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
+
+
+## The tracers must appear at once and leave where the gunner looks, even while
+## the guns swing.
+func _tracers() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var hull: Hull = game.hull
+	var shots: Shots = game.combat._shots
+	for station: String in hull.stations:
+		var seat: Dictionary = hull.stations[station]
+		if not seat.has("turrets"):
+			continue
+		game.ask_for_seat.rpc_id(1, station)
+		me.look_yaw = seat.get("face", 0.0)
+		me.look_pitch = -0.3 if seat.get("up", 0.0) <= 0.0 else 0.15
+		await _wait(1.2)
+		shots.clear()
+		var reach := minf(seat.turns, 0.45)
+		var worst := 0.0
+		var first := -1.0
+		var late := 0.0
+		var glowing := 0
+		_trigger(true)
+		for i in 180:
+			me.look_yaw = seat.get("face", 0.0) + sin(i / 60.0 * 2.2) * reach
+			await get_tree().physics_frame
+			var view := (game.combat._plane as Basis) * me.eye_transform().basis
+			for k in shots.count():
+				if shots._glows[k] and shots._flown[k] < 30.0:
+					glowing += 1
+					late = shots._flown[k] / shots._speed[k].length()
+					if first < 0.0:
+						first = i / 60.0
+					# Where the sight was when it left.
+					var past: float = me.look_yaw - (seat.get("face", 0.0) + sin((i / 60.0 - late) * 2.2) * reach)
+					worst = maxf(worst, shots._speed[k].rotated(view.y.normalized(), past).angle_to(-view.z))
+		_trigger(false)
+		_check(first >= 0.0 and first < 0.1, "%s: the first tracer shows after %.2f s" % [station, first])
+		_check(glowing > 0 and worst < deg_to_rad(6.0), "%s: tracers leave within %.1f degrees of the sight while it swings" % [station, rad_to_deg(worst)])
+		game.ask_for_seat.rpc_id(1, "")
+		await _wait(0.3)
 	print("KEYS ", "FAIL" if _bad else "PASS")
 	get_tree().quit(1 if _bad else 0)

@@ -125,112 +125,19 @@ func _propellers() -> SceneryKit:
 # --- buildings --------------------------------------------------------------
 
 func _add_hangars() -> void:
-	var mat := Scenery._with_noise(preload("res://shaders/building.gdshader"))
-	var shape := _hangar().mesh()
-	var walls := [Vector3(0.150, 0.150, 0.128), Vector3(0.105, 0.112, 0.082), Vector3(0.165, 0.158, 0.138)]
+	var hangar := SceneryModels.kit("hangar")
+	hangar.paint = K.look(0.200, 0.190, 0.165, K.EARTH)
+	hangar.box(Vector3(0, 0.04, 0), Vector3(58.0, 0.08, 45.6))       # a concrete floor
+	var shape := hangar.mesh()
 	var spots := [K.at(536, 0, -162, PI * 0.5), K.at(536, 0, -92, PI * 0.5), K.at(392, 0, -222, PI)]
 	for i in 3:
-		var node := Scenery.put(self, shape, mat, spots[i])
-		node.set_instance_shader_parameter("shift", 0.17 + i * 0.31)
-		node.set_instance_shader_parameter("wall", walls[i])
-		node.set_instance_shader_parameter("roof", Vector3(0.150, 0.146, 0.132) if i != 1 else Vector3(0.095, 0.100, 0.075))
+		Scenery.put(self, shape, Scenery.prop(), spots[i])
 		var p: Vector3 = spots[i].origin
 		_shades.append([p.x, p.z, 58.0, 44.0, 12.5, spots[i].basis.get_euler().y])
 		_take(p.x, p.z, 50.0 if i < 2 else 64.0, 62.0 if i < 2 else 50.0)
 	Scenery.put(self, Props.tower().mesh(), Scenery.prop(), K.at(299, 0, -122, PI * 0.5))
 	_shades.append([299.0, -122.0, 5.0, 5.0, 10.0])
 	_take(299, -122, 13, 13)
-
-
-## 58 m wide, 44 m deep, its doors half open to -z.
-func _hangar() -> SceneryKit:
-	const W := preload("res://scripts/scenery_works.gd")
-	var k := K.new()
-	const HALF := 29.0
-	const DEEP := 22.0
-	const EAVE := 9.2
-	const TOP := 13.6
-	var arch := PackedVector2Array()
-	for i in 17:
-		var t := i / 8.0 - 1.0
-		arch.append(Vector2(t * HALF, TOP - (TOP - EAVE) * pow(absf(t), 2.2)))
-	for i in 16:
-		var a := arch[i]
-		var b := arch[i + 1]
-		k.paint = W.face(W.ROOF, 0.60)
-		k.quad(Vector3(b.x, b.y, DEEP + 0.5), Vector3(b.x, b.y, -DEEP - 0.5), Vector3(a.x, a.y, -DEEP - 0.5), Vector3(a.x, a.y, DEEP + 0.5))
-		k.paint = W.face(W.PLAIN, 0.17)
-		k.quad(Vector3(a.x, a.y - 0.15, DEEP), Vector3(a.x, a.y - 0.15, -DEEP), Vector3(b.x, b.y - 0.15, -DEEP), Vector3(b.x, b.y - 0.15, DEEP))
-		# The arched end walls above the doors, and the whole back.
-		for z: float in [-DEEP, DEEP]:
-			var foot := 8.4 if z < 0.0 else 0.0
-			var p := [Vector3(a.x, foot, z), Vector3(b.x, foot, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z)]
-			k.paint = W.face(W.PLAIN, 0.5)
-			var inner := W.face(W.PLAIN, 0.15)
-			if z > 0.0:
-				k.quad(p[0], p[1], p[2], p[3])
-				k.paint = inner
-				k.quad(p[1], p[0], p[3], p[2])
-			else:
-				k.quad(p[1], p[0], p[3], p[2])
-				k.paint = inner
-				k.quad(p[0], p[1], p[2], p[3])
-	for side: float in [-1.0, 1.0]:
-		var p := [Vector3(side * HALF, 0, DEEP), Vector3(side * HALF, 0, -DEEP), Vector3(side * HALF, EAVE, -DEEP), Vector3(side * HALF, EAVE, DEEP)]
-		for out in 2:
-			k.paint = W.face(W.WALL, 0.5) if out == 0 else W.face(W.PLAIN, 0.16)
-			if (side > 0.0) == (out == 0):
-				k.quad(p[0], p[1], p[2], p[3])
-			else:
-				k.quad(p[1], p[0], p[3], p[2])
-		k.paint = W.face(W.STEEL, 0.7)
-		for i in 7:
-			k.box(Vector3(side * (HALF + 0.15), EAVE * 0.5, -DEEP + i * DEEP / 3.0), Vector3(0.35, EAVE, 0.3))
-		# Workshops along the side, lower.
-		k.paint = W.face(W.WALL, 0.56)
-		k.box(Vector3(side * (HALF + 2.6), 1.9, 4.0), Vector3(5.0, 3.8, 30.0))
-		k.paint = W.face(W.ROOF, 0.55)
-		k.box(Vector3(side * (HALF + 2.6), 4.15, 4.0), Vector3(5.7, 0.12, 31.0), Basis(Vector3.BACK, -side * 0.13))
-	# Roof trusses, seen from inside.
-	k.paint = W.face(W.STEEL, 0.55)
-	for f in 7:
-		var z := -DEEP + 1.2 + f * (DEEP * 2.0 - 2.4) / 6.0
-		for i in 16:
-			var a := Vector3(arch[i].x, arch[i].y - 0.4, z)
-			var b := Vector3(arch[i + 1].x, arch[i + 1].y - 0.4, z)
-			var low_a := Vector3(a.x * 0.985, maxf(a.y - 1.6, EAVE - 0.6), z)
-			var low_b := Vector3(b.x * 0.985, maxf(b.y - 1.6, EAVE - 0.6), z)
-			k.bar(a, b, 0.16)
-			k.bar(low_a, low_b, 0.14)
-			k.bar(a if i % 2 else low_a, low_b if i % 2 else b, 0.09)
-		for side: float in [-1.0, 1.0]:
-			k.box(Vector3(side * (HALF - 0.4), EAVE * 0.5, z), Vector3(0.35, EAVE, 0.3))
-	# Tall doors on rails: four leaves each side, two of them pushed back.
-	for side: float in [-1.0, 1.0]:
-		for i in 4:
-			var x := side * (HALF - 3.6 - i * 2.9)
-			var z := -DEEP - 0.35 - 0.3 * i
-			k.paint = W.face(W.PLAIN, 0.42 + 0.05 * i)
-			k.box(Vector3(x, 4.2, z), Vector3(7.1, 8.3, 0.12))
-			k.paint = W.face(W.STEEL, 0.7)
-			for dx: float in [-3.45, 0.0, 3.45]:
-				k.box(Vector3(x + dx, 4.2, z - 0.08), Vector3(0.16, 8.3, 0.08))
-			for y: float in [0.2, 2.9, 5.6, 8.2]:
-				k.box(Vector3(x, y, z - 0.08), Vector3(7.0, 0.16, 0.08))
-			k.paint = W.face(W.GLASS, 0.6)
-			k.box(Vector3(x, 6.9, z - 0.07), Vector3(6.2, 1.6, 0.05))
-	k.paint = W.face(W.STEEL, 0.5)
-	k.box(Vector3(0, 8.55, -DEEP - 0.9), Vector3(HALF * 2.0 + 9.0, 0.35, 1.9))
-	k.paint = W.face(W.CONCRETE, 0.42)
-	k.quad(Vector3(-HALF, 0.05, DEEP), Vector3(HALF, 0.05, DEEP), Vector3(HALF, 0.05, -DEEP - 1.5), Vector3(-HALF, 0.05, -DEEP - 1.5))
-	# Roof vents, and some work going on inside.
-	k.paint = W.face(W.STEEL, 1.0)
-	for i in 5:
-		k.lathe(PackedVector2Array([Vector2(0.5, 0.0), Vector2(0.5, 0.8), Vector2(0.85, 0.9), Vector2(0.85, 1.4), Vector2(0.0, 1.8)]), 10, K.at(0, TOP - 0.1, -16.0 + i * 8.0))
-	for i in 9:
-		k.paint = W.face(W.STEEL, _rng.randf_range(0.6, 1.6))
-		k.box(Vector3(_rng.randf_range(-22.0, 22.0), 0.7, _rng.randf_range(8.0, 19.0)), Vector3(_rng.randf_range(1.5, 4.0), 1.4, _rng.randf_range(0.9, 1.8)))
-	return k
 
 
 func _add_camp() -> void:
