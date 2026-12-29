@@ -10,6 +10,10 @@ func material(key: String, value: Material) -> void:
 	_materials[key] = value
 
 
+func look(key: String) -> Material:
+	return _materials.get(key)
+
+
 func _tool(key: String) -> SurfaceTool:
 	if not _tools.has(key):
 		var st := SurfaceTool.new()

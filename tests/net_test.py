@@ -19,6 +19,8 @@ SCENARIOS = {
     "good connection": [],
     "bad connection": BAD,
     "bad, 3000 km out": BAD + ["--start-km=3000"],
+    # Friends who start with the wrong plane must switch to the host's.
+    "B-17, joiners set to B-29": ["--plane=b17"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
 }
 
@@ -33,7 +35,7 @@ def start(name, port, folder, extra, role):
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
 
 
-def problems(name, r):
+def problems(name, r, plane):
     """What a player would notice, as a list of complaints."""
     out = []
     def need(ok, text):
@@ -44,8 +46,10 @@ def problems(name, r):
     need(len(r["pilots_seen"]) >= 2, "never saw the pilot change")
     need(r["falls"] == 0, f"fell out of the plane {r['falls']} times")
     need(r["outside_frames"] == 0, f"{r['outside_frames']} frames with someone outside the hull")
-    need(r["lowest_y"] > -0.80, f"someone sank to {r['lowest_y']:.2f} m")
-    need(r["walked_m"] > 25, f"others only walked {r['walked_m']:.0f} m")
+    need(r["below_floor"] < 0.05, f"someone sank {r['below_floor']:.2f} m into the floor")
+    need(r["plane"] == plane, f"is in a {r['plane']}, not a {plane}")
+    need(plane == "b17" or r["crawled_s"] > 3, f"only saw {r['crawled_s']:.1f} s of crawling")
+    need(r["walked_m"] > 20, f"others only walked {r['walked_m']:.0f} m")
     # Walking speed is 1.7 m/s. Anything well above that is a visible skip.
     need(r["walk_speed_p99"] < 2.1, f"walkers skip, 99th percentile {r['walk_speed_p99']:.1f} m/s")
     need(r["walk_speed_max"] < 4.0, f"worst walker skip {r['walk_speed_max']:.1f} m/s")
@@ -69,6 +73,7 @@ def main():
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
+        extra = [x for x in extra if not x.startswith("--plane")]
         procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=walker"]))
     failed = False
@@ -79,6 +84,7 @@ def main():
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []
+        plane = "b17" if "--plane=b17" in SCENARIOS[title] else "b29"
         for name in ["host", "pilot", "walker"]:
             path = folder / (name + ".json")
             log = (folder / (name + ".log")).read_text(errors="replace")
@@ -91,7 +97,7 @@ def main():
                 continue
             r = json.loads(path.read_text())
             rows.append((name, r))
-            found += problems(name, r)
+            found += problems(name, r, plane)
         must_fail = "must fail" in title
         good = bool(found) if must_fail else not found
         failed |= not good

@@ -11,6 +11,7 @@ var _walked := 0.0
 var _hops := 0
 var _low := INF
 var _outside := 0
+var _crawled := 0.0
 var _turn := 0.0
 var _roll := 0.0
 var _roll_jump := 0.0
@@ -54,8 +55,11 @@ func _process(delta: float) -> void:
 	for id: int in game.crew:
 		var member: CrewMember = game.crew[id]
 		var at := member.shown_position()
-		_low = minf(_low, at.y)
-		if absf(at.x) > 1.0 or at.z < -9.3 or at.z > 4.2 or at.y > 0.6:
+		if not member.seated:
+			_low = minf(_low, at.y - game.hull.lowest)
+			if not member.is_me and game.hull.is_crawl(at):
+				_crawled += delta
+		if not member.seated and game.hull.is_outside(at):
 			_outside += 1
 		if _last_pos.has(id) and not member.is_me and not member.seated:
 			var step: float = (at - _last_pos[id]).length()
@@ -93,7 +97,7 @@ func _write() -> void:
 	_walk_speeds.sort()
 	var n := _walk_speeds.size()
 	var report := {
-		"name": Args.text("name"),
+		"name": Args.text("name"), "plane": game.hull.title,
 		"frames": _frames, "long_frames": _long_frames,
 		"flown_km": game.flight.meters_flown / 1000.0,
 		"at_km": Vector2(game.flight.shown.x, game.flight.shown.z).length() / 1000.0,
@@ -102,7 +106,7 @@ func _write() -> void:
 		"walk_speed_p50": _walk_speeds[n / 2] if n else 0.0,
 		"walk_speed_p99": _walk_speeds[int(n * 0.99)] if n else 0.0,
 		"walk_speed_max": _walk_speeds[-1] if n else 0.0,
-		"lowest_y": _low, "outside_frames": _outside,
+		"below_floor": -_low, "crawled_s": _crawled, "outside_frames": _outside,
 		"falls": game.me().fell_count if game.me() else -1,
 		"turn_rate_max": _turn, "roll_rate_max": _roll,
 		"roll_jump_deg": _roll_jump, "roll_jump_at": _roll_jump_at, "heading_jump_deg": _heading_jump,

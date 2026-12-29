@@ -1,17 +1,18 @@
 extends Node
 ## Ties everything together: who is aboard, who is flying, and all messages.
 ##
-## The host decides who is in the pilot's seat. The pilot's own PC flies the
-## plane, so steering responds instantly however slow the connection is.
+## The host decides who gets which seat. The pilot's own PC flies the plane, so
+## steering responds instantly however slow the connection is.
 
 const SEND_EVERY := 1.0 / 30.0
 const SEAT_REACH := 1.1
 
 var flight := Flight.new()
-var hull := Hull.new()
+var hull: Hull
 var outside := OutsideWorld.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
+var seats: Dictionary = {}      # station -> id
 var pilot_id := 0               # 0 means nobody, so the host's PC holds course
 var bot: Bot
 var camera_taken := false       # set by the screenshot test
@@ -31,7 +32,7 @@ func _ready() -> void:
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	add_child(flight)
 	add_child(outside)
-	add_child(hull)
+	_use_plane(Args.text("plane", "b29"))
 	_camera.near = 0.05
 	_camera.far = 160000.0
 	_camera.fov = 74.0
@@ -96,7 +97,7 @@ func _on_started() -> void:
 	if Net.is_host():
 		roster = {Net.my_id(): _my_name}
 		_board()
-		_apply_pilot(0, 1)
+		_apply_seats({}, 1)
 		_apply_roster(roster)
 	else:
 		hello.rpc_id(1, _my_name)
@@ -112,7 +113,7 @@ func _board() -> void:
 		add_child(_hud)
 		if not bot and not Args.has("shots") and not Args.has("bot"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_hud.notice("Mouse to look, WASD to walk, E to use the pilot's seat")
+		_hud.notice("Mouse to look, WASD to walk, E to sit down or climb")
 	if Args.has("bot"):
 		bot = Bot.new()
 		bot.game = self
@@ -142,6 +143,7 @@ func _on_ended(reason: String) -> void:
 	if _hud:
 		_hud.queue_free()
 		_hud = null
+	seats = {}
 	pilot_id = 0
 	flight.epoch = 0
 	flight.flying = false
@@ -154,8 +156,7 @@ func _on_peer_left(id: int) -> void:
 		return
 	roster.erase(id)
 	roster_changed.rpc(roster)
-	if pilot_id == id:
-		_give_seat(0)
+	_give_seat(id, "")
 
 
 @rpc("any_peer", "reliable")
@@ -165,16 +166,18 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), pilot_id, flight.epoch)
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title)
 		roster_changed.rpc(roster))
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, pilot: int, epoch: int) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String) -> void:
 	Net.receive(true, func() -> void:
+		if plane != hull.title:
+			_use_plane(plane)
 		flight.begin(FlightState.unpack(state))
 		_board()
-		_apply_pilot(pilot, epoch))
+		_apply_seats(taken, epoch))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -196,7 +199,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 	for id: int in roster:
 		if not crew.has(id):
 			var member := CrewMember.new()
-			member.setup(id, roster[id], id == Net.my_id())
+			member.setup(id, roster[id], id == Net.my_id(), hull)
 			add_child(member)
 			crew[id] = member
 			if _hud and id != Net.my_id():
@@ -204,41 +207,61 @@ func _apply_roster(new_roster: Dictionary) -> void:
 	_refresh_seats()
 
 
-# --- the pilot's seat ------------------------------------------------------
+# --- seats -----------------------------------------------------------------
 
+## Asks the host for a seat. An empty name means getting up.
 @rpc("any_peer", "call_local", "reliable")
-func ask_for_controls(want: bool) -> void:
+func ask_for_seat(station: String) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
 		if not Net.is_host() or not roster.has(sender):
 			return
-		if want and pilot_id == 0:
-			_give_seat(sender)
-		elif not want and pilot_id == sender:
-			_give_seat(0))
+		if station == "" or (hull.stations.has(station) and not seats.has(station)):
+			_give_seat(sender, station))
 
 
-func _give_seat(id: int) -> void:
-	pilot_changed.rpc(id, flight.epoch + 1)
+func _give_seat(id: int, station: String) -> void:
+	var now := seats.duplicate()
+	for key: String in seats:
+		if seats[key] == id:
+			now.erase(key)
+	if station != "":
+		now[station] = id
+	if now == seats:
+		return
+	# The number goes up only when someone else takes over the flying.
+	var changed: bool = now.get("pilot", 0) != pilot_id
+	seats_changed.rpc(now, flight.epoch + (1 if changed else 0))
 
 
 @rpc("authority", "call_local", "reliable")
-func pilot_changed(id: int, epoch: int) -> void:
+func seats_changed(taken: Dictionary, epoch: int) -> void:
 	if Net.is_host():
-		_apply_pilot(id, epoch)
+		_apply_seats(taken, epoch)
 	else:
-		Net.receive(true, func() -> void: _apply_pilot(id, epoch))
+		Net.receive(true, func() -> void: _apply_seats(taken, epoch))
 
 
-func _apply_pilot(id: int, epoch: int) -> void:
-	pilot_id = id
-	flight.set_control(flying_id() == Net.my_id(), epoch)
+func _apply_seats(taken: Dictionary, epoch: int) -> void:
+	seats = taken
+	pilot_id = seats.get("pilot", 0)
+	if epoch != flight.epoch:
+		flight.set_control(flying_id() == Net.my_id(), epoch)
 	_refresh_seats()
 
 
 func _refresh_seats() -> void:
 	for id: int in crew:
-		crew[id].set_seated(id == pilot_id)
+		var station: Variant = seats.find_key(id)
+		crew[id].set_station(station if station != null else "")
+
+
+func _use_plane(which: String) -> void:
+	if hull:
+		remove_child(hull)
+		hull.queue_free()
+	hull = Hull.make(which)
+	add_child(hull)
 
 
 ## Whose PC is moving the plane right now.
@@ -290,8 +313,12 @@ func _process(delta: float) -> void:
 	flight.update_shown(delta)
 	outside.show_from(flight.shown)
 	hull.update_gauges(flight.shown)
+	var looks: Dictionary = {}
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
+		if member.seated:
+			looks[member.station] = Vector2(member.look_yaw, member.look_pitch)
+	hull.update_stations(looks, me().station if me() else "", delta)
 	if _sound:
 		_sound.follow(flight.shown)
 	var mine := me()
@@ -309,7 +336,8 @@ func _process(delta: float) -> void:
 		_menu_time += delta
 		_camera.fov = 48.0
 		var angle := 2.45 + sin(_menu_time * 0.05) * 0.35
-		var at := Vector3(sin(angle) * 23.0, 3.4, cos(angle) * 23.0)
+		var far := hull.menu_distance
+		var at := Vector3(sin(angle) * far, far * 0.15, cos(angle) * far)
 		_camera.transform = Transform3D(Basis.IDENTITY, at).looking_at(Vector3(2.0, 0.5, 1.0))
 
 
@@ -323,19 +351,48 @@ func _read_controls(mine: CrewMember) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
-	if mine.seated:
+	if mine.station == "pilot":
 		# Push forward to dive, pull back to climb, like the real wheel.
 		flight.stick = Vector2(right, -ahead)
 		flight.throttle_change = (_key(KEY_SHIFT) - _key(KEY_CTRL)) if active else 0.0
 		mine.wish = Vector2.ZERO
-	else:
+	elif not mine.seated:
 		mine.wish = Vector2(right, ahead)
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
 
 
-func near_pilot_seat(mine: CrewMember) -> bool:
+## The closest seat within reach, or an empty name.
+func near_seat(mine: CrewMember) -> String:
+	var best := ""
+	var closest := SEAT_REACH
+	if mine.crawling:
+		return best
 	var at := mine.shown_position()
-	return Vector2(at.x - Hull.PILOT_SEAT.x, at.z - Hull.PILOT_SEAT.z).length() < SEAT_REACH
+	for station: String in hull.stations:
+		var seat: Vector3 = hull.stations[station].seat
+		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
+		if away < closest:
+			closest = away
+			best = station
+	return best
+
+
+func near_passage(mine: CrewMember) -> Dictionary:
+	if not mine.crawling and not mine.seated:
+		for passage in hull.passages:
+			var at := mine.shown_position()
+			if Vector2(at.x - passage.near.x, at.z - passage.near.z).length() < 0.55:
+				return passage
+	return {}
+
+
+func use_passage(mine: CrewMember) -> bool:
+	var passage := near_passage(mine)
+	if passage.is_empty():
+		return false
+	mine.climb_to(passage.to)
+	mine.look_yaw = passage.face
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -344,20 +401,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		mine.look_yaw -= event.screen_relative.x * 0.0022
-		mine.look_pitch = clampf(mine.look_pitch - event.screen_relative.y * 0.0022, -1.45, 1.45)
-		if mine.seated:
-			mine.look_yaw = clampf(mine.look_yaw, -2.3, 2.3)
-		else:
-			mine.look_yaw = wrapf(mine.look_yaw, -PI, PI)
+		mine.look_pitch -= event.screen_relative.y * 0.0022
+		mine.limit_look()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:
+				var seat := near_seat(mine)
 				if mine.seated:
-					ask_for_controls.rpc_id(1, false)
-				elif near_pilot_seat(mine):
-					ask_for_controls.rpc_id(1, true)
+					ask_for_seat.rpc_id(1, "")
+				elif seat != "":
+					ask_for_seat.rpc_id(1, seat)
+				else:
+					use_passage(mine)
 			KEY_F3:
 				_hud.toggle_debug()
 			KEY_ESCAPE:
@@ -375,14 +432,24 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.prompt("Click to return.  Esc again to quit.")
 	elif mine.seated:
 		_hud.prompt("")
-	elif near_pilot_seat(mine):
-		_hud.prompt("E   Take the controls" if pilot_id == 0 else "%s is flying" % roster.get(pilot_id, "Someone"))
+	elif near_seat(mine) != "":
+		var seat := near_seat(mine)
+		var label: String = hull.stations[seat].label
+		if seats.has(seat):
+			_hud.prompt("%s is the %s" % [roster.get(seats[seat], "Someone"), label])
+		else:
+			_hud.prompt("E   Take the controls" if seat == "pilot" else "E   Sit as %s" % label)
+	elif not near_passage(mine).is_empty():
+		_hud.prompt("E   " + near_passage(mine).label)
 	else:
 		_hud.prompt("")
-	if mine.seated:
+	if mine.station == "pilot":
 		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%\nW/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat" % [
 			roundi(s.speed * 2.237), _commas(roundi(s.altitude * 3.2808 / 10.0) * 10),
 			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)])
+	elif mine.seated:
+		var turrets: Array = hull.stations[mine.station].get("turrets", [])
+		_hud.status("%s\n%sE leave seat" % [(hull.stations[mine.station].label as String).capitalize(), "Mouse aims the turret%s   " % ("s" if turrets.size() > 1 else "") if turrets else ""])
 	else:
 		_hud.status("")
 	_hud.debug("%d fps   aboard: %d   flying: %s\nflown %.1f km   at %.1f, %.1f km\nfake lag %d ms, uneven %d ms, lost %d%%" % [

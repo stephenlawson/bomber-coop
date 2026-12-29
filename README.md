@@ -2,13 +2,15 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. You can host, join, fly the plane and walk around inside it together. There is no mission, no enemies and no shooting yet.
+**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel, and take six crew seats: pilot, bombardier, engineer, and top, left and right gunner. Gunners aim the turrets, but there is no shooting, no enemies and no mission yet.
 
 ![The bomber](docs/images/outside.jpg)
 
-![Waist guns](docs/images/waist.jpg)
+![Gunners' cabin](docs/images/gunners.jpg)
 
-The bomber, airmen, guns and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). The interior is built in code to fit the hull.
+![Cockpit](docs/images/cockpit.jpg)
+
+The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). The rest of the interior is built in code to fit the hull.
 
 ## Play it
 
@@ -29,9 +31,17 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | A / D | Step left / right | Bank left / right |
 | Shift | Hurry | More throttle |
 | Ctrl | | Less throttle |
-| E | Take the pilot's seat (when close) | Leave the seat |
+| E | Sit down, or climb into the tunnel (when close) | Leave the seat |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
+
+In a gunner's seat, the mouse aims the turrets.
+
+**The B-17 is still here.** The host can fly it instead by starting with `--plane=b17`, and everyone who joins switches to it. Only its pilot's seat works so far.
+
+```
+godot --path . -- --plane=b17
+```
 
 ## Where things stand
 

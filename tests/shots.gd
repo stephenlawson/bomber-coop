@@ -4,7 +4,40 @@ extends Node
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 
 var game: Node
-const VIEWS := [
+const VIEWS_B29 := [
+	["cockpit", Vector3(-0.70, 0.40, -12.60), 0.0, -0.12, 0.0],
+	["cockpit_bank", Vector3(-0.70, 0.40, -12.60), -0.35, -0.05, 0.4],
+	["cockpit_down", Vector3(-0.70, 0.45, -12.55), 0.0, -0.55, 0.0],
+	["cockpit_back", Vector3(0.0, 0.94, -11.9), 0.0, -0.22, 0.0],
+	["bombardier", Vector3(0.0, 0.29, -13.62), 0.0, -0.25, 0.0],
+	["cabin", Vector3(0.0, 0.94, -12.2), PI, -0.12, 0.0],
+	["cabin_front", Vector3(0.0, 0.94, -9.3), 0.0, -0.12, 0.0],
+	["engineer", Vector3(0.70, 0.62, -11.90), PI, -0.25, 0.0],
+	["tunnel_door", Vector3(-0.1, 0.94, -10.2), PI, -0.25, 0.0],
+	["tunnel", Vector3(0.0, 0.80, -8.2), PI, 0.0, 0.0],
+	["gunners", Vector3(0.45, 0.64, 0.75), PI - 0.15, -0.15, 0.0],
+	["gunners_back", Vector3(0.0, 0.64, 4.2), 0.0, -0.10, 0.0],
+	["radar", Vector3(-0.35, 0.40, 3.9), 0.25, -0.20, 0.0],
+	["crew_gunners", Vector3(-0.1, 0.70, 3.0), 0.0, -0.15, 0.0],
+	["crew_front", Vector3(0.05, 0.94, -10.1), 0.0, -0.15, 0.0],
+	["crew_tunnel", Vector3(0.0, 0.85, -6.0), PI, -0.05, 0.0],
+	["outside", Vector3(20.0, 5.0, -36.0), 2.62, -0.08, 0.0],
+	["outside_side", Vector3(27.0, 3.0, -4.0), 1.5708, -0.06, 0.0],
+	["outside_tail", Vector3(-19.0, 6.0, 30.0), -0.62, -0.12, 0.0],
+	["outside_nose", Vector3(5.0, 1.6, -20.0), 2.50, -0.08, 0.0],
+	["outside_blister", Vector3(-5.0, 1.6, 0.0), -1.95, -0.22, 0.0],
+	["nose_art", Vector3(6.0, 0.4, -14.5), 1.40, -0.08, 0.0],
+	["outside_above", Vector3(3.5, 4.5, -17.5), 2.75, -0.62, 0.0],
+	["outside_below", Vector3(9.0, -6.5, -16.0), 2.45, 0.42, 0.0],
+]
+# Airmen to look at: spot, facing, and how: walk, seat or crawl.
+const PEOPLE_B29 := [
+	[Vector3(-0.70, -1.02, -12.60), 0.0, "seat"], [Vector3(0.80, -0.75, -11.72), PI, "seat"], [Vector3(-0.1, -0.70, -11.9), PI, "walk"],
+	[Vector3(0.0, -0.13, 1.47), PI + 0.4, "seat"], [Vector3(-0.98, -1.12, 1.75), PI * 0.5, "seat"], [Vector3(0.98, -1.12, 1.75), -PI * 0.5, "seat"],
+	[Vector3(0.0, 0.37, -3.8), 0.0, "crawl"],
+]
+const PEOPLE_B17 := [[Vector3(-0.1, -0.75, 1.4), PI + 0.35, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(-0.44, 0.05, -8.60), 0.0, "seat"]]
+const VIEWS_B17 := [
 	["cockpit", Vector3(-0.44, 1.47, -8.60), 0.10, -0.10, 0.0],
 	["cockpit_bank", Vector3(-0.44, 1.47, -8.60), 0.0, -0.05, 0.5],
 	["cockpit_back", Vector3(0.0, 1.55, -7.5), 0.0, -0.18, 0.0],
@@ -46,28 +79,29 @@ func _run() -> void:
 	var only := Args.text("only")
 	# Stand-ins, so the airmen can be checked without a second player.
 	var people: Array[CrewAvatar] = []
-	for spot: Array in [[Vector3(-0.1, Hull.FLOOR, 1.4), PI + 0.35, false], [Vector3(0.0, Hull.FLOOR, -2.75), PI - 0.2, false],
-			[Hull.PILOT_SEAT, 0.0, true]]:
+	var b17: bool = game.hull.title == "b17"
+	for spot: Array in (PEOPLE_B17 if b17 else PEOPLE_B29):
 		var person := CrewAvatar.new()
 		person.title = "Sam"
 		game.add_child(person)
 		person.position = spot[0]
 		person.set_meta("pose", spot)
+		person.aiming = not b17 and spot[2] == "seat" and spot[0].z > 0.0
 		people.append(person)
-	for view: Array in VIEWS:
+	for view: Array in (VIEWS_B17 if b17 else VIEWS_B29):
 		if only != "" and not view[0] in only.split(","):
 			continue
 		state.bank = view[4]
 		state.bank_rate = 0.0
-		var wait := Time.get_ticks_msec() + 700
+		var wait := Time.get_ticks_msec() + 450
 		while Time.get_ticks_msec() < wait:
 			state.bank = view[4]
 			await get_tree().process_frame
 			for person in people:
 				var pose: Array = person.get_meta("pose")
 				person.visible = view[0].begins_with("crew")
-				person.animate(pose[1], -0.05, pose[2], 0.0 if pose[2] else 1.6, get_process_delta_time())
-			camera.fov = 50.0 if view[0].begins_with("outside") else 74.0
+				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2] == "crawl", 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
+			camera.fov = 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
 			camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)

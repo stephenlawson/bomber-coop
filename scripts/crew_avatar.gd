@@ -7,6 +7,7 @@ const ARM_DROP := 0.66      # the model stands with its arms out; this lowers th
 const SEAT_LIFT := -0.27
 
 var title := ""
+var aiming := false     # hands up on a gunsight
 
 var _body: Node3D
 var _bones: Skeleton3D
@@ -55,13 +56,20 @@ func _turn(bone: String, turn: Basis) -> void:
 	_bones.set_bone_pose_rotation(_bones.find_bone(bone), turn.get_rotation_quaternion())
 
 
-func animate(yaw: float, pitch: float, seated: bool, speed: float, delta: float) -> void:
+## body: which way the chest points, which differs from the eyes in a seat.
+func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, speed: float, delta: float) -> void:
 	_pace = lerpf(_pace, clampf(speed / 1.7, 0.0, 1.4), 1.0 - exp(-delta * 9.0))
 	_stride += delta * speed * 3.9
-	_body.rotation.y = 0.0 if seated else yaw
-	_body.position.y = SEAT_LIFT if seated else absf(sin(_stride)) * 0.022 * _pace
-	var glance := clampf(wrapf(yaw, -PI, PI), -1.3, 1.3) if seated else 0.0
+	_body.rotation = Vector3(0, body, 0)
+	_body.position = Vector3(0, SEAT_LIFT if seated else absf(sin(_stride)) * 0.022 * _pace, 0)
+	var glance := clampf(angle_difference(body, yaw), -1.3, 1.3)
 	_head.rotation = Vector3(clampf(pitch, -0.6, 0.6), glance, 0)
+	if crawl:
+		# On elbows and knees: tipped forward, with the head at the eyes.
+		_body.rotation = Vector3(-1.32, body, 0)
+		_body.position = Vector3(0, 0.16, 0) + Basis(Vector3.UP, body) * Vector3(0, 0, 1.35)
+		_head.rotation = Vector3(1.0 + clampf(pitch, -0.6, 0.4), 0, 0)
+		_stride += delta * speed * 2.5
 	_turn("trunk", Basis(Vector3.RIGHT, 0.08 if seated else -0.05 * _pace))
 	for side: float in [-1.0, 1.0]:
 		var key := "l" if side < 0.0 else "r"
@@ -76,9 +84,18 @@ func animate(yaw: float, pitch: float, seated: bool, speed: float, delta: float)
 			knee = -1.15
 			arm = 0.62
 			elbow = 0.78
+			if aiming:
+				arm = 1.02
+				elbow = 0.62
+		if crawl:
+			hip = 0.55 + swing * 0.5 * _pace
+			knee = -1.0
+			arm = 1.5 - swing * 0.35 * _pace
+			elbow = 0.9
 		_turn("hip_" + key, Basis(Vector3.RIGHT, hip))
 		_turn("knee_" + key, Basis(Vector3.RIGHT, knee))
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
-		_turn("shoulder_" + key, Basis(Vector3.RIGHT, arm) * lower)
+		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and seated else Basis.IDENTITY
+		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)

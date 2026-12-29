@@ -1,4 +1,5 @@
-"""Turns the downloaded Sketchfab models into game-ready files.
+"""Turns the downloaded Sketchfab models into game-ready files: the B-17, the
+airman and the props. The B-29 has its own script, prepare_b29.py.
 
     python tools/prepare_models.py <folder with the .glb downloads>
 
@@ -98,6 +99,8 @@ class Glb:
             flipped = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
                        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) < 0
             for prim in self.j["meshes"][node["mesh"]]["primitives"]:
+                if prim.get("mode", 4) != 4:
+                    continue        # drawing lines, not surfaces
                 a = prim["attributes"]
                 points = [convert(apply(m, p), 1.0) for p in self.read(a["POSITION"])]
                 normals = [unit(convert(apply(m, p, 0.0), 0.0)) for p in self.read(a["NORMAL"])]
@@ -517,4 +520,5 @@ def main():
         job.result()
 
 
-main()
+if __name__ == "__main__":
+    main()

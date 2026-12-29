@@ -7,6 +7,9 @@ uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float base_metal : hint_range(0.0, 1.0) = 0.15;
 uniform float roughness_mid : hint_range(0.0, 1.0) = 0.58;
 uniform bool rivets = true;
+// Bare metal when seen from outside the B-29, for window frames that show on
+// both sides. The plane never moves, so the camera's place settles it.
+uniform bool metal_outside = false;
 uniform sampler2D grime : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 local_pos;
@@ -52,4 +55,13 @@ void fragment() {
 	METALLIC = metal;
 	ROUGHNESS = rough;
 	SPECULAR = 0.4;
+	if (metal_outside) {
+		vec3 eye = CAMERA_POSITION_WORLD;
+		bool above_skin = local_pos.z > -12.0 && length(vec2(local_pos.x, local_pos.y + 0.22)) > 1.465;
+		if (above_skin || length(vec2(eye.x, eye.y + 0.22)) > 1.72 || eye.z < -15.3) {
+			ALBEDO = vec3(0.50, 0.52, 0.54) * mix(0.85, 1.0, broad);
+			METALLIC = 0.25;
+			ROUGHNESS = 0.42;
+		}
+	}
 }

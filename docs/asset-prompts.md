@@ -20,23 +20,55 @@ An image model only makes flat pictures. You need two steps:
 
 ## Ending to add to every object prompt
 
-> Single object, centered, entire object visible with space around it. Three-quarter view from slightly above. Plain light gray background, soft even studio lighting, no harsh shadows, no reflections of a room. Realistic 1943 US Army Air Forces equipment, worn but working, chipped paint, scuffed edges, light grime. Matte, physically accurate materials. No people, no text, no logos, no labels, no motion blur, no depth of field. Sharp focus everywhere.
+> Single object, centered, entire object visible with space around it. Three-quarter view from slightly above. Plain light gray background, soft even studio lighting, no harsh shadows, no reflections of a room. Realistic 1945 US Army Air Forces equipment, worn but working, chipped paint, scuffed edges, light grime. Matte, physically accurate materials. No people, no text, no logos, no labels, no motion blur, no depth of field. Sharp focus everywhere.
 
 If the 3D tool accepts several pictures, follow up with: *"Same object, same lighting and background, seen straight from the front"*, then *left side* and *back*.
 
-## The crewman (most important)
+## First B-29 batch: how it went
 
-File: `crewman.glb`, up to 40,000 triangles.
+Made with ChatGPT on 28 December 2026. It builds shapes with code instead of from a picture, which suits equipment and does not suit people.
 
-> Full-body character reference of a World War II US bomber crewman, standing upright in a symmetrical A-pose, arms held straight and 45 degrees away from the body, palms facing down, fingers slightly apart, legs shoulder-width apart, facing the camera directly. He wears a brown sheepskin B-3 flying jacket with cream fleece collar and cuffs, matching A-3 sheepskin trousers, heavy sheepskin flying boots, brown leather gloves, a tan parachute harness, and a yellow life vest. Brown leather flying helmet with built-in earphones, dark flight goggles over the eyes, and a dark green rubber oxygen mask covering the nose and mouth, with its short hose clipped to the chest. No skin visible except a little of the cheeks. Realistic proportions, realistic worn leather and fleece. Plain light gray background, soft even lighting, no shadows, no weapon, no text, whole body visible including the boots.
+| File | Result |
+|---|---|
+| `gunner_sight.glb` | In the game. A lens behind the glass blocked the view, so the converter removes it |
+| `top_gunner_chair.glb` | In the game. Seat turns with the gunner |
+| `engineer_panel.glb` | In the game, with working gauges on top of its painted ones |
+| `radar_station.glb`, `radio_station.glb` | In the game |
+| `oxygen_bottle.glb` | In the game |
+| `crewman.glb` | **Not used.** Smooth, rounded limbs and flat cloth look like a toy next to the current airman. See below |
+
+`python tools/prepare_props.py assets/incoming` turns them into game files. It drops their textures, because the game paints every piece with its own worn metal and canvas.
+
+## Next batch for ChatGPT
+
+Paste this first, then one item at a time:
+
+> Make another static prop in exactly the same style and format as the B-29 props you made before: GLB, meters, Y up, front facing +Z, origin on the floor in the middle, real-world size, normals included. Use one mesh per material and reuse the same material names: green, edge, steel, rim, ink, black, wood, brown, belt, cloth, yellow, red, brass, ivory. Name any part that should move and make it its own node, with the node placed at its hinge. Bevel the edges and model the bolts, seams and latches. No textures needed, no text or logos, no loose or floating pieces, nothing hidden inside. Stay under 20,000 triangles.
+
+| File | Ask for |
+|---|---|
+| `side_gunner_seat.glb` | B-29 side gunner's seat: low padded seat on a green steel box base, short curved padded backrest, lap belt. 0.45 m wide, seat top 0.50 m above the floor, 1.05 m tall overall. |
+| `navigator_table.glb` | B-29 navigator's table: plywood top 0.80 m wide and 0.70 m deep, 0.72 m above the floor, green steel legs, raised edge, a chart with plain pencil lines, dividers, a drafting ruler, a pencil tray and a bendable lamp. Lamp head as its own node. |
+| `bomb_500lb.glb` | US AN-M64 500 lb bomb: 1.5 m long overall, body 0.36 m wide, blunt rounded nose, square box tail fin, two hanging lugs, nose and tail fuses. Lying flat, nose toward +Z. Body in green, two thin yellow bands. No writing anywhere. |
+| `crew_bunk.glb` | B-29 rest bunks: two canvas stretchers one above the other on a steel tube frame, folded wool blanket, small pillow, safety straps. 1.75 m long, 0.52 m wide, upper bunk 1.20 m above the floor. |
+| `tail_gunner_station.glb` | B-29 tail gunner's position: small padded seat, knee pads, a sight on a swinging arm in front, control box on each side. 0.80 m wide, 1.20 m tall, 1.00 m deep. No walls or windows. Sight as its own node. |
+
+### Crewman, if you want a better one
+
+The current airman is good enough, so this is optional. **Do not ask ChatGPT for a 3D file of a person.** Ask it for a *picture* with the prompt below, then turn the picture into 3D with Meshy.
+
+- Meshy settings: GLB, textures on, PBR on, 2K, about 40,000 triangles, A-pose.
+- Reference for the clothing only, not his face: [B-29 right gunner, June 1945](https://twinbeech.com/images/TURRETS/cfc/J.%20Vest%20Rt%20Gunner.jpg).
+
+> Full-body character reference of a World War II US bomber gunner in 1945, standing upright in a symmetrical A-pose, arms held straight and 45 degrees away from the body, palms facing down, fingers slightly apart, legs shoulder-width apart, facing the camera directly. He wears a khaki cotton flying suit, a heavy olive canvas flak vest, a tan parachute harness, brown leather gloves and brown leather boots. Brown leather flying helmet with built-in earphones, goggles over the eyes, and a dark rubber oxygen mask covering the nose and mouth with a short ribbed hose clipped to the chest. An invented person, not a real one. Photograph, not a 3D render or illustration. Deep cloth folds at the elbows, knees and waist, visible stitching and fabric weave, creased cracked leather, dirt and oil stains. Realistic proportions, realistic worn cloth and leather. Plain light gray background, soft even lighting, no shadows, no weapon, no text, whole body visible including the boots.
 
 Then ask for: *"Same man, same pose, same outfit, seen directly from behind"*, and *from the left side*.
 
 The A-pose matters. Arms touching the body get melted together, and then he cannot be animated.
 
-## Equipment
+## B-17 list
 
-Put each prompt in front of the shared ending.
+The B-17 is kept as a possible second plane. Its models are already good enough, so nothing here is needed now. Put each prompt in front of the shared ending.
 
 | File | Triangles | Prompt |
 |---|---|---|
@@ -53,6 +85,8 @@ Put each prompt in front of the shared ending.
 
 ## Not worth generating
 
-- **The whole interior.** These tools make one solid lump. You could not walk inside it or line up the windows. The walls stay built in code, and get realistic metal textures from Poly Haven or ambientCG.
+- **Pilot seats, control columns, instrument panels, bombsight for the B-29.** The cockpit model already has them.
+- **The crew tunnel, bulkheads, floors and tables.** They are plain shapes that must fit the hull exactly, so the game builds them.
+- **The whole interior.** These tools make one solid lump. You could not walk inside it or line up the windows.
 - **The whole plane.** Free handmade ones already look better.
-- **Working gauges.** The needles have to move, so the game draws them. That is why the panel has empty holes.
+- **Working gauges.** The needles have to move, so the game draws those.

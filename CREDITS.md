@@ -4,7 +4,8 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 
 | Model | Author | Used for |
 |---|---|---|
-| [B17 Bomber "Midland Dime"](https://sketchfab.com/models/68660bbb4dd14d07b8fd0f3a7f80d7a9) | Alex K Greenberg 3D | The bomber's outside and hull |
+| [Boeing B-29 Superfortress cockpit](https://sketchfab.com/3d-models/boeing-b-29-superfortress-cockpit-3b28aa07472b484592b21afd75dcf095) | Ulysse Cambier | B-29 nose and cockpit |
+| [B17 Bomber "Midland Dime"](https://sketchfab.com/models/68660bbb4dd14d07b8fd0f3a7f80d7a9) | Alex K Greenberg 3D | The B-17's outside and hull |
 | [Russian pilot](https://sketchfab.com/3d-models/russian-pilot-ca8a397e1eab436590736cb7b84013fe) | Chernov-Egor | Airman's body |
 | [WW2 RAF Fighter Pilot Helmet](https://sketchfab.com/3d-models/ww2-raf-fighter-pilot-helmet-2daa28b2d55a4e86b7eab07f71d1316a) | christopherwatts | Airman's helmet, goggles and mask |
 | [M2 Browning](https://sketchfab.com/3d-models/m2-browning-7b83ca60e6c9451f9f23d2d0bc0e4710) | Charlie Tinley (Tnkii) | Waist guns |
@@ -13,6 +14,10 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 | [FREE Old war ammo case WW1-WW2](https://sketchfab.com/3d-models/free-old-war-ammo-case-ww1-ww2-d5d50decc3464768ad979bbee29e51af) | remidoes3d | Ammunition boxes |
 | [Fire extinguisher](https://sketchfab.com/3d-models/fire-extinguisher-eddeed80a8fd4fbfbe103a4e66d33793) | smidy (endersmidy) | Extinguisher |
 
-**Changes made to them:** parts removed, resized and turned, textures shrunk, some colors adjusted, and a skeleton added to the airman. `tools/prepare_models.py` does all of it.
+**Changes made to them:** parts removed, resized and turned, textures shrunk, some colors adjusted, and a skeleton added to the airman. The scripts named `prepare_` in `tools/` do all of it.
 
-Everything else in the game, including the bomber's interior, was made for this project.
+The outside of the B-29 is "Hawg Wild" by mgg8, from [Sketchfab](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c), released under CC0. No credit is required, but it is deserved. Propellers, landing gear, postwar markings and the painted nose were removed.
+
+The gunsights, top gunner's chair, engineer's panel, radar and radio stations and oxygen bottles were made with ChatGPT for this project.
+
+Everything else in the game, including the rest of both interiors, was made for this project.

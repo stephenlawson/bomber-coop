@@ -8,10 +8,16 @@ const HURRY_SPEED := 2.9
 const HEIGHT := 1.78
 const RADIUS := 0.24
 const EYE := 1.64
+const CRAWL_SPEED := 0.95
+const CRAWL_HEIGHT := 0.52
+const CRAWL_EYE := 0.40
 
 var id := 0
 var is_me := false
+var hull: Hull
+var station := ""          # which seat, or empty when walking about
 var seated := false
+var crawling := false
 var look_yaw := 0.0     # 0 faces the nose
 var look_pitch := 0.0
 var wish := Vector2.ZERO  # x right, y forward
@@ -24,30 +30,48 @@ var _current := Vector3.ZERO
 var _shown := Vector3.ZERO
 var _avatar: CrewAvatar
 var _last_shown := Vector3.ZERO
+var _shape := CollisionShape3D.new()
+var _ease_from := Vector3.ZERO    # smooths climbing and sitting for your own eyes
+var _ease := 0.0
 
 
-func setup(new_id: int, title: String, mine: bool) -> void:
+func setup(new_id: int, title: String, mine: bool, plane: Hull) -> void:
 	id = new_id
+	hull = plane
 	is_me = mine
 	name = "Crew%d" % new_id
 	collision_layer = 2
 	collision_mask = 1    # crew can squeeze past each other
 	floor_max_angle = deg_to_rad(50.0)
 	floor_snap_length = 0.25
-	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = RADIUS
-	capsule.height = HEIGHT
-	shape.shape = capsule
-	shape.position.y = HEIGHT * 0.5
-	add_child(shape)
+	_shape.shape = capsule
+	add_child(_shape)
+	_fit_shape()
 	if not mine:
-		shape.disabled = true
+		_shape.disabled = true
 		if DisplayServer.get_name() != "headless":
 			_avatar = CrewAvatar.new()
 			_avatar.title = title
 			add_child(_avatar)
-	place(Hull.SPAWN)
+	place(hull.spawn)
+
+
+func _fit_shape() -> void:
+	var tall := CRAWL_HEIGHT if crawling else HEIGHT
+	(_shape.shape as CapsuleShape3D).height = tall
+	_shape.position.y = tall * 0.5
+
+
+## Moves you somewhere new, with your view gliding there instead of jumping.
+func climb_to(where: Vector3) -> void:
+	var before := eye_transform().origin
+	place(where)
+	crawling = hull.is_crawl(where)
+	_fit_shape()
+	_ease = 1.0
+	_ease_from = before - _eye_spot()
 
 
 func place(where: Vector3) -> void:
@@ -68,25 +92,44 @@ func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
 		_buffer.push(sent_at, data, Net.now())
 
 
-func set_seated(value: bool) -> void:
-	if value == seated:
+## Takes a seat, or gets up if the name is empty.
+func set_station(which: String) -> void:
+	if which == station:
 		return
-	seated = value
+	var left := station
+	station = which
+	seated = which != ""
 	if not is_me:
 		return
-	if value:
-		place(Hull.PILOT_SEAT)
-		look_yaw = 0.0
+	if seated:
+		climb_to(hull.stations[which].seat)
+		look_yaw = hull.stations[which].get("face", 0.0)
 		look_pitch = 0.0
 	else:
-		place(Hull.SEAT_EXIT)
+		climb_to(hull.stations[left].exit)
+
+
+## How far you can turn your head in this seat.
+func limit_look() -> void:
+	var up := 1.45
+	var down := -1.45
+	if seated:
+		var seat: Dictionary = hull.stations[station]
+		var turns: float = seat.get("turns", 2.3)
+		up = seat.get("up", up)
+		down = seat.get("down", down)
+		if turns < PI:
+			var face: float = seat.get("face", 0.0)
+			look_yaw = face + clampf(angle_difference(face, look_yaw), -turns, turns)
+	look_yaw = wrapf(look_yaw, -PI, PI)
+	look_pitch = clampf(look_pitch, down, up)
 
 
 func _physics_process(delta: float) -> void:
 	if not is_me or seated:
 		return
 	position = _current
-	var speed := HURRY_SPEED if hurrying else WALK_SPEED
+	var speed := CRAWL_SPEED if crawling else (HURRY_SPEED if hurrying else WALK_SPEED)
 	var want := Basis(Vector3.UP, look_yaw) * Vector3(wish.x, 0, -wish.y).limit_length() * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 14.0 * delta)
@@ -94,14 +137,19 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_previous = _current
 	_current = position
-	if _current.y < Hull.FLOOR - 1.5:
+	if crawling:
+		var out := hull.crawl_end(_current)
+		if out != Vector3.INF:
+			climb_to(out)
+	if _current.y < hull.lowest - 1.5:
 		fell_count += 1
-		place(Hull.SPAWN)
+		climb_to(hull.spawn)
 
 
 func update_shown(delta: float) -> void:
 	if is_me:
 		_shown = _previous.lerp(_current, Engine.get_physics_interpolation_fraction())
+		_ease = move_toward(_ease, 0.0, delta * 1.8)
 		return
 	var s := _buffer.sample(Net.frame_time)
 	if not s.is_empty():
@@ -123,7 +171,11 @@ func update_shown(delta: float) -> void:
 	position = _shown
 	if _avatar:
 		var moved := _shown - _last_shown
-		_avatar.animate(look_yaw, look_pitch, seated, Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
+		var body := look_yaw
+		if seated and not hull.stations[station].get("swivel", false):
+			body = hull.stations[station].get("face", 0.0)
+		_avatar.aiming = seated and hull.stations[station].has("turrets")
+		_avatar.animate(look_yaw, look_pitch, body, seated, hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
 
@@ -131,6 +183,10 @@ func shown_position() -> Vector3:
 	return _shown
 
 
+func _eye_spot() -> Vector3:
+	return _shown + Vector3(0, Hull.EYE_SEATED if seated else (CRAWL_EYE if crawling else EYE), 0)
+
+
 func eye_transform() -> Transform3D:
-	var up := Hull.EYE_SEATED if seated else EYE
-	return Transform3D(Basis.from_euler(Vector3(look_pitch, look_yaw, 0)), _shown + Vector3(0, up, 0))
+	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0))
+	return Transform3D(turn, _eye_spot() + _ease_from * smoothstep(0.0, 1.0, _ease))

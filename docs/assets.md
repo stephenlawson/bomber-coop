@@ -1,6 +1,6 @@
 # Assets
 
-**Short version:** plane exteriors, fighters, guns, textures and basic props are easy to get free. **A good B-17 interior is not**, and the interior is where players spend the whole game. Plan to build that part.
+**Short version:** plane exteriors, fighters, guns, textures and basic props are easy to get free. Interiors are not. The game uses a B-29 because a good free cockpit exists for it, and builds the rest.
 
 The licenses below are what each page listed on 28 December 2026. Check again before using anything.
 
@@ -19,27 +19,32 @@ Suggested detail limits: under 100k faces for the player's bomber exterior, abou
 
 ## In the game now
 
-Eight models, listed with links and authors in [CREDITS](../CREDITS.md): bomber, airman, helmet, waist gun, bomb, radio, ammunition box and extinguisher.
+Two bombers, a cockpit, an airman and equipment, listed with links and authors in [CREDITS](../CREDITS.md). Each has its own converter:
 
-To change how one is converted, download the originals from those links and run:
+| Script | Makes |
+|---|---|
+| `tools/prepare_b29.py <downloads>` | B-29 outside and cockpit, fitted together |
+| `tools/prepare_props.py assets/incoming` | B-29 equipment made with ChatGPT |
+| `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
+
+For example:
 
 ```
 python tools/prepare_models.py <folder with the downloads> [bomber] [airman] [props]
 ```
 
-It needs Python with Pillow. It also measures the hull's shape and windows, and `scripts/hull.gd` builds the interior from those measurements.
+They need Python with Pillow. The bomber scripts also measure the hull's shape and windows. `scripts/hull_b29.gd` and `scripts/hull_b17.gd` build the interiors from those measurements.
 
-Downloaded but not used yet, for when enemies are added: [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), both by manilov.ap, CC BY. The Fw 190 has a swastika on its tail, which has to be painted out first.
+Downloaded but not used yet. These are German, so they suit the B-17 over Europe. The B-29 flew against Japan and needs Japanese fighters, which have not been searched for yet: [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), both by manilov.ap, CC BY. The Fw 190 has a swastika on its tail, which has to be painted out first.
 
-**Best next model:** the [B-29 cockpit](https://sketchfab.com/3d-models/boeing-b-29-superfortress-cockpit-3b28aa07472b484592b21afd75dcf095) by Ulysse Cambier, CC BY. No free B-17 interior turned up, but this one has seats, control columns, instrument panels and a Norden bombsight that can be fitted into ours. It has no textures.
-
-Still missing: US sheepskin flight gear, oxygen bottles and turret insides. See [asset prompts](asset-prompts.md).
+Still missing: a tail gunner's position and US flight clothing. See [asset prompts](asset-prompts.md).
 
 ## Bombers
 
 | Model | License | Size | Notes |
 |---|---|---|---|
-| **[B-17 "Midland Dime", by Alex K Greenberg 3D](https://sketchfab.com/models/68660bbb4dd14d07b8fd0f3a7f80d7a9)** | CC BY | 200k | **In the game.** Outside only |
+| **[B-17 "Midland Dime", by Alex K Greenberg 3D](https://sketchfab.com/models/68660bbb4dd14d07b8fd0f3a7f80d7a9)** | CC BY | 200k | **In the game** as the second plane. Outside only |
+| **[B-29 "Hawg Wild", by mgg8](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c)** | CC0 | 244k used | **In the game.** Outside only |
 | [B-17, by helijah](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-927f07f6ddcf470ab0387ce5829024d5) | CC BY | 394k faces | Popular. Tagged FlightGear, see warning below |
 | [B-17, by manilov.ap](https://sketchfab.com/3d-models/b17-15d99f2396f7464cb2fb4098f2c234af) | CC BY | 77k | Lighter, good for planes in formation |
 | [B-17, by maykel-bv](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-473f99fba3cb44ef97d0e40100e89d72) | CC BY | 85k | Author says it was built from blueprints |
@@ -51,7 +56,7 @@ Still missing: US sheepskin flight gear, oxygen bottles and turret insides. See 
 | Model | License | Use |
 |---|---|---|
 | [B-17 interior 3D scan](https://sketchfab.com/3d-models/boeing-b-17-flying-fortress-matterport-61b5923c02f94db8842c7697877bff8b) | CC BY | Great **reference** for building our own. Scans are too messy to use directly |
-| [B-29 cockpit with Norden bombsight](https://sketchfab.com/3d-models/boeing-b-29-superfortress-cockpit-3b28aa07472b484592b21afd75dcf095) | CC BY | Bombsight and parts. 504k faces and no textures, so it needs work |
+| [B-29 cockpit with Norden bombsight](https://sketchfab.com/3d-models/boeing-b-29-superfortress-cockpit-3b28aa07472b484592b21afd75dcf095) | CC BY | **In the game.** No textures, so the game paints it |
 | [Aircraft knobs and dials](https://sketchfab.com/3d-models/aircraft-knobs-and-dials-57a2d1021915495bac14cd880d52390e) | CC BY | Station controls |
 | [AN/M2 .50 cal](https://sketchfab.com/3d-models/anm2-browning-50-cal-aircraft-machine-gun-83d967f5d3ea4fe18603514741c781d5) | CC BY | Waist guns. 219k faces, needs simplifying |
 

@@ -16,6 +16,16 @@
 | Left and right waist gunners | Guard the sides |
 | Tail gunner | Guards behind |
 
+**B-29 (US, against Japan): 11 people. This is the plane in the game.** Aircraft commander, pilot, bombardier, navigator, flight engineer, radio operator, radar operator, top gunner, left and right gunners, tail gunner.
+
+What makes it a good co-op plane:
+
+- The flight engineer has a full station with the engine gauges and throttles, so the pilot depends on them.
+- Gunners do not touch their guns. They aim sights, and turrets elsewhere on the plane follow. One gunner can control several turrets.
+- The crew is split into two cabins joined by a long crawl tunnel, so helping someone at the other end takes real time.
+
+In the game so far: pilot, bombardier, engineer, top, left and right gunner have seats. Navigator, radio and radar have their equipment but no seat yet. The tail gunner has neither.
+
 **Lancaster (British, night bombing): 7 people.** Pilot, flight engineer, navigator, bomb aimer (also front gunner), wireless operator, mid-upper gunner, rear gunner. There is no copilot; the engineer handles throttles at takeoff.
 
 ## What the original idea was missing

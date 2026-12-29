@@ -69,13 +69,14 @@ Step 2 matters most. If finding and bombing a target is not fun with grey boxes,
 
 ## Decisions still open
 
-1. B-17, or a smaller plane with a crew closer to 4 to 6?
+1. Where do missions take place? The B-29 flew against Japan, so the ground, targets and enemy fighters should change to match.
 2. Should the game itself be open source, and under which license?
 3. When does the repo go public? Until then, only invited people can download it.
 
 **Decided:**
 
 - Free download from the repo. Not for sale, and Steam is not a goal.
+- The plane is a B-29. The B-17 stays in the repo as a possible second plane.
 - Serious tone.
 - Grounded, realistic look, roughly PS3 to PS4 era. Polish comes late.
 

@@ -1,0 +1,55 @@
+"""Turns the B-29 equipment made with ChatGPT into game files.
+
+    python tools/prepare_props.py assets/incoming
+
+Keeps the shapes and drops the textures: the game paints each piece with its
+own worn metal, canvas and leather, so everything on board matches.
+"""
+import sys
+from pathlib import Path
+
+from prepare_models import MODELS, Glb, Shape, write_glb
+
+# How far the top gunner's seat and footrest go up, so his head is in the dome.
+CHAIR_LIFT = 0.60
+
+
+def pieces(name, node, y):
+    """Which game file a triangle belongs to. Moving parts get their own."""
+    if name == "gunner_sight":
+        return "sight_head" if node == "Sight" else "sight_base"
+    if name == "top_gunner_chair":
+        return "chair_seat" if y > 0.5 else "chair_base"
+    return name
+
+
+def in_the_way(corners, look):
+    """A lens that blocks the view through the glass, and loose rings below."""
+    lens = all(abs(x) < 0.062 and 0.297 < y < 0.424 for x, y, z in corners)
+    mount = all(abs(x) < 0.040 and 0.262 < y < 0.424 for x, y, z in corners)
+    rings = look == "rim" and all(abs(x) < 0.13 and y < 0.132 for x, y, z in corners)
+    return lens or mount or rings
+
+
+def convert(path):
+    name, files = path.stem, {}
+    lift = CHAIR_LIFT if name == "top_gunner_chair" else 0.0
+    for node, look, points, normals, uvs, index in Glb(path).parts(lambda p, w: p):
+        if name == "gunner_sight" and look == "glass":
+            continue        # the game draws the glass, with its glowing ring
+        split = {}
+        for t in range(0, len(index), 3):
+            three = index[t:t + 3]
+            if node == "Sight" and in_the_way([points[k] for k in three], look):
+                continue
+            split.setdefault(pieces(name, node, max(points[k][1] for k in three)), []).extend(three)
+        points = [(x, y + (lift if y > 0.22 else 0.0), z) for x, y, z in points]
+        for piece, part in split.items():
+            files.setdefault(piece, {}).setdefault("prop_" + look, Shape()).add(points, normals, [(0.0, 0.0)] * len(points), part)
+    for piece, shapes in files.items():
+        write_glb(MODELS / f"prop_{piece}.glb", shapes)
+
+
+if __name__ == "__main__":
+    for wanted in ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle"]:
+        convert(next(Path(sys.argv[1]).rglob(wanted + ".glb")))

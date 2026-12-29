@@ -19,9 +19,25 @@ static func texture(title: String) -> Texture2D:
 static func material(title: String) -> Material:
 	if _materials.has(title):
 		return _materials[title]
+	if title.begins_with("turret_"):
+		return material("b29_parts")
 	var glass := texture(title + "_glass")
 	var out: Material
-	if glass:
+	if title.begins_with("b29_skin_"):
+		var m := ShaderMaterial.new()
+		var paint := title.replace("skin_", "")
+		m.shader = preload("res://shaders/airframe.gdshader")
+		m.set_shader_parameter("color_map", texture(paint + "_color"))
+		m.set_shader_parameter("rough_map", texture(paint + "_rough"))
+		m.set_shader_parameter("normal_map", texture(paint + "_normal"))
+		m.set_shader_parameter("glass_map", texture("b29_cut"))
+		m.set_shader_parameter("cut_by_place", true)
+		out = m
+	elif title in ["b29_glass", "b29_dome"]:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/dome.gdshader")
+		out = m
+	elif glass:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/airframe.gdshader")
 		m.set_shader_parameter("color_map", texture(title + "_color"))
@@ -46,6 +62,9 @@ static func material(title: String) -> Material:
 			m.normal_enabled = true
 			m.normal_texture = bumps
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if title == "b29_nac_top":      # the file has no metal map for this one
+			m.metallic = 0.9
+			m.roughness = 0.3
 		if title in ["gear_leather", "gear_straps"]:
 			m.albedo_color = Color(0.62, 0.72, 0.66)    # worn brown, not red
 		if title.begins_with("browning"):
