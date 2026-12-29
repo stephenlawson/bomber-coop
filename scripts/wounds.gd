@@ -79,6 +79,7 @@ func forget(id: int) -> void:
 	people.erase(id)
 	helping.erase(id)
 	blood.forget(id)
+	game.sidearm.forget(id)
 
 
 func of(id: int) -> Dictionary:
@@ -255,6 +256,7 @@ func _physics_process(delta: float) -> void:
 			_slept[id] = _slept.get(id, 0.0) + delta
 			if not game.mission.on and _slept[id] > REPLACED:
 				people.erase(id)
+				game.sidearm.forget(id)
 				_tell(id, STEPPED_IN)
 		elif p.down and p.bleed > 0.0:
 			# Someone who is being treated does not slip away under their friend's hands.
@@ -378,6 +380,8 @@ func _announce(id: int, what: int, by: int) -> void:
 		game.combat.shake = 1.0
 		if _screen:
 			_screen.flash()
+	if mine and what == STEPPED_IN:
+		game.sidearm.clear()
 	if game._hud == null:
 		return
 	var who: String = game.roster.get(id, "Someone")

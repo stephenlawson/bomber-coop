@@ -165,6 +165,11 @@ Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds un
 
 `scripts/wounds.gd` holds everything. The host follows each bullet or splinter that hits the body on through the cabin, and wounds whoever is within 0.32 m of its path. It also counts the bleeding and the treatment. Everyone else gets a reliable message whenever somebody's state changes, and late joiners get the whole list. `--wounds=2` doubles the chance of being hit, 0 switches it off.
 
+Below zero, health still falls while somebody bleeds, and at -40 they are dead (`DEAD_BELOW`). Treatment stops that clock. The dead keep their place in the crew, but their seat counts as empty, so the AI crew fills it.
+
+`scripts/spectator.gd` is what a dead player sees. It only moves the camera, so no other PC has to know who is watching whom.
+
+- `--keys=deaths` tests dying and watching, on either plane.
 - `--keys=wounds` tests first aid with real keys, on either plane.
 - `python tests/net_test.py medic 1` tests it between three PCs.
 - `--solo --mission --bot=mission --watch --crew=top,left,right,tail,engineer` flies a whole mission with a test crew (`ball` instead of `engineer` in the B-17). Expect about 3 wounds per mission.
@@ -178,6 +183,15 @@ Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds un
 - Nothing lands on glass, bomb bay doors, turrets, bombs or other things that move. The shader also leaves out whatever would reach past the skin.
 - `--keys=blood` tests it on either plane. With a window it also checks that every mark lies on something. `net_test.py medic` and `joiners` compare the places between PCs.
 - `--shots=<folder> --look=... --bleed="x,y,z x,y,z"` lets someone wounded walk there first, `--shoot="left,-0.7,-0.2,0.3"` hits whoever sits at the left window, `--blood-wait=20` lets pools grow and `--blood-age=400` shows old blood. `--speed --blood` measures it with every slot in use.
+
+## The pistol
+
+`scripts/sidearm.gd` has the rules, `scripts/pistol.gd` the moving parts.
+
+- The shooter's PC follows the round: a person first, then the skin, then our own wings and engines (`own_hit`), and otherwise on as a slow bullet that can graze a fighter. It reports all of that in one message. The host checks where the shooter stands and that nobody fires more than 21 rounds, does the harm and tells everyone.
+- `tools/prepare_pistol.py` splits the model into frame, slide, hammer, trigger and magazine. It also bends the airman's open right hand round the grip, joint by joint. There are two: `colt_hand` for the airmen, and `colt_arm` with a bent wrist and a sleeve for the player's own view.
+- `--keys=pistol` tests it on either plane, and `python tests/net_test.py pistol` between four PCs, one of which joins late.
+- `--snap=file.jpg --at=5 --pistol [--zoom]` takes a picture of it. `--pistol=fire`, `reload` or `empty` does that first.
 
 ## Fires
 

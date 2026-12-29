@@ -18,6 +18,9 @@ static func prepare() -> void:
 	flak(false)
 	body()
 	heart()
+	pistol()
+	for i in 3:
+		click(i)
 	for i in 4:
 		strike(i)
 
@@ -65,6 +68,47 @@ static func boom() -> AudioStreamWAV:
 			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
 			lower += (low - lower) * 0.06
 			out.append((low * 1.2 * exp(-t * 7.0) + lower * 7.0 * exp(-t * 2.6)) * minf(1.0, t * 90.0))
+		return _wav(out, false))
+
+
+## A .45 in a metal tube: a hard crack, a heavy thump, and the cabin ringing after it.
+static func pistol() -> AudioStreamWAV:
+	return _once("pistol", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 45
+		var out := PackedFloat32Array()
+		var low := 0.0
+		var lower := 0.0
+		for i in int(RATE * 0.75):
+			var t := float(i) / RATE
+			var white := random.randf_range(-1.0, 1.0)
+			low += (white - low) * 0.34
+			lower += (low - lower) * 0.12
+			var v := white * exp(-t * 210.0) * 1.9 + low * exp(-t * 48.0) * 2.4 + lower * exp(-t * 11.0) * 2.2
+			v += sin(TAU * (150.0 - 260.0 * minf(t, 0.2)) * t) * exp(-t * 30.0) * 1.3
+			for k in 3:
+				v += sin(TAU * [412.0, 655.0, 1130.0][k] * t) * exp(-t * (13.0 + 6.0 * k)) * 0.07
+			out.append(v * minf(1.0, t * 3000.0))
+		return _wav(out, false))
+
+
+## Small steel parts: 0 the hammer on nothing, 1 a magazine, 2 the slide.
+static func click(which: int) -> AudioStreamWAV:
+	return _once("click%d" % which, func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 11 + which
+		var out := PackedFloat32Array()
+		var low := 0.0
+		for i in int(RATE * 0.22):
+			var t := float(i) / RATE
+			var v := 0.0
+			for k: int in [1, 2, 3][which]:
+				var late: float = t - 0.055 * k
+				if late > 0.0:
+					low += (random.randf_range(-1.0, 1.0) - low) * 0.5
+					v += low * exp(-late * 190.0) * 0.9 + sin(TAU * (2300.0 - 420.0 * which + 510.0 * k) * late) * exp(-late * 120.0) * 0.30 \
+						+ sin(TAU * (310.0 - 60.0 * which) * late) * exp(-late * 80.0) * 0.45 * which
+			out.append(v)
 		return _wav(out, false))
 
 

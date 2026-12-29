@@ -7,7 +7,7 @@ extends Node
 const SEND_EVERY := 1.0 / 30.0
 const SEAT_REACH := 1.1
 const PASSAGE_REACH := 0.80
-const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E.   C lists the crew"
+const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E.   C lists the crew   1 draws your pistol"
 
 const SETTINGS := "user://settings.cfg"
 
@@ -23,6 +23,7 @@ var engine_fires := EngineFires.new()
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var spectator := Spectator.new()
+var sidearm := Sidearm.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
 var seats: Dictionary = {}      # station -> id, below zero for the AI crew
@@ -78,6 +79,9 @@ func _ready() -> void:
 	engine_fires.name = "EngineFires"
 	engine_fires.game = self
 	add_child(engine_fires)
+	sidearm.name = "Sidearm"
+	sidearm.game = self
+	add_child(sidearm)
 	sight.game = self
 	add_child(sight)
 	spectator.game = self
@@ -576,6 +580,7 @@ func _process(delta: float) -> void:
 	fires.update(delta)
 	engine_fires.update(delta)
 	spectator.update(delta)
+	sidearm.update(delta)
 	flight.engines = combat.running()
 	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
 	_check_ground()
@@ -595,7 +600,7 @@ func _process(delta: float) -> void:
 	elif mine:
 		_camera.transform = mine.eye_transform()
 		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
-		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else 74.0, 1.0 - exp(-delta * 12.0))
+		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else (54.0 if sidearm.aims(mine) else 74.0), 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
 	elif not _aboard:
 		_menu_time += delta
@@ -819,6 +824,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		mine.limit_look()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Args.has("keys"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sidearm.drawn:
+		sidearm.pull(mine)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sight.open:
 		_drop()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -842,6 +849,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					fires.use(mine, what.tool)
 				elif what.has("passage"):
 					_go_through(mine, what.passage)
+			KEY_1:
+				sidearm.toggle(mine)
+			KEY_R:
+				sidearm.reload(mine)
 			KEY_X:
 				engine_fires.use(mine)
 			KEY_F:
@@ -1060,7 +1071,9 @@ func _update_hud(mine: CrewMember) -> void:
 			report += _score()
 		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), _guns(mine) + report, help])
 	else:
-		_hud.status("")
+		_hud.status(sidearm.status())
+	if mine.seated and sidearm.drawn:
+		_hud.status(sidearm.status())
 	_hud.debug("%d fps   aboard: %d   flying: %s\nflown %.1f km   at %.1f, %.1f km\nfake lag %d ms, uneven %d ms, lost %d%%" % [
 		Engine.get_frames_per_second(), crew.size(), roster.get(pilot_id, "nobody (holding course)"),
 		flight.meters_flown / 1000.0, s.x / 1000.0, s.z / 1000.0,

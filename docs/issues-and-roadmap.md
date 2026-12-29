@@ -10,7 +10,7 @@
 
 ## Gameplay questions
 
-- **Someone dies 10 minutes in.** Watching for 20 minutes is awful. Suggestion: players get wounded, crewmates can treat them, and a lost player takes over an AI crew member.
+- **Someone dies 10 minutes in.** Watching for 20 minutes is awful. Suggestion: players get wounded, crewmates can treat them, and a lost player takes over an AI crew member. *Built so far: they can be saved for about a minute. After that they watch the others, or the plane from outside. Taking over an AI crew member instead is still open.*
 - **The pilot dies.** Anyone can take the controls, badly. This could be the best moment in the game.
 - **Someone disconnects.** AI takes the seat at once, and they can rejoin it.
 - **The host disconnects.** The mission ends in version one. Save progress so the crew can restart.
@@ -60,7 +60,7 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
-**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, damage to engines, wings, tail and fuel tanks that adds up, and an engineer who slows it down. A plane can now be lost to it. Crew can be wounded, treated by each other and pass out. Fires break out on board, and somebody has to leave their post to put them out. Engines can burn too, until the engineer uses one of three extinguishers. Missing: losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
+**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, damage to engines, wings, tail and fuel tanks that adds up, and an engineer who slows it down. A plane can now be lost to it. Crew can be wounded, treated by each other, pass out and die. Everyone has a pistol, which can also hit their own crew and plane. Fires break out on board, and somebody has to leave their post to put them out. Engines can burn too, until the engineer uses one of three extinguishers. Missing: losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
 
 **Step 4. Fill the seats.** AI crew, seat swapping, rejoining.
 *Pass: two people can finish a mission.*

@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ## Download
 
@@ -66,6 +66,7 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 | G | | Raise or lower the wheels |
 | Space | | Wheel brakes |
 | H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
+| 1 | Draw your pistol, or put it away | Same, but not at a gun |
 | Tab | Show the briefing | Same |
 | C | Crew list: who sits where. Press a number to change places with them | Same |
 | E | Take the seat, or go through the doorway, that you look at. Names appear on everything close by, and the bright one with the E is the one you get | Leave the seat |
@@ -164,13 +165,44 @@ Every seat without a player goes to an AI crewmate, alone and with friends. The 
 
 ![An unconscious pilot](docs/images/slumped.jpg)
 
-Bullets and flak splinters that come through the cabin can hit the crew. A wound bleeds until somebody bandages it, and leaves a trail of blood on the floor.
+Bullets and flak splinters that come through the cabin can hit the crew. A wound bleeds until somebody bandages it, and leaves a trail of blood on the floor. Without help, it kills.
 
 - **Help a friend:** stand beside them and hold H. It takes 4 seconds, or 6 to bring round someone who passed out. The top right of the screen lists who needs help.
 - **Alone:** hold H to bandage yourself. It takes 9 seconds and leaves you weaker.
 - **Being hurt** makes you slow and unsteady, and weaker at the controls.
-- **Losing too much blood** means passing out. You slump in your chair, or fall if you were standing. Nobody dies, and without help you come to after 75 seconds.
+- **Losing too much blood** means passing out. You slump in your chair, or fall if you were standing. Somebody now has 60 to 80 seconds to reach you, or you bleed to death. If you only have burns, you come to by yourself after 75 seconds.
 - **An unconscious pilot:** the plane holds its course. Bring them round with H, or press E to move them aside and take the controls. That works for every seat.
+
+### Dying
+
+You can die from too many hits (four or five), from staying in a fire, or from bleeding with nobody to help. Then you watch the others:
+
+| Control | What it does |
+|---|---|
+| Left and right click | The next or previous crewmate who is still alive, through their eyes |
+| Space | A camera outside the plane, or back to the crew |
+| Mouse, WASD, R and F | Fly that camera round the plane, R up and F down. Shift is faster |
+
+On a mission the dead stay dead, and it is over when nobody is left. The report counts them. In free flight a new crewman steps in after 30 seconds.
+
+## Your pistol
+
+![The M1911 in the front cabin of the B-29](docs/images/pistol.jpg)
+
+Everybody carries a Colt M1911 with 7 rounds in it and two spare magazines, 21 rounds for the whole flight.
+
+| Control | What it does |
+|---|---|
+| 1 | Draw it, or put it away |
+| Left click | Fire, one round for each click |
+| Right click | Aim |
+| R | Put in a full magazine. What is left in the old one is kept |
+
+- **It needs your hands,** so not at a gun, with an extinguisher, or while treating somebody. The pilot, navigator and engineer can draw it in their seats.
+- **Crewmates:** two or three rounds knock somebody out, and one in the head kills. Everyone is told who did it.
+- **The plane:** a round that goes through the skin leaves a real hole. It can cut control cables, start a fire, or hit your own wing or engine.
+- **Fighters:** you can hit them from a window, but it takes more than 60 rounds to bring one down. The last round of a fight still counts as yours.
+- **The AI crew** never use theirs.
 
 ## Fires on board
 

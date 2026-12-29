@@ -12,9 +12,10 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 | [AN-M64A1 Aerial bomb](https://sketchfab.com/3d-models/an-m64a1-aerial-bomb-general-purpose-d825d21edf754f8fa56190e7bd1947d4) | Hineline | Bombs |
 | [RBM. Radio station (USSR)](https://sketchfab.com/3d-models/rbm-radio-station-ussr-c932a023509848a0ad284abdc2b1e047) | Lyskilde (longtail) | Radio room |
 | [FREE Old war ammo case WW1-WW2](https://sketchfab.com/3d-models/free-old-war-ammo-case-ww1-ww2-d5d50decc3464768ad979bbee29e51af) | remidoes3d | Ammunition boxes |
+| [Colt 1911](https://sketchfab.com/3d-models/colt-1911-e9c4fa703b6f4b388d84068c417da642) | Hung Do (hungdo) | The crew's pistol. Downloaded 29 December 2026 |
 | [Fire extinguisher](https://sketchfab.com/3d-models/fire-extinguisher-eddeed80a8fd4fbfbe103a4e66d33793) | smidy (endersmidy) | Extinguisher |
 
-**Changes made to them:** parts removed, resized and turned, textures shrunk, some colors adjusted, and a skeleton added to the airman. The scripts named `prepare_` in `tools/` do all of it.
+**Changes made to them:** parts removed, resized and turned, textures shrunk, some colors adjusted, a skeleton added to the airman, and his hand bent round the pistol. The scripts named `prepare_` in `tools/` do all of it.
 
 The outside of the B-29 is "Hawg Wild" by mgg8, from [Sketchfab](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c), released under CC0. No credit is required, but it is deserved. Propellers, landing gear, postwar markings and the painted nose were removed.
 

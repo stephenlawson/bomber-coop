@@ -34,6 +34,10 @@ SCENARIOS = {
     # joins. Two engines burn as well, and the fourth puts out one of them.
     "fires, bad connection": BAD + ["--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
     "fires in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
+    # One friend fires a pistol through the wall and then shoots the pilot dead. A fourth
+    # joins after that.
+    "pistol, bad connection": BAD + ["--fighters=0"],
+    "pistol in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -104,6 +108,30 @@ def medic_problems(rows):
                 out.append(f"{name}: {key} {w[key]}, the host {host[key]}")
     if host["hits"] < 2 or host["faints"] < 1 or host["treated"] < 2:
         out.append(f"too little happened: {host['hits']} wounds, {host['faints']} passed out, {host['treated']} treated")
+    return out
+
+
+def pistol_problems(rows):
+    """Whether everyone agrees on the holes and on who was shot."""
+    out = []
+    host = rows[0][1]
+    if [name for name, _ in rows] != ["host", "pilot", "walker", "late"]:
+        out.append("somebody is missing")
+    for name, r in rows:
+        for key in ("dead", "down", "times"):
+            if r["wounds"][key] != host["wounds"][key]:
+                out.append(f"{name}: {key} {r['wounds'][key]}, the host {host['wounds'][key]}")
+        if r["pistols"]["holes"] != host["pistols"]["holes"]:
+            out.append(f"{name}: other holes than the host")
+        if name != "walker" and not r["pistols"]["seen"]:
+            out.append(f"{name}: never saw a pistol in anyone's hand")
+        if r["pistols"]["watching"] != (name == "pilot"):
+            out.append(f"{name}: watching others {r['pistols']['watching']}")
+    walker = dict(rows).get("walker")
+    if walker and host["pistols"]["used"] != [walker["pistols"]["mine"]]:
+        out.append(f"the host counted {host['pistols']['used']} rounds, not {walker['pistols']['mine']}")
+    if len(host["pistols"]["holes"]) < 4 or list(host["wounds"]["dead"].values()).count(True) != 1:
+        out.append(f"too little happened: {len(host['pistols']['holes'])} holes, dead {host['wounds']['dead']}")
     return out
 
 
@@ -227,6 +255,10 @@ def main():
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=fireman"]))
             continue
+        if "pistol" in title:
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=gunman"]))
+            continue
         if "medic" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=top"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=medic"]))
@@ -238,10 +270,10 @@ def main():
             continue
         procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=walker"]))
-    if any("fires" in title for title in SCENARIOS):
+    if any("fires" in title or "pistol" in title for title in SCENARIOS):
         time.sleep(LATE)
         for i, (title, extra) in enumerate(SCENARIOS.items()):
-            if "fires" in title:
+            if "fires" in title or "pistol" in title:
                 running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
@@ -252,7 +284,7 @@ def main():
                 p.kill()
         found, rows = [], []
         plane = "b17" if "--plane=b17" in SCENARIOS[title] else "b29"
-        for name in ["host", "pilot", "walker"] + ["late"] * ("fires" in title):
+        for name in ["host", "pilot", "walker"] + ["late"] * ("fires" in title or "pistol" in title):
             path = folder / (name + ".json")
             log = (folder / (name + ".log")).read_text(errors="replace")
             for line in log.splitlines():
@@ -266,13 +298,15 @@ def main():
             rows.append((name, r))
             if r["let_through"] < 1:
                 found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
-            if not any(x in title for x in ("fight", "mission", "medic", "fires")):
+            if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
             found += fight_problems(rows, 8 if "AI crew" in title else 3, extra)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
             found += blood_problems(rows, 63)      # 62 from before they joined
+        if "pistol" in title:
+            found += pistol_problems(rows) if rows else []
         if "joiners" in title and len(rows) == 3:
             found += blood_problems(rows, 62)
         if "fires" in title:
@@ -293,6 +327,8 @@ def main():
             if "medic" in title:
                 w = r["wounds"]
                 print(f"           wounds {w['times']}  passed out {w['faints']}  treated {w['treated']}  own time passed out {w['flown_down']:.0f} s")
+            if "pistol" in title:
+                print(f"           rounds fired {r['pistols']['mine']}  holes {len(r['pistols']['holes'])}  dead {r['wounds']['dead']}")
             if "--bloodied" in SCENARIOS[title]:
                 print(f"           blood in {len(r['blood'])} places")
             if "fires" in title:

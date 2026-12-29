@@ -32,6 +32,7 @@ var dead := false          # and down as well
 var watched := false       # a dead player looks through their eyes
 var dressed := false       # wears a bandage
 var carrying := false      # a fire extinguisher
+var armed := false         # has the pistol out
 var pace := 1.0            # slower when hurt
 
 var _buffer := SnapshotBuffer.new()
@@ -104,6 +105,11 @@ func climb_to(where: Vector3, from := Vector3.INF) -> void:
 	_ease = 1.0 if _ease_from.length() < 4.0 else 0.0      # further than that is a cut, not a glide
 
 
+## The view is still on its way to where I am, like out of a seat.
+func is_moving_over() -> bool:
+	return _ease > 0.0
+
+
 func place(where: Vector3) -> void:
 	position = where
 	velocity = Vector3.ZERO
@@ -121,7 +127,7 @@ func glide(to: Vector3) -> void:
 
 
 func pack() -> PackedFloat32Array:
-	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, (1.0 if firing else 0.0) + (2.0 if ducked else 0.0) + 4.0 * pick])
+	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, (1.0 if firing else 0.0) + (2.0 if ducked else 0.0) + 4.0 * pick + (64.0 if armed else 0.0)])
 
 
 func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
@@ -289,7 +295,8 @@ func update_shown(delta: float) -> void:
 		look_pitch = lerpf(a[4], b[4], w)
 		firing = int(b[5]) % 2 == 1
 		ducked = int(b[5]) & 2 != 0
-		pick = int(b[5]) >> 2
+		pick = int(b[5]) >> 2 & 15
+		armed = int(b[5]) & 64 != 0
 	if not puppet and not is_me:
 		position = _shown
 	if _avatar:
@@ -318,8 +325,14 @@ func update_shown(delta: float) -> void:
 			_avatar.lie_turn = room[1]
 		_avatar.dressed = dressed
 		_avatar.carrying = carrying
+		_avatar.armed = armed and not down
 		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
+
+
+## The one in their hand, as others see it, or null.
+func pistol() -> Pistol:
+	return _avatar.pistol if _avatar and armed else null
 
 
 func shown_position() -> Vector3:

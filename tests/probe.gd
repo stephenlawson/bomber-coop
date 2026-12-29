@@ -39,6 +39,7 @@ var _last_time := 0.0
 var _hurt := 0
 var _fires := {}          # the same for what burns
 var _lit := 0
+var _pistols := {}
 var _wounds := {}         # who was hurt while everyone was still aboard
 var _down := 0.0          # seconds I was passed out
 var _fighters: Dictionary = {}      # number -> where it was
@@ -72,7 +73,9 @@ func _process(delta: float) -> void:
 	_most_people = maxi(_most_people, people)
 	if people == _most_people:
 		_wounds = {"hits": game.wounds.hits, "faints": game.wounds.faints, "treated": game.wounds.treated,
-			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
+			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed"), "dead": _by_name("dead")}
+		_pistols = {"mine": game.sidearm.fired, "used": game.sidearm._used.values(), "seen": _pistols.get("seen", false) or game.crew.values().any(func(m: CrewMember) -> bool: return not m.is_me and m.armed),
+			"watching": game.spectator.on(), "holes": _pistol_holes()}
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "fired": game.combat.rounds_fired - _fired_before}
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
 			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
@@ -179,7 +182,7 @@ func _write() -> void:
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
-		"wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
+		"pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"fires": _fires,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
@@ -240,6 +243,10 @@ func _blood_seen() -> Array[String]:
 
 
 ## One fact about everyone who was wounded, by name.
+func _pistol_holes() -> Array:
+	return Array(game.combat.struck()).map(func(at: Vector3) -> Array: return [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)])
+
+
 func _by_name(what: String) -> Dictionary:
 	var out := {}
 	for id: int in game.wounds.people:

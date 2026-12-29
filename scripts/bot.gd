@@ -10,6 +10,7 @@ extends Node
 ## --bot=medic    goes to whoever is hurt and helps them
 ## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
 ## --bot=engineer  sits where the engines are looked after and puts out the first --engines-out=1 that burn
+## --bot=gunman  fires a pistol through the wall, and then at whoever flies until they are dead
 ## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
 ## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
@@ -22,6 +23,7 @@ var _asked_at := -9.0
 var _dropped_at := -9.0
 var _left_tunnel := true
 var _hurt_for := 0.0
+var _victim := 0
 var _pilot: AutoPilot
 
 
@@ -47,6 +49,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_help(mine, delta)
 		"fireman":
 			_fight_fire(mine)
+		"gunman":
+			_shoot(mine)
 		"engineer":
 			_tend(mine, delta)
 		"bomber":
@@ -98,6 +102,32 @@ func _tend(mine: CrewMember, delta: float) -> void:
 	if mine.seated and game.engine_fires.put_out < Args.number("engines-out", 0) and _time - _asked_at > 2.0:
 		_asked_at = _time
 		game.engine_fires.use(mine)
+
+
+func _shoot(mine: CrewMember) -> void:
+	var gun: Sidearm = game.sidearm
+	var victim: CrewMember = game.crew.get(_victim) if _victim != 0 else null
+	if victim == null:
+		_victim = game.pilot_id if game.pilot_id > 0 and game.pilot_id != mine.id else 0
+		_asked_at = _time
+		return
+	if _time < _asked_at + 3.0 or mine.down:
+		return
+	if mine.shown_position().distance_to(victim.shown_position()) > 1.6:
+		mine.climb_to(victim.shown_position() + Vector3(0.0, 0.0, 1.3))
+	if not gun.drawn:
+		gun.toggle(mine)
+		_dropped_at = _time + 0.7      # until everyone sees it here
+	if _time < _dropped_at + 0.8 or game.wounds.dead(_victim):
+		return
+	_dropped_at = _time
+	var at := mine.eye_transform().origin + Vector3(1.0 if gun.fired % 2 == 0 else -1.0, 0.1, 0.0)
+	if gun.fired >= 4:
+		at = game.wounds._spine(victim)[1] - Vector3(0, 0.45 if gun.fired < 6 else 0.0, 0)
+	var way := (at - mine.eye_transform().origin).normalized()
+	mine.look_yaw = atan2(-way.x, -way.z)
+	mine.look_pitch = asin(way.y)
+	gun.pull(mine)
 
 
 ## Like the medic it does not walk, but appears where it is needed.

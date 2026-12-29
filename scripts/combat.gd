@@ -25,6 +25,8 @@ const SHELL := 3.0              # and those do so much more harm
 const FIELDS := 13
 const HEADER := 12               # numbers about the bomber before the fighters
 const OWN_TEAR := 0.02           # what one of our own heavy rounds does to a wing or the tail
+const PISTOL_TEAR := 0.005       # and a pistol round
+const PISTOL_ENGINE := 0.03
 const WOUNDING := 2.0            # with more attackers than this, fewer of their bullets wound someone
 const MOST_HOLES := 48
 
@@ -220,13 +222,22 @@ func strike(number: int, times: int) -> void:
 			_struck(sender, number, times))
 
 
-func _struck(by: int, number: int, times: int) -> void:
+## A pistol round is one of them too, if you can call it that.
+@rpc("any_peer", "call_local", "reliable")
+func graze(number: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if Net.is_host():
+			_struck(sender, number, 1, Sidearm.SCRATCH))
+
+
+func _struck(by: int, number: int, times: int, harm := HIT_DAMAGE) -> void:
 	if not fighters.has(number) or not game.roster.has(by):
 		return
 	var f: Fighter = fighters[number]
 	if f.phase == Fighter.DOWN:
 		return
-	f.health -= HIT_DAMAGE * clampi(times, 0, 12)
+	f.health -= harm * clampi(times, 0, 12)
 	if f.health <= 0.0:
 		var blew_up := randf() < 0.3
 		f.shoot_down()
@@ -292,6 +303,28 @@ func _shot_self(by: int, part: String, place: Vector3) -> void:
 		_hurt(part, ENGINE_DAMAGE)
 	elif part != "body":
 		return
+	_mark_self(by, part, place)
+
+
+## A pistol fired aboard went through the skin, or into something outside. Behind
+## the wings the control cables run along the walls.
+func shot_from_inside(by: int, part: String, place: Vector3) -> void:
+	if place.length() > 40.0:
+		return
+	if part in Damage.SURFACES:
+		damage.tear(part, place, PISTOL_TEAR)
+	elif part in ["engine0", "engine1", "engine2", "engine3"]:
+		_hurt(part, PISTOL_ENGINE)
+	elif part != "body":
+		return
+	elif place.z > 0.0:
+		damage.tear("tail", place, PISTOL_TEAR)
+	if part == "body":
+		game.fires.struck(place)
+	_mark_self(by, part, place)
+
+
+func _mark_self(by: int, part: String, place: Vector3) -> void:
 	hits_taken += 1
 	own_hits += 1
 	bomber_hit.rpc(place)
@@ -641,6 +674,11 @@ func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 		_gun_timers[turret] = left
 
 
+## My pistol, once the round is out of the plane.
+func send_round(from: Vector3, way: Vector3, speed: float, lasts: float) -> void:
+	_shots.fire(_plane * from, _plane * way * speed, Shots.SIDEARM, false, lasts, Net.my_id())
+
+
 func _count_round(by: int, what: int) -> void:
 	if by != 0:
 		var row: Array = tally.get_or_add(by, [0, 0])
@@ -718,6 +756,10 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 	for number: int in fighters:
 		var f: Fighter = fighters[number]
 		if f.visible and f.is_hit(from, to):
+			if kind == Shots.SIDEARM:
+				graze.rpc_id(1, number)
+				f.strike_shown = Net.frame_time
+				_smoke.puff(Smoke.SPARK, to, f.shown_speed + _scatter(8.0), 0.12, 0.8, 0.2)
 			if kind == Shots.MINE:
 				rounds_hit += 1
 				var claim := Vector2i(by, number)

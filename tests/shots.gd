@@ -18,7 +18,9 @@ extends Node
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
 ##   --fire=-10,2.6           fires at these places along the plane, and --fire-size=0.8 for how big
-##   "x,y,z,yaw,carry" in --people has an extinguisher
+##   "x,y,z,yaw,carry" in --people has an extinguisher, and "x,y,z,yaw,pistol" a drawn pistol
+##   --dead                   I die after a second. --dead=out shows the plane from outside
+##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture
 
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
 
@@ -124,6 +126,12 @@ const VIEWS_B17 := [
 func _ready() -> void:
 	process_priority = 100
 	_wound.call_deferred()
+	if Args.has("dead"):
+		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.wounds.wound(1, 300.0))
+		if Args.text("dead") == "out":
+			get_tree().create_timer(4.5).timeout.connect(func() -> void: game.spectator.watch(0))
+	if Args.has("pistol"):
+		_draw.call_deferred()
 	if Args.has("snap"):
 		await get_tree().create_timer(Args.number("at", 5.0)).timeout
 		for i in int(Args.number("count", 1)):
@@ -136,6 +144,21 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	_run.call_deferred()
+
+
+func _draw() -> void:
+	await get_tree().create_timer(1.5).timeout
+	game.sidearm.toggle(game.me())
+	await get_tree().create_timer(maxf(Args.number("at", 5.0) - 1.52 - (0.9 if Args.text("pistol") == "reload" else 0.0), 0.5)).timeout
+	match Args.text("pistol"):
+		"fire":
+			game.sidearm.pull(game.me())
+		"reload":
+			game.sidearm.loaded = 2
+			game.sidearm.reload(game.me())
+		"empty":
+			game.sidearm.loaded = 0
+			game.sidearm._mine.locked = true
 
 
 func _wound() -> void:
@@ -193,6 +216,7 @@ func _run() -> void:
 		person.cramped = spot[0].z > 12.0
 		person.down = spot[2].begins_with("down")
 		person.carrying = spot[2] == "carry"
+		person.armed = spot[2] == "pistol"
 		person.dressed = spot.size() > 3 and spot[3]
 		people.append(person)
 	if b17:      # one in every seat
@@ -269,7 +293,7 @@ func _bleed() -> void:
 		game.wounds.of(id).bleed = 0.5
 		await stage.walk(game, member, places)
 		if Args.has("bleed-down"):
-			game.wounds.wound(id, 200.0)
+			game.wounds.knock_out(id)
 	await get_tree().create_timer(Args.number("blood-wait", 1.0)).timeout
 	if Args.has("blood-age"):
 		var parcel: Array = game.wounds.pack()

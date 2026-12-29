@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 ## leaving a turret already moves along with the plane, so seen from here it
 ## simply flies straight.
 
-enum {OURS, MINE, THEIRS}      # MINE count on this PC: my own, and on the host the AI crew's
+enum {OURS, MINE, THEIRS, SIDEARM}      # MINE count on this PC: my own, and on the host the AI crew's. SIDEARM is my pistol
 const MOST := 420
 const STREAK := 0.016          # how many seconds of flight a tracer smears over
 const BURNS := 0.55            # tracers from the bomber go dark after this many seconds, so old ones do not clutter the view

@@ -26,6 +26,12 @@ var dressed := false    # a bandage round the arm
 
 var carrying := false   # a fire extinguisher, in both hands
 
+var armed := false      # points a pistol where they look
+var pistol: Pistol
+var _hands: MeshInstance3D
+var _both: Mesh
+static var _left_only: Mesh
+
 var _bandage: Node3D
 var _tool: Node3D
 var _body: Node3D
@@ -128,6 +134,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		if not seated and not standing:
 			_body.position.y = -0.62 * _duck
 	_carry(crawl)
+	_hold_pistol()
 	if down:
 		if seated:
 			_slump()
@@ -178,6 +185,10 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		if carrying and not crawl and not seated and not standing:
 			arm = 0.62 if side < 0.0 else 0.42
 			elbow = 1.02 if side < 0.0 else 1.10
+		if armed and side > 0.0 and not crawl:
+			# The barrel points a little above the forearm.
+			arm = 1.20 + clampf(pitch, -0.9, 0.9)
+			elbow = PI * 0.5 - Pistol.LEAN + clampf(pitch, -0.9, 0.9) - arm
 		if crawl:
 			hip = 0.55 + swing * 0.5 * _pace
 			knee = -1.0
@@ -188,8 +199,46 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
 		var inward := Basis(Vector3.UP, 0.42 * side) if carrying and not crawl or aiming and (seated or standing) else Basis(Vector3.UP, 0.62 * side * _duck)
+		if armed and side > 0.0:
+			inward = Basis(Vector3.UP, clampf(glance, -0.5, 1.1))
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
+
+
+## The pistol comes with a closed hand of its own, so the open one goes meanwhile.
+func _hold_pistol() -> void:
+	if pistol == null and not armed:
+		return
+	if pistol == null:
+		var arm := BoneAttachment3D.new()
+		arm.bone_name = "elbow_r"
+		_bones.add_child(arm)
+		pistol = Pistol.new()
+		arm.add_child(pistol)
+		pistol.transform = Pistol.IN_HAND.translated(-_bones.get_bone_global_rest(_bones.find_bone("elbow_r")).origin)
+		_hands = _body.find_child("airman_skin", true, false)
+		_both = _hands.mesh
+		if _left_only == null and DisplayServer.get_name() != "headless":
+			_left_only = _without_right(_both)
+	pistol.visible = armed
+	var wanted := _left_only if armed else _both
+	if wanted and _hands.mesh != wanted:
+		_hands.mesh = wanted
+		_hands.set_surface_override_material(0, Models.material("airman_skin"))
+
+
+static func _without_right(whole: Mesh) -> Mesh:
+	var parts := whole.surface_get_arrays(0)
+	var points: PackedVector3Array = parts[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = parts[Mesh.ARRAY_INDEX]
+	var keep := PackedInt32Array()
+	for i in range(0, index.size(), 3):
+		if points[index[i]].x < 0.5:
+			keep.append_array(index.slice(i, i + 3))
+	parts[Mesh.ARRAY_INDEX] = keep
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	return out
 
 
 ## Held upright before the chest, or pushed along the floor ahead.

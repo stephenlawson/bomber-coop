@@ -96,6 +96,7 @@ func begin(mission: bool) -> void:
 	game.wounds.clear()
 	game.fires.clear()
 	game.engine_fires.clear()
+	game.sidearm.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
 	_show()
