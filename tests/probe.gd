@@ -31,6 +31,7 @@ var _fired_before := 0
 var _shells_before := 0
 var _pilots: Dictionary = {}
 var _most_crew := 0
+var _most_people := 0
 var _together := {}      # the score while everyone was still aboard
 var _seated := 0.0
 var _aimed := 0.0         # seconds a target was near the middle of the sight
@@ -66,10 +67,13 @@ func _process(delta: float) -> void:
 	_frames += 1
 	_let_through = minf(_let_through, Net.let_through())
 	_most_crew = maxi(_most_crew, game.crew.size())
-	if game.crew.size() == _most_crew:
+	# Not the whole crew: an AI takes over from whoever leaves, so that number stays the same.
+	var people: int = game.crew.keys().filter(func(id: int) -> bool: return id > 0).size()
+	_most_people = maxi(_most_people, people)
+	if people == _most_people:
 		_wounds = {"hits": game.wounds.hits, "faints": game.wounds.faints, "treated": game.wounds.treated,
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
-		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size()}
+		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "fired": game.combat.rounds_fired - _fired_before}
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
 			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
 			"seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
@@ -178,7 +182,7 @@ func _write() -> void:
 		"wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"fires": _fires,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
-		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
+		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
 	}
 	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))
