@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT to the Godot console exe.")
 SECONDS = 30
+MISSION_SECONDS = 56
 WARP = 20  # covers ground 20 times faster, handles the same
 
 BAD = ["--lag=100", "--jitter=40", "--loss=5"]
@@ -23,6 +24,9 @@ SCENARIOS = {
     "B-17, joiners set to B-29": ["--plane=b17"],
     # Three gunners against a full wave.
     "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
+    # The mission: one friend flies and one drops the bombs.
+    "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    "mission, takeoff": BAD + ["--mission", "--fighters=0"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
 }
 
@@ -35,10 +39,12 @@ if len(sys.argv) > 1:
 
 def start(name, port, folder, extra, role):
     # The host stays until last, otherwise it would end everyone's flight early.
-    seconds = SECONDS + 6 if name == "host" else SECONDS
+    seconds = MISSION_SECONDS if "--mission" in extra else SECONDS
+    if name == "host":
+        seconds += 6
     cmd = [GODOT, "--headless", "--path", str(ROOT), "--", f"--name={name}", f"--port={port}",
            f"--report={folder / (name + '.json')}", f"--duration={seconds}", "--expect=3",
-           f"--warp={WARP}", *role, *extra]
+           f"--warp={1 if '--mission' in extra else WARP}", *role, *extra]
     log = open(folder / (name + ".log"), "w")
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
 
@@ -64,6 +70,36 @@ def fight_problems(rows):
         out.append("nobody shot anything down")
     if not any(r["hit"] for _, r in rows[1:]):
         out.append("no friend hit anything")
+    return out
+
+
+def mission_problems(title, rows):
+    """Whether everyone flew the same mission."""
+    out = []
+    host = rows[0][1]["mission"]
+    for name, r in rows:
+        def need(ok, text):
+            if not ok:
+                out.append(f"{name}: {text}")
+        m = r["mission"]
+        need(r["crew"] == 3, f"sees {r['crew']} crew, not 3")
+        need(m["on"], "is not on a mission")
+        for key in ["step", "bombs", "craters", "flat"]:
+            need(m[key] == host[key], f"{key} is {m[key]}, the host has {host[key]}")
+        need(all(abs(a - b) < 0.001 for a, b in zip(m["harm"], host["harm"])), "sees other damage than the host")
+        need(r["outside_frames"] == 0, f"{r['outside_frames']} frames with someone outside the hull")
+        need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")
+        need(r["heading_jump_deg"] < 0.12, f"heading jerks by {r['heading_jump_deg']:.2f} degrees")
+        need(r["height_jump_m"] < 0.06, f"height jerks by {r['height_jump_m']:.3f} m")
+        need(r["ground_skip_m"] < 0.3, f"ground skips by {r['ground_skip_m']:.2f} m")
+        if "bomb" in title:
+            need(m["bombs"] == 0, f"{m['bombs']} bombs left")
+            need(m["falling_seen"] >= 8, f"only saw {m['falling_seen']} bombs fall at once")
+            need(m["flat"] >= 1, "no building was destroyed")
+            need(m["step"] == 3, f"is on step {m['step']}, not on the way home")
+        else:
+            need(m["step"] == 1 and m["altitude"] > 40, f"never got away: step {m['step']}, {m['altitude']:.0f} m up")
+            need(m["gear"] < 0.9, "the wheels never came up")
     return out
 
 
@@ -106,6 +142,10 @@ def main():
         folder, procs = running[title]
         join = "--join=127.0.0.1"
         extra = [x for x in extra if not x.startswith("--plane")]
+        if "mission" in title:
+            procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=mission"]))
+            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            continue
         if "fight" in title:
             # A friend gets the busiest seat, so their hits always get tested.
             procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=top"]))
@@ -117,7 +157,7 @@ def main():
     for title, (folder, procs) in running.items():
         for p in procs:
             try:
-                p.wait(SECONDS + 25)
+                p.wait(MISSION_SECONDS + 25)
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []
@@ -134,10 +174,12 @@ def main():
                 continue
             r = json.loads(path.read_text())
             rows.append((name, r))
-            if "fight" not in title:
+            if "fight" not in title and "mission" not in title:
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
             found += fight_problems(rows)
+        if "mission" in title and len(rows) == 3:
+            found += mission_problems(title, rows)
         must_fail = "must fail" in title
         good = bool(found) if must_fail else not found
         failed |= not good

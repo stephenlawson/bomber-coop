@@ -17,3 +17,4 @@ Thumbs.db
 *.blend1
 assets/incoming/*.zip
 __pycache__/
+.claude/

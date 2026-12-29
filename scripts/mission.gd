@@ -1,0 +1,511 @@
+class_name Mission
+extends Node
+## One mission: take off, bomb the engine works, come home.
+##
+## The host decides which step the crew is on, what the bombs hit and how it
+## ended. Every PC works out the bombs' fall by itself from the same numbers,
+## so everyone sees them land in the same places.
+
+enum {TAKE_OFF, OUTBOUND, BOMB_RUN, HOMEWARD, LANDING, OVER}
+const LOAD := 16
+const STICK := 8               # bombs that fall with one press
+const EVERY := 0.15            # seconds between them
+const START := Vector2(0.0, 1200.0)
+const BRIEFED := 1219.0        # 4,000 feet
+const DIRECT := 0.62           # what one bomb does to the building it hits
+const CLOSE := 38.0            # and how far away it still does some harm
+const MILE := 1609.34
+
+var game: Node
+var on := false                # false is free flight
+var step := TAKE_OFF
+var bombs := LOAD
+var doors_open := false
+var doors := 0.0               # how far they are open right now
+var harm := PackedFloat32Array()
+var craters := PackedVector3Array()
+var result: Dictionary = {}
+var seconds := 0.0             # since the wheels left the runway
+var touch := 0.0               # how hard the first landing was
+var falling: Array[Dictionary] = []
+
+var _scenery: Scenery
+var _bomb: PackedScene
+var _nudge := 0.0
+var _nudge_left := 0.0
+var _busy := 0.0
+
+
+func _ready() -> void:
+	harm.resize(Land.WORKS.size())
+
+
+static func start_state() -> FlightState:
+	var s := FlightState.new()
+	s.x = START.x
+	s.z = START.y
+	s.speed = 0.0
+	s.throttle = 0.0
+	s.gear = 1.0
+	s.lever = 1.0
+	s.ground = FlightState.ROLLING
+	s.altitude = FlightModel.WHEELS
+	if Args.has("start"):          # for tests: x, z, height, heading
+		var n := Args.text("start").split_floats(",")
+		s.x = n[0]
+		s.z = n[1]
+		s.altitude = n[2]
+		s.heading = deg_to_rad(n[3])
+		s.speed = 75.0
+		s.throttle = 0.7
+		s.gear = 0.0
+		s.lever = 0.0
+		s.ground = FlightState.FLYING
+	return s
+
+
+## Sets the plane on the runway, or back in the air for free flight.
+func begin(mission: bool) -> void:
+	on = mission
+	FlightModel.solid_ground = on
+	step = TAKE_OFF
+	bombs = LOAD
+	doors_open = false
+	doors = 0.0
+	harm.fill(0.0)
+	craters.clear()
+	result = {}
+	seconds = 0.0
+	touch = 0.0
+	_nudge = 0.0
+	_busy = 0.0
+	for bomb in falling:
+		if bomb.node:
+			bomb.node.queue_free()
+	falling.clear()
+	if on and _scenery == null:
+		_scenery = Scenery.add_to(game.outside)
+	_show()
+
+
+func pack() -> Array:
+	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch]
+
+
+func apply(data: Array) -> void:
+	if data[0] != on or (step == OVER and data[1] != OVER):
+		begin(data[0])
+	var before := step
+	step = data[1]
+	bombs = data[2]
+	doors_open = data[3]
+	harm = data[4]
+	craters = data[5]
+	result = data[6]
+	seconds = data[7]
+	touch = data[8]
+	_show()
+	if step != before:
+		game.mission_moved()
+
+
+func _show() -> void:
+	if _scenery:
+		_scenery.show_damage(harm)
+	game.outside.show_craters(craters)
+	game.hull.show_bombs(bombs)
+
+
+func _share() -> void:
+	changed.rpc(pack())
+
+
+@rpc("authority", "reliable")
+func changed(data: Array) -> void:
+	Net.receive(true, func() -> void: apply(data))
+
+
+# --- the host's side -------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	_nudge_left -= delta
+	if not on or not game._aboard or not Net.is_host():
+		return
+	var s: FlightState = game.flight.shown
+	_busy = maxf(0.0, _busy - delta)
+	if step != TAKE_OFF and step != OVER:
+		seconds += delta
+	if s.ground != FlightState.FLYING and step > TAKE_OFF and touch == 0.0:
+		touch = s.touch
+	var next := _next_step(s)
+	if next == step:
+		return
+	step = next
+	if step == LANDING:
+		game.combat.send_away()
+	if step == OVER:
+		result = _result(s)
+	_share()
+	game.mission_moved()
+
+
+func _next_step(s: FlightState) -> int:
+	if step == OVER:
+		return OVER
+	if s.ground == FlightState.WRECKED:
+		return OVER if s.speed < 1.0 else step
+	var home := Land.home_distance(s)
+	var target := Land.target_distance(s)
+	if step > TAKE_OFF and s.ground != FlightState.FLYING and s.speed < 2.5:
+		return OVER
+	match step:
+		TAKE_OFF:
+			if s.ground == FlightState.FLYING and s.altitude > 30.0:
+				return OUTBOUND
+		OUTBOUND:
+			if target < 9000.0:
+				return BOMB_RUN
+		BOMB_RUN:
+			if bombs == 0 and falling.is_empty() or target > 11000.0 and home < 25000.0:
+				return HOMEWARD
+		HOMEWARD:
+			if home < 9000.0:
+				return LANDING
+			if bombs > 0 and target < 9000.0:
+				return BOMB_RUN
+	return step
+
+
+## Fighters stay away from the airfield.
+func fighters_may_come() -> bool:
+	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > 8000.0
+
+
+func destroyed() -> int:
+	var out := 0
+	for h in harm:
+		if h >= 0.99:
+			out += 1
+	return out
+
+
+func _result(s: FlightState) -> Dictionary:
+	var lost := s.ground == FlightState.WRECKED
+	var at_home := Land.home_distance(s) < 5000.0
+	var flat := destroyed()
+	var hurt := 0
+	for h in harm:
+		if h > 0.0 and h < 0.99:
+			hurt += 1
+	var shot := 0
+	for id: int in game.combat.kills:
+		shot += int(game.combat.kills[id])
+	var landing := "Smooth"
+	if lost:
+		landing = "Crashed"
+	elif s.ground == FlightState.SLIDING:
+		landing = "On its belly"
+	elif touch > 3.2:
+		landing = "Hard"
+	elif touch > 1.8:
+		landing = "Firm"
+	if not lost and not Land.on_runway(s.x, s.z):
+		landing += ", off the runway"
+	var bombing := "The target was not hit."
+	if flat >= 5:
+		bombing = "The engine works is out of action."
+	elif flat >= 2:
+		bombing = "The engine works is badly damaged."
+	elif flat + hurt > 0:
+		bombing = "The engine works is damaged but still running."
+	elif bombs == LOAD:
+		bombing = "The bombs were never dropped."
+	var ending := "The plane and crew are home."
+	if lost:
+		ending = "The plane is lost."
+	elif not at_home:
+		ending = "The plane came down away from base."
+	return {
+		"title": "MISSION REPORT",
+		"lines": [
+			["Buildings destroyed", "%d of %d" % [flat, harm.size()]], ["Buildings damaged", str(hurt)],
+			["Bombs dropped", "%d of %d" % [LOAD - bombs, LOAD]], ["Fighters shot down", str(shot)],
+			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
+		],
+		"verdict": bombing + " " + ending,
+		"won": not lost and at_home and flat >= 2,
+	}
+
+
+## Everyone goes back to the runway.
+@rpc("authority", "call_local", "reliable")
+func again(epoch: int) -> void:
+	var show := func() -> void:
+		begin(true)
+		game.combat.reset()
+		game.flight.begin(start_state())
+		game.flight.epoch = epoch
+		game.mission_moved()
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+# --- the bombardier --------------------------------------------------------
+
+## Only the bombardier works the doors and the release.
+func _is_bombardier(id: int) -> bool:
+	return game.seats.get("bombardier", 0) == id
+
+
+@rpc("any_peer", "call_local", "reliable")
+func ask_doors(open: bool) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if Net.is_host() and on and _is_bombardier(sender) and game.flight.shown.ground == FlightState.FLYING:
+			doors_open = open
+			_share())
+
+
+## Drops a stick of bombs from exactly where the bombardier saw the plane.
+@rpc("any_peer", "call_local", "reliable")
+func ask_release(state: PackedFloat64Array) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if not Net.is_host() or not on or not _is_bombardier(sender) or state.size() != FlightState.SIZE:
+			return
+		if bombs <= 0 or not doors_open or doors < 0.95 or _busy > 0.0:
+			return
+		var many := mini(STICK, bombs)
+		_busy = many * EVERY + 0.3
+		bombs -= many
+		away.rpc(state, LOAD - bombs - many, many, randi()))
+
+
+@rpc("authority", "call_local", "reliable")
+func away(state: PackedFloat64Array, first: int, many: int, chance: int) -> void:
+	var show := func() -> void:
+		var s := FlightState.unpack(state)
+		var luck := RandomNumberGenerator.new()
+		luck.seed = chance
+		var v := FlightModel.velocity(s)
+		v.x *= FlightModel.distance_scale
+		v.z *= FlightModel.distance_scale
+		for i in many:
+			var late := i * EVERY
+			var up := s.altitude + v.y * late
+			falling.append({"wait": late, "t": 0.0, "x": s.x + v.x * late, "z": s.z + v.z * late, "up": up, "v": v,
+				"stray": Vector2(luck.randfn(0.0, 13.0), luck.randfn(0.0, 13.0)), "lasts": fall_time(up, v.y),
+				"number": first + i, "node": null})
+		bombs = LOAD - first - many
+		if game._hud:
+			game._hud.notice("Bombs away" if bombs > 0 else "Bombs away. The bays are empty")
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+static func fall_time(up: float, rising: float) -> float:
+	return (rising + sqrt(rising * rising + 2.0 * FlightModel.GRAVITY * maxf(up, 0.0))) / FlightModel.GRAVITY
+
+
+## Where a stick dropped now would land, as x and z in the world. The middle of
+## the stick, because that is what the bombardier aims with.
+static func impact(s: FlightState) -> PackedFloat64Array:
+	var v := FlightModel.velocity(s) * FlightModel.distance_scale
+	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (STICK - 1) * EVERY * 0.5
+	return PackedFloat64Array([s.x + v.x * t, s.z + v.z * t])
+
+
+## The bombardier may turn the plane gently while the pilot's hands are off.
+@rpc("any_peer", "call_local", "unreliable")
+func nudge(way: float) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(false, func() -> void:
+		if _is_bombardier(sender):
+			_nudge = clampf(way, -1.0, 1.0)
+			_nudge_left = 0.4)
+
+
+## How the plane should be flown for the bombardier, or 0.
+func steering(s: FlightState, stick: float) -> float:
+	if not on or _nudge_left <= 0.0 or absf(stick) > 0.05 or s.ground != FlightState.FLYING or not game.seats.has("bombardier"):
+		return stick
+	var want := _nudge * deg_to_rad(12.0)
+	return clampf((want - s.bank) * 5.0, -0.7, 0.7)
+
+
+# --- every frame, on every PC ----------------------------------------------
+
+func update(delta: float) -> void:
+	doors = move_toward(doors, 1.0 if doors_open else 0.0, delta / 2.2)
+	game.hull.show_doors(doors)
+	if not on:
+		return
+	var s: FlightState = game.flight.shown
+	if _scenery:
+		_scenery.show_near(s)
+	var hit := false
+	for i in range(falling.size() - 1, -1, -1):
+		var bomb := falling[i]
+		if bomb.wait > 0.0:
+			bomb.wait -= delta
+			if bomb.wait > 0.0:
+				continue
+			bomb.t = -bomb.wait
+			game.hull.show_bombs(LOAD - int(bomb.number) - 1)
+			bomb.node = _make_bomb()
+		else:
+			bomb.t += delta
+		if bomb.t >= bomb.lasts:
+			if bomb.node:
+				bomb.node.queue_free()
+			_land_bomb(bomb)
+			falling.remove_at(i)
+			hit = true
+		elif bomb.node:
+			_place_bomb(bomb, s)
+	if hit and Net.is_host():
+		_share()
+		_show()
+
+
+func _make_bomb() -> Node3D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var node: Node3D = game.hull.loose_bomb()
+	game.outside.add_child(node)
+	return node
+
+
+func _place_bomb(bomb: Dictionary, s: FlightState) -> void:
+	var v: Vector3 = bomb.v
+	var t: float = bomb.t
+	# It starts in its rack and strays a little on the way down.
+	var rack: Vector3 = s.basis() * game.hull.rack(bomb.number)
+	var part: float = t / bomb.lasts
+	var fall := v.y * t - 0.5 * FlightModel.GRAVITY * t * t
+	bomb.node.position = Vector3(bomb.x + v.x * t + bomb.stray.x * part - s.x, bomb.up + fall - s.altitude, bomb.z + v.z * t + bomb.stray.y * part - s.z) + rack * (1.0 - part)
+	var way := Vector3(v.x, (v.y - FlightModel.GRAVITY * t) * 0.92, v.z)
+	bomb.node.basis = Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT)
+
+
+func _land_bomb(bomb: Dictionary) -> void:
+	var x: float = bomb.x + bomb.v.x * bomb.lasts + bomb.stray.x
+	var z: float = bomb.z + bomb.v.z * bomb.lasts + bomb.stray.y
+	if _scenery:
+		_scenery.explode(x, z)
+	var s: FlightState = game.flight.shown
+	var away_by := Vector3(x - s.x, -s.altitude, z - s.z)
+	get_tree().create_timer(away_by.length() / 340.0).timeout.connect(func() -> void:
+		game.combat._play_at(GunSound.boom(), (s.basis().inverse() * away_by).normalized() * 30.0, 2.0 - away_by.length() * 0.004, 25.0)
+		game.combat.shake = maxf(game.combat.shake, clampf(1.0 - away_by.length() / 900.0, 0.0, 0.8)))
+	if not Net.is_host():
+		return
+	if Land.is_land(x, z):
+		craters.append(Vector3(x, z, 9.0))
+		if craters.size() > 32:
+			craters.remove_at(0)
+	for i in Land.WORKS.size():
+		var w: Array = Land.WORKS[i]
+		var off := Vector2(absf(x - Land.TARGET.x - w[0]) - w[2] * 0.5, absf(z - Land.TARGET.y - w[1]) - w[4] * 0.5)
+		var gap := Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length()
+		if gap < CLOSE:
+			# Small buildings fall sooner than the big halls.
+			var small := clampf(14000.0 / (w[2] * w[4]), 0.85, 1.7)
+			harm[i] = minf(1.0, harm[i] + DIRECT * small * (1.0 if gap == 0.0 else 0.6 * (1.0 - gap / CLOSE)))
+
+
+# --- what to tell the crew -------------------------------------------------
+
+func briefing() -> Array:
+	return [
+		"TARGET      Aircraft engine works on the coast",
+		"COURSE      025 out, 205 home, 21 miles each way",
+		"ALTITUDE    4,000 feet, just under the clouds",
+		"LOAD        16 bombs, 500 lb, in two sticks of 8",
+		"",
+		"PILOT       Take off to the north. Hold steady over the target.",
+		"BOMBARDIER  Open the doors, line up, drop.",
+		"NAVIGATOR   Tell the pilot what to steer.",
+		"ENGINEER    Keep the engines running.",
+		"GUNNERS     Expect fighters once we leave the island.",
+	]
+
+
+static func miles(meters: float) -> String:
+	var m := meters / MILE
+	return ("%.1f miles" % m) if m < 10.0 else ("%d miles" % roundi(m))
+
+
+## One line for the crew, and for the pilot what to do next.
+func objective(station: String) -> String:
+	if not on or step == OVER:
+		return ""
+	var s: FlightState = game.flight.shown
+	var pilot := station == "pilot"
+	match step:
+		TAKE_OFF:
+			if not pilot:
+				return "Take off"
+			if s.ground == FlightState.FLYING:
+				return "Airborne. Hold the nose slightly up"
+			if s.throttle < 0.9:
+				return "Take off: hold Shift for full power"
+			return "Take off: keep straight with A and D, pull back with S at 110 mph" if s.speed < 46.0 else "Pull back with S"
+		OUTBOUND, BOMB_RUN:
+			var way := rad_to_deg(Land.heading_to(s, Land.TARGET))
+			var far := miles(Land.target_distance(s))
+			if pilot and s.gear > 0.5 and s.lever > 0.5:
+				return "Raise the wheels with G and climb to 4,000 feet"
+			if step == OUTBOUND:
+				return "Fly to the target: heading %03d, %s, 4,000 feet" % [roundi(way) % 360, far]
+			if station == "bombardier":
+				if bombs == 0:
+					return "Bombs away. Close the doors with B"
+				if not doors_open:
+					return "Bomb run: %s to go. Open the doors with B" % far
+				return "Bomb run: %s to go. Take the sight with F, steer the mark over the works, click to drop" % far
+			if pilot:
+				return "Bomb run: heading %03d, %s. Hold steady and let the bombardier steer" % [roundi(way) % 360, far]
+			return "Bomb run: %s to the target" % far
+		HOMEWARD:
+			return "Fly home: heading %03d, %s" % [roundi(rad_to_deg(Land.heading_to(s, Vector2.ZERO))) % 360, miles(Land.home_distance(s))]
+		LANDING:
+			return approach(s) if pilot else "Landing"
+	return ""
+
+
+## Talks the pilot down.
+func approach(s: FlightState) -> String:
+	if s.ground != FlightState.FLYING:
+		return "Throttle back with Ctrl, hold Space to brake"
+	var side := signf(s.z)                              # -1 is north of the field
+	var threshold := absf(s.z) - Land.RUNWAY_LONG * 0.5
+	var facing := 180 if side < 0.0 else 0
+	var off := absf(rad_to_deg(angle_difference(s.heading, deg_to_rad(facing))))
+	var out := "Land: runway %03d" % (facing if facing > 0 else 360)
+	if s.gear < 0.95:
+		out += ", lower the wheels with G" if s.lever < 0.5 else ", wheels coming down"
+	if threshold < 0.0 and off < 40.0:
+		return out + ", ease back and let it settle"
+	if off > 60.0:
+		return out + ", line up with it from %s" % miles(maxf(threshold, 0.0))
+	var line := s.x * -side
+	out += ", %s" % miles(maxf(threshold, 0.0))
+	if absf(s.x) > 40.0 + threshold * 0.05:
+		out += ", steer %s" % ("left" if line * 1.0 < 0.0 else "right")
+	var wanted := threshold * tan(deg_to_rad(3.2)) + 14.0
+	if s.altitude > wanted * 1.3 + 25.0:
+		out += ", too high"
+	elif s.altitude < wanted * 0.65 - 5.0:
+		out += ", too low"
+	else:
+		out += ", height good"
+	if s.speed > 64.0:
+		out += ", slow to 125 mph"
+	elif s.speed < 49.0:
+		out += ", more power"
+	return out

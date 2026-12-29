@@ -11,6 +11,8 @@ var flight := Flight.new()
 var hull: Hull
 var outside := OutsideWorld.new()
 var combat := Combat.new()
+var mission := Mission.new()
+var sight := BombSight.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
 var seats: Dictionary = {}      # station -> id
@@ -21,6 +23,13 @@ var camera_taken := false       # set by the screenshot test
 var _camera := Camera3D.new()
 var _menu: Menu
 var _hud: Hud
+var _papers := CanvasLayer.new()    # the chart and the typed sheets
+var _chart: Chart
+var _report: Report
+var _report_open := false
+var _wants_mission := false
+var _was_station := ""
+var _ground_before := FlightState.FLYING
 var _sound: EngineSound
 var _my_name := "Airman"
 var _send_timer := 0.0
@@ -37,7 +46,14 @@ func _ready() -> void:
 			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
 	add_child(outside)
+	mission.name = "Mission"
+	mission.game = self
+	flight.mission = mission
 	_use_plane(Args.text("plane", "b29"))
+	add_child(mission)
+	sight.game = self
+	add_child(sight)
+	add_child(_papers)
 	combat.name = "Combat"
 	combat.game = self
 	combat.coming = Args.number("fighters", 1.0) > 0.0
@@ -46,9 +62,10 @@ func _ready() -> void:
 	_camera.far = 160000.0
 	_camera.fov = 74.0
 	add_child(_camera)
-	var start := FlightState.new()
-	start.x = Args.number("start-km") * 1000.0
-	flight.begin(start)
+	flight.begin(_in_the_air())
+	# Tests start in the air unless they ask for the mission.
+	_wants_mission = Args.has("mission") or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
+		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report"))
 
 	Net.started.connect(_on_started)
 	Net.failed.connect(_on_failed)
@@ -73,6 +90,10 @@ func _ready() -> void:
 		var probe: Node = load("res://tests/probe.gd").new()
 		probe.game = self
 		add_child(probe)
+	if Args.has("watch"):
+		var watch: Node = load("res://tests/mission.gd").new()
+		watch.game = self
+		add_child(watch)
 	if Args.has("battle"):
 		var battle: Node = load("res://tests/battle.gd").new()
 		battle.game = self
@@ -100,6 +121,7 @@ func _open_menu(message := "") -> void:
 	_menu.say(message)
 	_menu.host_pressed.connect(func(player: String) -> void:
 		_my_name = player
+		_wants_mission = _menu.wants_mission()
 		Net.host())
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
@@ -107,11 +129,22 @@ func _open_menu(message := "") -> void:
 		Net.join(address))
 	_menu.solo_pressed.connect(func(player: String) -> void:
 		_my_name = player
+		_wants_mission = _menu.wants_mission()
 		_on_started())
+
+
+static func _in_the_air() -> FlightState:
+	var start := FlightState.new()
+	start.x = Args.number("start-km") * 1000.0
+	return start
 
 
 func _on_started() -> void:
 	if Net.is_host():
+		# Only the B-29 has a bombardier.
+		if _wants_mission and hull.stations.has("bombardier"):
+			mission.begin(true)
+			flight.begin(Mission.start_state())
 		roster = {Net.my_id(): _my_name}
 		_board()
 		_apply_seats({}, 1)
@@ -131,6 +164,15 @@ func _board() -> void:
 		if not bot and not Args.has("shots") and not Args.has("bot") and not Args.has("motion"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		_hud.notice("Mouse to look, WASD to walk, E to sit down or climb")
+		_chart = Chart.new()
+		_chart.visible = false
+		_report = Report.new()
+		_report.visible = false
+		for sheet: Control in [_chart, _report]:
+			sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_papers.add_child(sheet)
+		if mission.on and not _under_test():
+			_show_report(true)
 	if Args.has("bot"):
 		bot = Bot.new()
 		bot.game = self
@@ -160,7 +202,14 @@ func _on_ended(reason: String) -> void:
 	if _hud:
 		_hud.queue_free()
 		_hud = null
+	for sheet in _papers.get_children():
+		sheet.queue_free()
+	_chart = null
+	_report = null
+	_report_open = false
+	sight.set_open(false)
 	combat.reset()
+	mission.begin(false)
 	seats = {}
 	pilot_id = 0
 	flight.epoch = 0
@@ -184,17 +233,18 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills)
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack())
 		roster_changed.rpc(roster))
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
 		flight.begin(FlightState.unpack(state))
 		combat.kills = kills
+		mission.apply(mission_state)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -339,17 +389,22 @@ func _process(delta: float) -> void:
 	flight.update_shown(delta)
 	outside.show_from(flight.shown)
 	hull.update_gauges(flight.shown)
+	mission.update(delta)
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
 	combat.update(delta)
 	flight.engines = combat.engines
+	_check_ground()
 	if _sound:
 		_sound.follow(flight.shown, combat.engines)
 	var mine := me()
 	if camera_taken:
 		combat.draw_from(_camera.position)
 		return
-	if mine:
+	if mine and sight.open:
+		sight.look_through(_camera, delta)
+		_update_hud(mine)
+	elif mine:
 		var view := mine.eye_transform()
 		# Engine vibration. Small enough to feel rather than see.
 		var t := Net.now()
@@ -388,13 +443,16 @@ func _read_controls(mine: CrewMember) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
-	mine.firing = active and mine.seated and hull.stations[mine.station].has("turrets") \
+	mine.firing = active and mine.seated and not sight.open and hull.stations[mine.station].has("turrets") \
 		and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if mine.station == "pilot":
 		# Push forward to dive, pull back to climb, like the real wheel.
 		flight.stick = Vector2(right, -ahead)
 		flight.throttle_change = (_key(KEY_SHIFT) - _key(KEY_CTRL)) if active else 0.0
+		flight.brake = _key(KEY_SPACE) if active else 0.0
 		mine.wish = Vector2.ZERO
+	elif sight.open:
+		sight.steer = right
 	elif not mine.seated:
 		mine.wish = Vector2(right, ahead)
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
@@ -438,13 +496,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mine := me()
 	if mine == null or bot:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
+		sight.move(event.screen_relative)
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var slow := 0.0022 * _camera.fov / 74.0
 		mine.look_yaw -= event.screen_relative.x * slow
 		mine.look_pitch -= event.screen_relative.y * slow
 		mine.limit_look()
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Args.has("keys"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sight.open:
+		_drop()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:
@@ -455,6 +517,25 @@ func _unhandled_input(event: InputEvent) -> void:
 					ask_for_seat.rpc_id(1, seat)
 				else:
 					use_passage(mine)
+			KEY_F:
+				if mine.station == "bombardier":
+					sight.set_open(not sight.open)
+				elif mine.station == "navigator":
+					_chart.visible = not _chart.visible
+			KEY_B:
+				if mine.station == "bombardier" and mission.on:
+					mission.ask_doors.rpc_id(1, not mission.doors_open)
+			KEY_G:
+				if mine.station == "pilot" and mission.on:
+					flight.move_lever()
+			KEY_TAB:
+				if mission.on and mission.step != Mission.OVER:
+					_show_report(not _report_open)
+			KEY_ENTER, KEY_KP_ENTER:
+				if _report_open and mission.step != Mission.OVER:
+					_show_report(false)
+				elif mission.on and mission.step == Mission.OVER and Net.is_host():
+					mission.again.rpc(flight.epoch + 1)
 			KEY_F2:
 				if Net.is_host():
 					combat.coming = not combat.coming
@@ -468,10 +549,81 @@ func _unhandled_input(event: InputEvent) -> void:
 					get_tree().quit()
 
 
+func _under_test() -> bool:
+	for test: String in ["bot", "shots", "snap", "motion", "keys", "battle"]:
+		if Args.has(test):
+			return true
+	return false
+
+
+func _drop() -> void:
+	if mission.bombs <= 0:
+		_hud.notice("The bomb bays are empty")
+	elif mission.doors < 0.95:
+		_hud.notice("Open the bomb bay doors first (B)" if not mission.doors_open else "The doors are still opening")
+	else:
+		mission.ask_release.rpc_id(1, flight.shown.pack())
+
+
+## The mission has reached its next step.
+func mission_moved() -> void:
+	if _hud == null:
+		return
+	if _chart and mission.step == Mission.TAKE_OFF:
+		_chart.clear_trail()
+	match mission.step:
+		Mission.TAKE_OFF: _show_report(false)
+		Mission.OUTBOUND: _hud.notice("Airborne. The target is to the north-east")
+		Mission.BOMB_RUN: _hud.notice("Target ahead. Bombardier, take the sight")
+		Mission.HOMEWARD: _hud.notice("Bombs gone. Turn for home" if mission.bombs == 0 else "Leaving the target. Turn for home")
+		Mission.LANDING: _hud.notice("Home field ahead. Wheels down before you land")
+		Mission.OVER:
+			sight.set_open(false)
+			_show_report(true)
+
+
+func _show_report(yes: bool) -> void:
+	if _report == null:
+		return
+	_report_open = yes
+	_report.visible = yes
+	if not yes:
+		return
+	if mission.step == Mission.OVER:
+		var result := mission.result.duplicate()
+		result.footer = "Press Enter to fly again" if Net.is_host() else "Waiting for the host to start the next flight"
+		_report.show_result(result)
+	else:
+		_report.show_briefing(mission.briefing())
+
+
+## Rumble on the ground, and the bang of touching down or crashing.
+func _check_ground() -> void:
+	var s := flight.shown
+	if s.ground != _ground_before and mission.on and s.speed > 5.0:
+		match s.ground:
+			FlightState.ROLLING: combat.jolt(clampf(s.touch / 4.0, 0.25, 0.9))
+			FlightState.SLIDING, FlightState.WRECKED: combat.jolt(1.0)
+	_ground_before = s.ground
+	if s.ground == FlightState.ROLLING:
+		combat.shake = maxf(combat.shake, minf(s.speed / 160.0, 0.3))
+	elif s.ground != FlightState.FLYING:
+		combat.shake = maxf(combat.shake, minf(s.speed / 40.0, 0.9))
+
+
 func _update_hud(mine: CrewMember) -> void:
 	if _hud == null:
 		return
 	var s := flight.shown
+	if mine.station != "bombardier":
+		sight.set_open(false)
+	if _chart:
+		if mine.station != _was_station:
+			_chart.visible = mine.station == "navigator" and mission.on
+			_was_station = mine.station
+		if _chart.visible:
+			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
+	_hud.task(mission.objective(mine.station) if not _report_open else "")
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
 	elif mine.seated:
@@ -488,13 +640,24 @@ func _update_hud(mine: CrewMember) -> void:
 	else:
 		_hud.prompt("")
 	if mine.station == "pilot":
-		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%\nW/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat" % [
-			roundi(s.speed * 2.237), _commas(roundi(s.altitude * 3.2808 / 10.0) * 10),
-			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + _engine_report())
+		var wheels := ""
+		var keys := "W/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat"
+		if mission.on:
+			wheels = "    wheels " + ("down" if s.gear > 0.95 else ("up" if s.gear < 0.05 else "moving"))
+			keys = "W/S pitch   A/D %s   Shift/Ctrl throttle   G wheels   Space brakes   E leave seat" % ("bank" if s.ground == FlightState.FLYING else "steer")
+		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%" % [
+			roundi(s.speed * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.WHEELS if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
+			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + wheels + _engine_report() + "\n" + keys)
+	elif sight.open:
+		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.STICK)
 	elif mine.seated:
 		var help := "E leave seat"
 		if hull.stations[mine.station].has("turrets"):
 			help = "Hold a fighter in the middle of the sight   Left click fire   Right click look closer   E leave seat"
+			if mine.station == "bombardier" and mission.on:
+				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
+		elif mine.station == "navigator":
+			help = "F fold the chart away or open it   E leave seat"
 		elif mine.station == "engineer":
 			help = "Your work brings damaged engines back   E leave seat"
 		var report := _engine_report() if mine.station == "engineer" else _score()

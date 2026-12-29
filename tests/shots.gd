@@ -168,6 +168,7 @@ func _hold(state: FlightState) -> void:
 	state.gear = n[5] if n.size() > 5 else 1.0
 	state.lever = state.gear
 	state.speed = 0.0 if n[2] == 0.0 else 75.0
+	game.mission.doors_open = Args.has("doors")
 	state.altitude = n[2] if n[2] > 0.0 else FlightModel.rest_height(state)
 
 

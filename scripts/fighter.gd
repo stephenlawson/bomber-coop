@@ -117,6 +117,10 @@ static func course(way: Vector3, speed: float, bomber_speed: Vector3) -> Vector3
 	return (bomber_speed + d * k).normalized()
 
 
+func leave() -> void:
+	_begin(LEAVE)
+
+
 func _begin(what: int) -> void:
 	phase = what
 	clock = 0.0

@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _send_waves(delta: float) -> void:
-	if not coming or not fighters.is_empty() or game.hull.turrets.is_empty():
+	if not coming or not game.mission.fighters_may_come() or not fighters.is_empty() or game.hull.turrets.is_empty():
 		return
 	_wait -= delta
 	if _wait > 0.0:
@@ -134,6 +134,13 @@ func _mend(delta: float) -> void:
 		if engines[i] < engines[worst]:
 			worst = i
 	engines[worst] = minf(1.0, engines[worst] + 0.012 * delta)
+
+
+## They give up when the plane is nearly home.
+func send_away() -> void:
+	for f: Fighter in fighters.values():
+		if f.phase != Fighter.DOWN:
+			f.leave()
 
 
 func _add_fighter(number: int) -> Fighter:
@@ -279,6 +286,12 @@ func update(delta: float) -> void:
 			game._hud.notice("Engine %d is out" % engine_number(i))
 		_was_dead[i] = dead
 	game.hull.show_engines(engines)
+
+
+## Shakes everyone aboard, with a bang.
+func jolt(strength: float) -> void:
+	shake = maxf(shake, strength)
+	_play_at(GunSound.strike(1), Vector3(0.0, -1.5, -3.0), linear_to_db(strength) + 4.0, 12.0)
 
 
 func draw_from(eye: Vector3) -> void:

@@ -165,6 +165,25 @@ func barrel(_turret: String, _which: int) -> Transform3D:
 
 
 ## A dead engine's propeller stands still.
+## How many bombs still hang in the racks.
+func show_bombs(_left: int) -> void:
+	pass
+
+
+## The bomb bay doors, from 0 closed to 1 open.
+func show_doors(_open: float) -> void:
+	pass
+
+
+## Where bomb number so-and-so hangs, and a copy of it to drop.
+func rack(_number: int) -> Vector3:
+	return Vector3.ZERO
+
+
+func loose_bomb() -> Node3D:
+	return Node3D.new()
+
+
 func show_engines(health: PackedFloat32Array) -> void:
 	for i in _discs.size():
 		_discs[i].set_shader_parameter("stopped", health[i] <= 0.0)

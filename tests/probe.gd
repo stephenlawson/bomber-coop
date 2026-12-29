@@ -19,6 +19,9 @@ var _last_roll_rate := INF
 var _roll_jump_at := 0.0
 var _heading_jump := 0.0
 var _last_turn_rate := INF
+var _height_jump := 0.0
+var _last_climb := INF
+var _bombs_seen := 0
 var _ground_skip := 0.0
 var _last_ground := -1.0
 var _long_frames := 0
@@ -61,6 +64,7 @@ func _process(delta: float) -> void:
 		_last_ground = -1.0
 		_last_roll_rate = INF
 		_last_turn_rate = INF
+		_last_climb = INF
 		_last_pos.clear()
 		_fighters.clear()
 		return
@@ -98,6 +102,10 @@ func _process(delta: float) -> void:
 		if _last_ground >= 0.0:
 			_ground_skip = maxf(_ground_skip, absf(ground - _last_ground) * dt)
 		_last_ground = ground
+		var climb := (s.altitude - _last_flight.altitude) / dt
+		if _last_climb != INF:
+			_height_jump = maxf(_height_jump, absf(climb - _last_climb) * dt)
+		_last_climb = climb
 		var turn := rad_to_deg(angle_difference(_last_flight.heading, s.heading)) / dt
 		var roll := rad_to_deg(s.bank - _last_flight.bank) / dt
 		_turn = maxf(_turn, absf(turn))
@@ -111,6 +119,7 @@ func _process(delta: float) -> void:
 		_last_roll_rate = roll
 		_last_turn_rate = turn
 	_last_flight = s.copy()
+	_bombs_seen = maxi(_bombs_seen, game.mission.falling.size())
 
 
 func _write() -> void:
@@ -134,7 +143,10 @@ func _write() -> void:
 		"falls": game.me().fell_count if game.me() else -1,
 		"turn_rate_max": _turn, "roll_rate_max": _roll,
 		"roll_jump_deg": _roll_jump, "roll_jump_at": _roll_jump_at, "heading_jump_deg": _heading_jump,
-		"ground_skip_m": _ground_skip,
+		"ground_skip_m": _ground_skip, "height_jump_m": _height_jump,
+		"mission": {"on": game.mission.on, "step": game.mission.step, "bombs": game.mission.bombs, "harm": Array(game.mission.harm),
+			"craters": game.mission.craters.size(), "flat": game.mission.destroyed(), "falling_seen": _bombs_seen,
+			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),

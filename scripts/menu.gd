@@ -9,6 +9,7 @@ signal solo_pressed(player: String)
 var _name := LineEdit.new()
 var _address := LineEdit.new()
 var _message := Label.new()
+var _kind := OptionButton.new()
 var _buttons: Array[Button] = []
 
 
@@ -33,6 +34,10 @@ func _ready() -> void:
 	_name.text = Args.text("name", "Airman")
 	_name.max_length = 16
 	box.add_child(_name)
+	_kind.add_item("First mission: bomb the engine works")
+	_kind.add_item("Free flight")
+	_kind.custom_minimum_size.y = 42
+	box.add_child(_kind)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
@@ -54,6 +59,10 @@ func _join() -> void:
 		say("Type the host's address first.")
 		return
 	join_pressed.emit(_player(), _address.text.strip_edges())
+
+
+func wants_mission() -> bool:
+	return _kind.selected == 0
 
 
 func _player() -> String:

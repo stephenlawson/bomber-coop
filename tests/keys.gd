@@ -47,6 +47,9 @@ func _until(code: Key, done: Callable, limit: float) -> bool:
 
 
 func _run() -> void:
+	if Args.text("keys") == "mission":
+		await _mission()
+		return
 	await _wait(0.5)
 	var me: CrewMember = game.me()
 	var b17: bool = game.hull.title == "b17"
@@ -236,3 +239,68 @@ func _sweep(me: CrewMember) -> void:
 	Input.parse_input_event(button)
 	await _wait(0.2)
 	_check(not me.firing, "letting go stops")
+
+
+func _click() -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		Input.parse_input_event(event)
+	await _wait(0.3)
+
+
+## One person alone: takeoff, wheels, bombsight, doors, bombs.
+##   godot --headless --fixed-fps 60 --path . -- --solo --mission --keys=mission --fighters=0
+func _mission() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var m: Mission = game.mission
+	var seen := func() -> FlightState: return game.flight.shown
+	_check(m.on and seen.call().ground == FlightState.ROLLING and seen.call().speed == 0.0, "the plane waits on the runway")
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < -12.45, 6.0)
+	await _tap(KEY_E)
+	_check(me.station == "pilot", "E takes the pilot's seat")
+	_hold(KEY_SHIFT, true)
+	await _until(KEY_F15, func() -> bool: return seen.call().speed > 25.0, 40.0)
+	_hold(KEY_SPACE, true)
+	var fast: float = seen.call().speed
+	await _wait(1.5)
+	_check(seen.call().speed < fast, "Space brakes, %.1f to %.1f m/s" % [fast, seen.call().speed])
+	_hold(KEY_SPACE, false)
+	await _until(KEY_F15, func() -> bool: return seen.call().speed > 50.0, 40.0)
+	_check(seen.call().ground == FlightState.ROLLING and absf(seen.call().x) < 5.0, "rolls straight down the runway, %.0f m/s" % seen.call().speed)
+	await _until(KEY_S, func() -> bool: return seen.call().ground == FlightState.FLYING, 8.0)
+	await _until(KEY_S, func() -> bool: return seen.call().altitude > 40.0, 12.0)
+	_hold(KEY_SHIFT, false)
+	_check(seen.call().altitude > 40.0 and m.step == Mission.OUTBOUND, "S lifts off, %.0f m up" % seen.call().altitude)
+	await _tap(KEY_G)
+	await _wait(FlightModel.GEAR_TIME + 0.5)
+	_check(seen.call().gear == 0.0, "G raises the wheels")
+	await _tap(KEY_E)
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < -13.0, 4.0)
+	await _tap(KEY_E)
+	_check(me.station == "bombardier", "the bombardier's seat is one step ahead, at %s" % me.station)
+	await _tap(KEY_F)
+	_check(game.sight.open, "F opens the bombsight")
+	await _click()
+	_check(m.bombs == Mission.LOAD, "no bombs fall through closed doors")
+	await _tap(KEY_B)
+	await _wait(3.0)
+	_check(m.doors == 1.0, "B opens the doors")
+	var before: float = seen.call().heading
+	_hold(KEY_D, true)
+	await _wait(6.0)
+	_hold(KEY_D, false)
+	var turned := rad_to_deg(angle_difference(before, seen.call().heading))
+	_check(turned > 2.0 and absf(seen.call().bank) < deg_to_rad(15.0), "D turns the plane gently, %.1f degrees" % turned)
+	var up: float = seen.call().altitude
+	await _click()
+	_check(m.bombs == Mission.LOAD - Mission.STICK, "a click drops one stick, %d left" % m.bombs)
+	await _wait(Mission.fall_time(up, 3.0) + 2.0)
+	_check(m.falling.is_empty(), "the bombs land")
+	await _tap(KEY_F)
+	_check(not game.sight.open, "F closes the bombsight")
+	_check(absf(seen.call().altitude - up) < 25.0 and seen.call().ground == FlightState.FLYING, "it flies level with nobody at the controls")
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)

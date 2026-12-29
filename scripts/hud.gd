@@ -5,6 +5,7 @@ var _prompt := Label.new()
 var _status := Label.new()
 var _debug := Label.new()
 var _notice := Label.new()
+var _task := Label.new()
 var _notice_left := 0.0
 
 
@@ -16,7 +17,9 @@ func _ready() -> void:
 	_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 28)
 	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_style(_debug, 15, HORIZONTAL_ALIGNMENT_LEFT)
-	_debug.position = Vector2(20, 16)
+	_style(_task, 19, HORIZONTAL_ALIGNMENT_LEFT)
+	_task.position = Vector2(28, 22)
+	_debug.position = Vector2(28, 62)
 	_debug.visible = Args.has("debug")
 	_style(_notice, 20, HORIZONTAL_ALIGNMENT_CENTER)
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE, 60)
@@ -49,6 +52,11 @@ func status(text: String) -> void:
 func notice(text: String) -> void:
 	_notice.text = text
 	_notice_left = 5.0
+
+
+## The current step of the mission.
+func task(text: String) -> void:
+	_task.text = text
 
 
 func toggle_debug() -> void:

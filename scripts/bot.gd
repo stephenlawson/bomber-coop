@@ -5,12 +5,15 @@ extends Node
 ## --bot=pilot    takes the controls and weaves about
 ## --bot=walker   paces up and down the plane
 ## --bot=top      sits in that seat (any station), and shoots if it has guns
+## --bot=mission  flies the whole mission, and drops the bombs too if nobody else can
+## --bot=bomber   the bombardier for a mission
 ## --from / --until / --again   when a pilot bot sits, leaves and sits again
 
 var game: Node
 var _time := 0.0
 var _goal := 0
 var _asked_at := -9.0
+var _dropped_at := -9.0
 var _left_tunnel := true
 
 
@@ -21,6 +24,10 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_fly(mine)
 		"walker":
 			_walk(mine)
+		"mission":
+			_fly_mission(mine)
+		"bomber":
+			_bomb(mine, delta)
 		_:
 			_sit(mine, Args.text("bot"), delta)
 
@@ -109,3 +116,108 @@ func _walk(mine: CrewMember) -> void:
 	mine.look_yaw = atan2(-way.x, -way.z)
 	mine.hurrying = false
 	mine.wish = Vector2(0.0, 1.0)
+
+
+# --- the mission -------------------------------------------------------------
+
+func _take_seat(mine: CrewMember, station: String) -> bool:
+	if mine.station == station:
+		return true
+	if _time - _asked_at > 0.6:
+		_asked_at = _time
+		game.ask_for_seat.rpc_id(1, "" if mine.seated else station)
+	return false
+
+
+## Presses the same controls a person would.
+func _fly_mission(mine: CrewMember) -> void:
+	var m: Mission = game.mission
+	var s: FlightState = game.flight.shown
+	var taken: int = game.seats.get("bombardier", 0)
+	# Alone, it lines the plane up and then changes seats.
+	if game.crew.size() == 1 and m.step == Mission.BOMB_RUN and Land.target_distance(s) < 7500.0:
+		_bomb(mine, 0.0)
+		return
+	if not _take_seat(mine, "pilot"):
+		return
+	var f: Flight = game.flight
+	f.brake = 0.0
+	match m.step:
+		Mission.TAKE_OFF:
+			_steer(s, 0.0, 6.0 if s.speed > 48.0 else 0.0, 1.0)
+		Mission.OUTBOUND, Mission.BOMB_RUN:
+			if s.lever > 0.5 and s.altitude > 60.0:
+				f.move_lever()
+			_steer(s, Land.heading_to(s, Land.TARGET), clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), 0.95 if s.altitude < 1100.0 else 0.75)
+			if m.step == Mission.BOMB_RUN and taken != 0:
+				f.stick.x = 0.0       # the bombardier has it
+		Mission.HOMEWARD, Mission.LANDING:
+			_come_home(s, f)
+		Mission.OVER:
+			f.stick = Vector2.ZERO
+			f.throttle_change = -1.0
+
+
+## Holds a heading (radians), a nose angle (degrees) and a throttle.
+func _steer(s: FlightState, heading: float, nose: float, throttle: float) -> void:
+	var f: Flight = game.flight
+	var off := angle_difference(s.heading, heading)
+	if s.ground == FlightState.FLYING:
+		var bank := clampf(off * 1.4, -0.42, 0.42)
+		f.stick.x = clampf((bank - s.bank) * 4.0 - s.bank_rate * 3.0, -1.0, 1.0)
+	else:
+		f.stick.x = clampf(off * 14.0, -1.0, 1.0)
+	f.stick.y = clampf((deg_to_rad(nose) - s.pitch) * 14.0 - s.pitch_rate * 6.0, -1.0, 1.0)
+	if s.ground != FlightState.FLYING:
+		f.stick.y = 1.0 if nose > 0.0 else 0.0
+	f.throttle_change = signf(throttle - s.throttle) if absf(throttle - s.throttle) > 0.02 else 0.0
+
+
+## Flies to a point north of the field, turns south and lands.
+func _come_home(s: FlightState, f: Flight) -> void:
+	if s.ground != FlightState.FLYING:
+		_steer(s, PI, 0.0, 0.0)
+		f.brake = 1.0
+		return
+	var ahead := -s.z - Land.RUNWAY_LONG * 0.5        # to the near end of the runway
+	if ahead > 5500.0:
+		_steer(s, Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((500.0 - s.altitude) * 0.03, -4.0, 4.0), 0.5)
+		return
+	if s.lever < 0.5:
+		f.move_lever()
+	var track := clampf(s.x * 0.004, -0.5, 0.5)       # east of the line means steer west
+	var height := maxf(ahead + 250.0, 0.0) * tan(deg_to_rad(3.2)) + FlightModel.WHEELS
+	var nose := clampf(-3.2 + (height - s.altitude) * 0.12, -7.0, 3.0)
+	if s.altitude < 14.0:
+		nose = 2.0                                    # ease back
+	_steer(s, PI + track, nose, clampf(0.32 + (53.0 - s.speed) * 0.08 + (height - s.altitude) * 0.01, 0.0, 1.0) if s.altitude > 14.0 else 0.0)
+
+
+func _bomb(mine: CrewMember, _delta: float) -> void:
+	if not _take_seat(mine, "bombardier"):
+		return
+	var m: Mission = game.mission
+	var s: FlightState = game.flight.shown
+	if m.step != Mission.BOMB_RUN:
+		game.sight.set_open(false)
+		if m.doors_open and _time - _asked_at > 1.0:
+			_asked_at = _time
+			m.ask_doors.rpc_id(1, false)
+		return
+	game.sight.set_open(DisplayServer.get_name() != "headless")
+	if not m.doors_open and _time - _asked_at > 1.0:
+		_asked_at = _time
+		m.ask_doors.rpc_id(1, true)
+	var hit := Mission.impact(s)
+	var ahead := Vector2(sin(s.heading), -cos(s.heading))
+	var to := Vector2(Land.TARGET.x + 60.0 - hit[0], Land.TARGET.y - 60.0 - hit[1])
+	var off := Vector2(ahead.x, ahead.y).angle_to(to)
+	var way := clampf(off * 6.0, -1.0, 1.0) if to.length() > 500.0 else 0.0
+	game.sight.steer = way
+	m.nudge.rpc_id(game.flying_id(), way)
+	var gap := to.dot(ahead)
+	# One stick on each half of the works.
+	var aim := 90.0 if m.bombs > Mission.STICK else -60.0
+	if gap < aim and m.doors > 0.95 and _time - _dropped_at > 0.5:
+		_dropped_at = _time
+		m.ask_release.rpc_id(1, s.pack())

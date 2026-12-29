@@ -14,6 +14,8 @@ var epoch := 0
 var flying := false
 var stick := Vector2.ZERO
 var throttle_change := 0.0
+var brake := 0.0
+var mission: Mission
 var meters_flown := 0.0
 var engines := PackedFloat32Array()
 var engine_places := PackedFloat32Array()   # how far right each one sits
@@ -57,6 +59,7 @@ func set_control(mine: bool, new_epoch: int) -> void:
 	flying = mine
 	stick = Vector2.ZERO
 	throttle_change = 0.0
+	brake = 0.0
 
 
 func receive_update(data: PackedFloat64Array, sent_at: float, from_epoch: int) -> void:
@@ -65,11 +68,25 @@ func receive_update(data: PackedFloat64Array, sent_at: float, from_epoch: int) -
 	_buffer.push(sent_at, FlightState.unpack(data), Net.now())
 
 
+## Raises or lowers the wheels. Not while standing on them.
+func move_lever() -> void:
+	if flying and _current.ground == FlightState.FLYING:
+		_current.lever = 0.0 if _current.lever > 0.5 else 1.0
+
+
 func _physics_process(delta: float) -> void:
 	if not flying:
 		return
 	_previous = _current.copy()
-	FlightModel.step(_current, stick, throttle_change, delta, engines, engine_places)
+	var way := stick
+	var held := brake
+	var drag := 0.0
+	if mission:
+		way.x = mission.steering(_current, stick.x)
+		drag = mission.doors * 4.0
+		if get_parent().pilot_id == 0:
+			held = 1.0          # parking brake
+	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, drag)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
