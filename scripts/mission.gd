@@ -428,16 +428,18 @@ func _land_bomb(bomb: Dictionary) -> void:
 
 func briefing() -> Array:
 	return [
-		"TARGET      Aircraft engine works on the coast",
-		"COURSE      025 out, 205 home, 21 miles each way",
-		"ALTITUDE    4,000 feet, just under the clouds",
-		"LOAD        16 bombs, 500 lb, in two sticks of 8",
+		"FIRST MISSION",
+		"Target: Aircraft engine works on the coast",
+		"Course: 025 out, 205 home, 21 miles each way",
+		"Altitude: 4,000 feet, just under the clouds",
+		"Load: 16 bombs, 500 lb each, in two drops of 8",
 		"",
-		"PILOT       Take off to the north. Hold steady over the target.",
-		"BOMBARDIER  Open the doors, line up, drop.",
-		"NAVIGATOR   Tell the pilot what to steer.",
-		"ENGINEER    Keep the engines running.",
-		"GUNNERS     Expect fighters once we leave the island.",
+		"CREW",
+		"Pilot: Take off to the north. Hold steady over the target.",
+		"Bombardier: Open the doors, line up, drop.",
+		"Navigator: Tell the pilot what to steer.",
+		"Engineer: Keep the engines running.",
+		"Gunners: Expect fighters once we leave the island.",
 	]
 
 
@@ -473,7 +475,9 @@ func objective(station: String) -> String:
 					return "Bombs away. Close the doors with B"
 				if not doors_open:
 					return "Bomb run: %s to go. Open the doors with B" % far
-				return "Bomb run: %s to go. Take the sight with F, steer the mark over the works, click to drop" % far
+				if not game.sight.open:
+					return "Bomb run: %s to go. Take the bombsight with F" % far
+				return "Bomb run: %s to go. Steer the line over the works, and click when the mark reaches them" % far
 			if pilot:
 				return "Bomb run: heading %03d, %s. Hold steady and let the bombardier steer" % [roundi(way) % 360, far]
 			return "Bomb run: %s to the target" % far

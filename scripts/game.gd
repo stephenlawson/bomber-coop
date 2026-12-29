@@ -6,6 +6,7 @@ extends Node
 
 const SEND_EVERY := 1.0 / 30.0
 const SEAT_REACH := 1.1
+const HOW_TO_MOVE := "Mouse to look, WASD to walk, E to sit down or climb"
 
 var flight := Flight.new()
 var hull: Hull
@@ -163,7 +164,6 @@ func _board() -> void:
 		add_child(_hud)
 		if not bot and not Args.has("shots") and not Args.has("bot") and not Args.has("motion"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_hud.notice("Mouse to look, WASD to walk, E to sit down or climb")
 		_chart = Chart.new()
 		_chart.visible = false
 		_report = Report.new()
@@ -171,8 +171,10 @@ func _board() -> void:
 		for sheet: Control in [_chart, _report]:
 			sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 			_papers.add_child(sheet)
-		if mission.on and not _under_test():
+		if mission.on and (not _under_test() or Args.has("briefing")):
 			_show_report(true)
+		else:
+			_hud.notice(HOW_TO_MOVE)
 	if Args.has("bot"):
 		bot = Bot.new()
 		bot.game = self
@@ -534,6 +536,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ENTER, KEY_KP_ENTER:
 				if _report_open and mission.step != Mission.OVER:
 					_show_report(false)
+					if not mine.seated:
+						_hud.notice(HOW_TO_MOVE)
 				elif mission.on and mission.step == Mission.OVER and Net.is_host():
 					mission.again.rpc(flight.epoch + 1)
 			KEY_F2:
@@ -594,7 +598,7 @@ func _show_report(yes: bool) -> void:
 		result.footer = "Press Enter to fly again" if Net.is_host() else "Waiting for the host to start the next flight"
 		_report.show_result(result)
 	else:
-		_report.show_briefing(mission.briefing())
+		_report.show_briefing(mission.briefing(), "Press Enter to start. Tab brings this back." if mission.step == Mission.TAKE_OFF else "Press Enter to put it away")
 
 
 ## Rumble on the ground, and the bang of touching down or crashing.
@@ -626,7 +630,13 @@ func _update_hud(mine: CrewMember) -> void:
 			_was_station = mine.station
 		if _chart.visible:
 			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
-	_hud.task(mission.objective(mine.station) if not _report_open else "")
+	var chart_open := _chart != null and _chart.visible
+	_hud.corner("F fold the chart away\nE leave seat" if chart_open and not _report_open else "")
+	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
+	if _report_open or chart_open:
+		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
+		_hud.status("")
+		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
 	elif mine.seated:
