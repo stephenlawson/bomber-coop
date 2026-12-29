@@ -147,8 +147,7 @@ static func _in_the_air() -> FlightState:
 
 func _on_started() -> void:
 	if Net.is_host():
-		# Only the B-29 has a bombardier.
-		if _wants_mission and hull.stations.has("bombardier"):
+		if _wants_mission and hull.title == "b29":
 			mission.begin(true)
 			flight.begin(Mission.start_state())
 		roster = {Net.my_id(): _my_name}
@@ -466,20 +465,32 @@ func _read_controls(mine: CrewMember) -> void:
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
 
 
-## The closest seat within reach, or an empty name.
+## The closest seat within reach, or an empty name. In a crowded cabin it is the
+## one closest to the middle of your view.
 func near_seat(mine: CrewMember) -> String:
 	var best := ""
-	var closest := SEAT_REACH
+	var closest := INF
 	var at := mine.shown_position()
 	for station: String in hull.stations:
 		var seat: Vector3 = hull.stations[station].seat
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
 		if mine.crawling != hull.is_crawl(seat):
 			continue      # on the other side of a wall
-		if away < closest:
-			closest = away
-			best = station
+		if away < SEAT_REACH:
+			if hull.crowded:
+				away = _off_center(mine, hull.stations[station].get("spot", seat + Vector3(0, 0.8, 0)))
+			if away < closest:
+				closest = away
+				best = station
+	var passage := near_passage(mine)
+	if hull.crowded and not passage.is_empty() and _off_center(mine, passage.near) < closest:
+		return ""
 	return best
+
+
+func _off_center(mine: CrewMember, spot: Vector3) -> float:
+	var eyes := mine.eye_transform()
+	return (-eyes.basis.z).angle_to(spot - eyes.origin)
 
 
 func near_passage(mine: CrewMember) -> Dictionary:
@@ -526,7 +537,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					use_passage(mine)
 			KEY_F:
-				if mine.station == "bombardier":
+				if mine.station == "bombardier" and hull.title == "b29":
 					sight.set_open(not sight.open)
 				elif mine.station == "navigator":
 					_chart.visible = not _chart.visible

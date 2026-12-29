@@ -121,7 +121,7 @@ def problems(name, r, plane):
     need(r["outside_frames"] == 0, f"{r['outside_frames']} frames with someone outside the hull")
     need(r["below_floor"] < 0.05, f"someone sank {r['below_floor']:.2f} m into the floor")
     need(r["plane"] == plane, f"is in a {r['plane']}, not a {plane}")
-    need(plane == "b17" or r["crawled_s"] > 3, f"only saw {r['crawled_s']:.1f} s of crawling")
+    need(r["crawled_s"] > 3, f"only saw {r['crawled_s']:.1f} s of crawling")
     need(r["walked_m"] > 20, f"others only walked {r['walked_m']:.0f} m")
     # Walking speed is 1.7 m/s. Anything well above that is a visible skip.
     need(r["walk_speed_p99"] < 2.1, f"walkers skip, 99th percentile {r['walk_speed_p99']:.1f} m/s")

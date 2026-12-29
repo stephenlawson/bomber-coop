@@ -3,9 +3,16 @@ shader_type spatial;
 render_mode cull_disabled, blend_mix, shadows_disabled, depth_draw_never;
 
 uniform sampler2D glass_map : filter_linear_mipmap, repeat_enable;
+uniform vec2 bare = vec2(0.0);       // no panes from here to here along the plane
+
+varying float along;
+
+void vertex() {
+	along = VERTEX.z;
+}
 
 void fragment() {
-	if (texture(glass_map, UV).r < 0.5) {
+	if (texture(glass_map, UV).r < 0.5 || along > bare.x && along < bare.y) {
 		discard;
 	}
 	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);

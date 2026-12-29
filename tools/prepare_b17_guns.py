@@ -20,7 +20,8 @@ def wanted(title, node, look, corners):
     if title == "top_turret":
         # The column stands in the cockpit, and the gear ring was never outside.
         gears = look in ("ink", "black", "steel", "rim") and high < 0.90 and min(math.hypot(p[0], p[2]) for p in corners) > 0.55
-        return node != "Column" and low > 0.78 and not gears
+        lid = node == "Crown" and low > 1.28 and all(math.hypot(p[0], p[2]) < 0.235 for p in corners)
+        return node != "Column" and low > 0.78 and not gears and not lid      # the gunner looks out through the top
     if title == "B17-nose":
         return node != "Deck"              # the plane has a floor, cut to its own shape
     if title == "B17-tail" and node == "Guns":
@@ -28,14 +29,20 @@ def wanted(title, node, look, corners):
     return True
 
 
-def convert(path, ours):
+def convert(path, ours, guns=None):
+    """guns: True for only the guns, which swing by themselves, and False for the rest."""
     shapes = {}
     for node, look, points, normals, uvs, index in Glb(path).parts(lambda p, w: p):
+        if guns is not None and guns != (node == "Guns"):
+            continue
         shapes.setdefault("prop_" + look, Shape()).add(points, normals, [(0.0, 0.0)] * len(points), index,
                                                        lambda t: wanted(path.stem, node, look, t))
     write_glb(MODELS / f"prop_{ours}.glb", {k: s for k, s in shapes.items() if s.index})
 
 
 if __name__ == "__main__":
-    for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-nose", "b17_nose"), ("B17-tail", "b17_tail")):
-        convert(next(Path(sys.argv[1]).rglob(title + ".glb")), ours)
+    find = lambda title: next(Path(sys.argv[1]).rglob(title + ".glb"))
+    convert(find("B17-nose"), "b17_nose")
+    for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-tail", "b17_tail")):
+        convert(find(title), ours, False)
+        convert(find(title), ours + "_guns", True)

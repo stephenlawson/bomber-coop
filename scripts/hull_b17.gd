@@ -1,7 +1,9 @@
 class_name HullB17
 extends Hull
-## The B-17. Not the plane in use now, but it still flies: start the game with
-## --plane=b17.
+## The B-17G. One cabin from the cockpit to the waist, with a hatch down to the
+## nose and a crawlway back to the tail. Each gunner sits in their own turret, so
+## the eyes, the sight and the guns all turn together. b17_guns.gd builds the
+## turrets. Start the game with --plane=b17.
 
 const FLOOR := -0.75
 const DECK := 0.05             # raised cockpit floor
@@ -18,12 +20,26 @@ const SPAWN := Vector3(0.0, FLOOR + 0.05, -1.7)
 const PILOT_SEAT := Vector3(-0.44, DECK, -8.60)
 const COPILOT_SEAT := Vector3(0.44, DECK, -8.60)
 const SEAT_EXIT := Vector3(0.0, DECK + 0.05, -8.17)
-const WINDOW := Vector4(1.77, 0.425, 0.86, 0.70)    # middle along, middle up, long, tall
-const WAIST_GUN := Vector3(0.70, 0.30, 1.78)
+const WINDOW := Vector4(1.77, 0.425, 0.94, 0.78)    # middle along, middle up, long, tall
+const WINDOW_BEND := 7.0       # how square its corners are
+const WAIST_GUN := Vector3(0.84, 0.425, 1.77)    # where the right one turns
+const NOSE_FLOOR := -0.46
+const TAIL_WALL := 9.45        # the tail gunner's room is behind this
+const TAIL_END := 9.98         # as far back as you can crawl
+const TAIL_SIGHT := Vector3(0.0, 0.72, 10.78)    # the gunner's head swings around this
+const HATCH := Vector3(0.0, DECK, -7.97)         # down to the nose
+const TOP_GUNS := Vector3(0.0, 2.126, -7.38)     # where the turrets' guns tilt
+const CHIN_GUNS := Vector3(0.0, -1.10, -10.52)
+const TAIL_GUNS := Vector3(0.0, -0.03, 11.11)
+const TOP_EYE := Vector3(0.0, 0.149, 0.30)       # from there to the gunner's eye
+const BALL_EYE := Vector3(0.0, 0.0, 0.10)
+const BOMBARDIER := Vector3(0.16, 0.42, -10.92)    # between the glass and the bombsight
+const HOLE := 0.60             # half the width of the top turret's opening in the roof
 
 var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
 var _controls: Dictionary = {}     # wheels and throttles
 var _horizons: Array[MeshInstance3D] = []
+var _step: Node3D              # the top gunner stands on it
 var _engine_health := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 
 
@@ -32,11 +48,82 @@ func _init() -> void:
 	shape_file = "hull_shape"
 	spawn = SPAWN
 	lowest = FLOOR
-	path = [{"at": Vector3(0, FLOOR, 3.3)}, {"at": Vector3(0, DECK, -7.45)}]
-	hit_boxes = [{"part": "body", "box": AABB(Vector3(-1.1, -1.2, -11.8), Vector3(2.2, 2.4, 22.0))},
-		{"part": "wing", "box": AABB(Vector3(-17.0, -0.4, -7.5), Vector3(34.0, 0.6, 3.6))}]
+	crowded = true
+	stations = {
+		"pilot": {"label": "pilot", "seat": PILOT_SEAT, "exit": SEAT_EXIT},
+		"bombardier": {"label": "bombardier", "seat": Vector3(0.30, -0.70, -10.74), "exit": Vector3(0.0, NOSE_FLOOR + 0.03, -10.45),
+			"low": true, "turns": 1.15, "up": 0.26, "down": -0.78, "round": true, "turrets": ["chin"]},
+		"top": {"label": "top gunner", "seat": TOP_GUNS + Vector3(0, TOP_EYE.y - CrewMember.EYE, 0), "exit": Vector3(0.0, _ramp(-6.95) + 0.05, -6.95),
+			"turns": INF, "up": 1.35, "down": 0.0, "swivel": true, "stand": true, "spot": TOP_GUNS, "turrets": ["top"]},
+		"ball": {"label": "ball turret gunner", "seat": B17Guns.BALL - Vector3(0, 0.90, 0), "exit": Vector3(0.0, FLOOR + 0.03, 0.62),
+			"face": PI, "turns": INF, "up": 0.0, "down": -1.45, "swivel": true, "hidden": true, "spot": Vector3(0, FLOOR, B17Guns.BALL.z), "turrets": ["ball"]},
+		"tail": {"label": "tail gunner", "seat": TAIL_SIGHT - Vector3(0, EYE_SEATED, 0.28), "exit": Vector3(0.0, _crawlway(9.6) + 0.03, 9.6),
+			"face": PI, "turns": 0.50, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"]},
+	}
+	turrets = {
+		"chin": {"at": CHIN_GUNS, "rest": 0.0, "up": false, "long": 1.12, "apart": B17Guns.CHIN_GUNS * 2.0, "turns": 1.5, "tilts": 0.26, "dips": 0.80},
+		"top": {"at": TOP_GUNS, "rest": 0.0, "up": true, "long": 1.07, "apart": 0.436},
+		"ball": {"at": B17Guns.BALL, "rest": PI, "up": false, "long": 1.22, "apart": 0.722},
+		"tail": {"at": TAIL_GUNS, "rest": PI, "up": true, "long": 0.74, "apart": B17Guns.TAIL_GUNS * 2.0, "turns": 0.50, "tilts": 0.45},
+	}
+	for side: float in [-1.0, 1.0]:
+		var station := "left" if side < 0.0 else "right"
+		stations[station] = {"label": station + " waist gunner", "seat": Vector3(0.31 * side, FLOOR, WAIST_GUN.z), "exit": Vector3(0.0, FLOOR + 0.03, WAIST_GUN.z),
+			"face": -PI * 0.5 * side, "turns": 0.92, "up": 0.45, "down": -0.68, "round": true, "stand": true, "stops": true,
+			"spot": WAIST_GUN * Vector3(side, 1, 1), "turrets": [station + "_gun"]}
+		turrets[station + "_gun"] = {"at": WAIST_GUN * Vector3(side, 1, 1), "rest": -PI * 0.5 * side, "up": true, "long": 1.02, "apart": 0.0,
+			"turns": 1.2, "tilts": 1.0, "hand": true}
+	hit_boxes = [
+		{"part": "body", "box": AABB(Vector3(-0.70, -0.30, -12.1), Vector3(1.40, 1.15, 0.7))},          # glass nose
+		{"part": "body", "box": AABB(Vector3(-1.05, -0.25, -11.4), Vector3(2.10, 1.50, 1.5))},
+		{"part": "body", "box": AABB(Vector3(-0.50, -0.60, -11.4), Vector3(1.00, 0.40, 1.5))},
+		{"part": "body", "box": AABB(Vector3(-0.45, -1.43, -10.4), Vector3(0.90, 0.85, 0.5))},          # behind the chin turret
+		{"part": "body", "box": AABB(Vector3(-1.30, -1.42, -9.9), Vector3(2.60, 3.14, 7.4))},
+		{"part": "body", "box": AABB(Vector3(-1.25, -1.22, -2.5), Vector3(2.50, 2.72, 1.6))},
+		{"part": "body", "box": AABB(Vector3(-1.18, -1.05, -0.9), Vector3(2.36, 2.40, 2.1))},
+		{"part": "body", "box": AABB(Vector3(-1.02, -1.02, 1.2), Vector3(2.04, 2.20, 4.8))},
+		{"part": "body", "box": AABB(Vector3(-0.70, -0.70, 6.0), Vector3(1.40, 1.70, 5.1))},
+		{"part": "wing", "box": AABB(Vector3(-9.0, -0.55, -7.3), Vector3(18.0, 0.80, 5.4))},
+		{"part": "wing", "box": AABB(Vector3(-17.2, -0.20, -6.0), Vector3(8.2, 0.45, 3.6))},
+		{"part": "wing", "box": AABB(Vector3(9.0, -0.20, -6.0), Vector3(8.2, 0.45, 3.6))},
+		{"part": "tail", "box": AABB(Vector3(-0.10, 1.0, 4.5), Vector3(0.20, 1.2, 6.1))},
+		{"part": "tail", "box": AABB(Vector3(-0.10, 2.2, 7.0), Vector3(0.20, 3.2, 3.6))},
+		{"part": "tail", "box": AABB(Vector3(-7.1, 0.25, 6.8), Vector3(14.2, 0.32, 2.8))},
+	]
 	_engine_boxes(Vector3(1.4, 1.4, 3.6))
-	stations = {"pilot": {"label": "pilot", "seat": PILOT_SEAT, "exit": SEAT_EXIT}}
+	for hub: Array in shape().engines:       # and the propellers
+		keep_off.append(AABB(Vector3(hub[0] - 1.8, hub[1] - 1.8, hub[2] + 0.20), Vector3(3.6, 3.6, 0.2)))
+	var back := Vector3(0.0, FLOOR, 3.62)
+	passages = [
+		{"near": HATCH, "to": Vector3(0.0, NOSE_FLOOR + 0.03, -10.38), "face": 0.0, "label": "Climb down to the nose"},
+		{"near": back, "to": Vector3(0.0, _crawlway(4.62) + 0.03, 4.62), "face": PI, "label": "Crawl to the tail"},
+	]
+	path = [
+		{"at": back, "use": true}, {"at": Vector3(0, 0, 9.6), "turn": true}, {"at": back}, {"at": HATCH, "use": true},
+		{"at": Vector3(0, 0, -10.8), "turn": true}, {"at": HATCH},
+	]
+
+
+## How high the steps up to the cockpit are here.
+static func _ramp(z: float) -> float:
+	return lerpf(FLOOR, DECK, clampf((RAMP_BACK - z) / (RAMP_BACK - RAMP_FRONT), 0.0, 1.0))
+
+
+## The plank to the tail climbs, because the belly does.
+static func _crawlway(z: float) -> float:
+	return lerpf(-0.70, -0.40, (z - FLOOR_BACK) / (TAIL_WALL - FLOOR_BACK))
+
+
+func is_crawl(at: Vector3) -> bool:
+	return at.z > FLOOR_BACK + 0.12 or at.z < -9.70
+
+
+func crawl_end(at: Vector3) -> Vector3:
+	if at.z > -10.10 and at.z < -9.0:
+		return HATCH + Vector3(0, 0.03, 0)
+	if at.z > 0.0 and at.z < FLOOR_BACK + 0.38:
+		return passages[1].near + Vector3(0, 0.03, 0)
+	return Vector3.INF
 
 
 func _ready() -> void:
@@ -49,12 +136,12 @@ func _ready() -> void:
 	_add_floor()
 	for z: float in [COCKPIT_WALL, RADIO_WALL, WAIST_WALL]:
 		_add_bulkhead(z, FLOOR)
-	_add_bulkhead(FLOOR_BACK + 0.02, FLOOR, false)
 	_add_bulkhead(COCKPIT_FRONT - 0.45, FLOOR, false)
 	_add_cockpit()
 	_add_bomb_bay()
 	_add_radio_room()
 	_add_waist()
+	_add_crawlway()
 	_add_details()
 	var guns := B17Guns.new(self)
 	add_child(guns)
@@ -71,21 +158,49 @@ func _add_airframe() -> void:
 	for part: MeshInstance3D in plane.find_children("*", "MeshInstance3D", true, false):
 		part.layers = OUTSIDE_LAYER
 		var look := part.mesh.surface_get_material(0).resource_name
+		if look in ["b17_tail", "b17_fin"]:
+			part.set_surface_override_material(0, _stop_at_skin(look))
 		var glass_map := Models.texture(look + "_glass")
 		if glass_map == null:
 			continue
 		var panes := ShaderMaterial.new()
 		panes.shader = preload("res://shaders/glass.gdshader")
 		panes.set_shader_parameter("glass_map", glass_map)
+		panes.set_shader_parameter("bare", Vector2(1.0, 2.6))      # the guns stick out of the waist windows
 		_second_look(part, panes, OUTSIDE_LAYER).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if look == "b17_hull":
 			var inside := Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58)
 			inside.shader = preload("res://shaders/hull_inside.gdshader")
 			inside.set_shader_parameter("glass_map", glass_map)
 			_second_look(part, inside, 1)
+			var window := Vector4(WINDOW.x, WINDOW.y, WINDOW.z * 0.5, WINDOW.w * 0.5)
+			var under_turret := Vector3(TOP_GUNS.z, HOLE, 1.0)
+			for skin_paint: ShaderMaterial in [inside, part.get_surface_override_material(0)]:
+				skin_paint.set_shader_parameter("roof_hole", under_turret)
+				skin_paint.set_shader_parameter("gun_window", window)
+				skin_paint.set_shader_parameter("window_bend", WINDOW_BEND)
+			_add_lining(inside, FLOOR_BACK, 9.9)
 	_close_roof()
 	for hub: Array in shape().engines:
 		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.30), 3.6)
+
+
+## The fin and tailplane run on into the body, where the crawlway is. This paint
+## leaves out what is inside.
+func _stop_at_skin(look: String) -> ShaderMaterial:
+	var rows: Array = shape().rows
+	var map := Image.create(SIDES + 1, rows.size(), false, Image.FORMAT_RGF)
+	for r in rows.size():
+		for i in SIDES + 1:
+			map.set_pixel(i, r, Color(rows[r].r[i % SIDES], rows[r].y, 0))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/airframe.gdshader")
+	for kind: String in ["color", "rough", "normal"]:
+		m.set_shader_parameter(kind + "_map", Models.texture(look + "_" + kind))
+	m.set_shader_parameter("skin_map", ImageTexture.create_from_image(map))
+	m.set_shader_parameter("skin_along", Vector2(shape().first - shape().step * 0.5, shape().step * rows.size()))
+	m.set_shader_parameter("stop_at_skin", true)
+	return m
 
 
 ## The model has a hole in the roof under the fin. This covers it from below.
@@ -117,7 +232,8 @@ func _add_ribs() -> void:
 			var a1 := a0 + TAU / SIDES
 			# Under the floor. The ball turret's ring upsets the shape there.
 			var hidden := z > RAMP_BACK and absf((a0 + a1) * 0.5) > deg_to_rad(142.0)
-			if not hidden and not is_window(z, (a0 + a1) * 0.5, 2):
+			var by_turret := absf(a0 + a1) < 1.2 and Vector2(skin(z, (a0 + a1) * 0.5).x, z - TOP_GUNS.z).length() < HOLE + 0.03
+			if not hidden and not by_turret and not is_window(z, (a0 + a1) * 0.5, 2):
 				_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
 		z += 0.70
 	# Long stringers, broken where there are windows.
@@ -150,6 +266,13 @@ func _add_floor() -> void:
 		_kit.box("alloy", Vector3(0, lerpf(FLOOR, DECK, t) - 0.03, lerpf(RAMP_BACK, RAMP_FRONT, (i + 0.5) / 4.0)),
 			Vector3(0.80, 0.05, 0.38))
 	_kit.box("alloy", Vector3(0, DECK - 0.02, (RAMP_FRONT + COCKPIT_FRONT - 0.4) * 0.5), Vector3(2.3, 0.04, RAMP_FRONT - COCKPIT_FRONT + 0.4))
+	# The hatch down to the nose.
+	_kit.box("olive", HATCH + Vector3(0, 0.006, 0), Vector3(0.54, 0.014, 0.32))
+	for side: float in [-1.0, 1.0]:
+		_kit.box("frame", HATCH + Vector3(0.285 * side, 0.010, 0), Vector3(0.035, 0.024, 0.39))
+		_kit.box("frame", HATCH + Vector3(0, 0.010, 0.18 * side), Vector3(0.605, 0.024, 0.035))
+		_kit.box("steel", HATCH + Vector3(0.16 * side, 0.016, -0.14), Vector3(0.08, 0.016, 0.05))
+	_kit.bar("steel", HATCH + Vector3(-0.07, 0.030, 0.10), HATCH + Vector3(0.07, 0.030, 0.10), 0.018, 0.016, Vector3.UP)
 
 
 ## The flight deck that ChatGPT made, prepared by tools/prepare_deck.py. Its
@@ -245,17 +368,55 @@ func _add_radio_room() -> void:
 func _add_waist() -> void:
 	for side: float in [-1.0, 1.0]:
 		# A .50 caliber gun on a post at each window.
-		var pivot := Vector3(WAIST_GUN.x * side, WAIST_GUN.y, WAIST_GUN.z)
-		var out := Vector3(side, -0.03, 0.12).normalized()
-		var foot := Vector3((_half_width(FLOOR, pivot.z) - 0.13) * side, FLOOR, pivot.z)
-		var gun := _add_waist_gun(pivot - Vector3(0, 0.50 - GUN_TILTS_AT, 0), foot)
-		gun[0].basis = Basis.looking_at(out, Vector3.UP)
-		_prop("waist_gun_belt", pivot - Vector3(0, 0.50, 0), Basis.looking_at(-out, Vector3.UP))
+		_add_window_gun("left_gun" if side < 0.0 else "right_gun", Vector3((_half_width(FLOOR, WAIST_GUN.z) - 0.13) * side, FLOOR, WAIST_GUN.z))
 		_add_window_frame(side)
 		# Spare ammunition.
 		var case_at := Vector3((minf(_half_width(FLOOR, 0.60), _half_width(FLOOR, 1.10)) - 0.15) * side, FLOOR + 0.095, 0.85)
 		_place("ammo_case", case_at)
 		_place("ammo_case", case_at + Vector3(0.01 * side, 0.19, 0.02), Basis(Vector3.UP, 0.12 * side))
+
+
+## The way back to the tail: a round door, and a plank through the empty body.
+func _add_crawlway() -> void:
+	_wall_with_hole(Vector3(0, -0.20, FLOOR_BACK + 0.02), 0.43)
+	_ring("frame", Vector3(0, -0.20, FLOOR_BACK - 0.01), 0.455, 0.030)
+	_ring("frame", Vector3(0, -0.20, FLOOR_BACK + 0.05), 0.455, 0.030)
+	_wall_with_hole(Vector3(0, 0.02, TAIL_WALL), 0.38)
+	_ring("frame", Vector3(0, 0.02, TAIL_WALL), 0.40, 0.030)
+	var rise := atan2(_crawlway(TAIL_WALL) - _crawlway(FLOOR_BACK), TAIL_WALL - FLOOR_BACK)
+	var slope := Basis(Vector3.RIGHT, -rise)
+	var z := FLOOR_BACK + 0.04
+	while z < 10.0:
+		var long := minf(0.70, 10.02 - z)
+		var at := Vector3(0, _crawlway(z + long * 0.5), z + long * 0.5)
+		_kit.box("wood", at + Vector3(0, -0.02, 0), Vector3(0.46, 0.03, long - 0.012), slope)
+		for x: float in [-0.235, 0.235]:
+			_kit.box("alloy", at + Vector3(x, -0.015, 0), Vector3(0.022, 0.055, long + 0.002), slope)
+			var low := skin(z + 0.05, PI - 0.42 * signf(x), 0.03)
+			_kit.tube("frame", Vector3(low.x, low.y, z + 0.05), Vector3(x, _crawlway(z + 0.05) - 0.03, z + 0.05), 0.012, -1.0, 8)
+		z += 0.70
+	z = FLOOR_BACK + 0.55
+	while z < 9.9:
+		for i in SIDES:
+			var a0 := i * TAU / SIDES - PI
+			var a1 := a0 + TAU / SIDES
+			_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
+		z += 0.75
+	for degrees: float in [34.0, 58.0, 82.0, 106.0, 130.0]:
+		for side: float in [-1.0, 1.0]:
+			var a := deg_to_rad(degrees * side)
+			z = FLOOR_BACK + 0.05
+			while z < 9.7:
+				_kit.bar("frame", skin(z, a, 0.028), skin(z + 0.35, a, 0.028), 0.022, 0.025, Vector3(sin(a), cos(a), 0))
+				z += 0.35
+	# The control cables and pipes that run on to the tail.
+	for run: Array in [[-24.0, "alloy", 0.004], [-20.0, "alloy", 0.004], [20.0, "alloy", 0.004], [24.0, "alloy", 0.004],
+			[70.0, "alloy", 0.014], [-70.0, "rubber", 0.012], [-75.0, "rubber", 0.009]]:
+		var a := deg_to_rad(run[0])
+		z = FLOOR_BACK
+		while z < 9.8:
+			_kit.tube(run[1], skin(z, a, 0.085), skin(z + 0.5, a, 0.085), run[2], -1.0, 8)
+			z += 0.5
 
 
 ## How wide the inside is at this height.
@@ -272,24 +433,12 @@ func _half_width(y: float, z: float) -> float:
 ## A metal frame around a waist window, following the curve of the skin.
 func _add_window_frame(side: float) -> void:
 	var points := PackedVector3Array()
-	for i in 64:
-		var a := i * TAU / 64.0
-		# A rectangle with round corners.
-		var c := cos(a)
-		var s := sin(a)
-		var along := signf(c) * pow(absf(c), 0.28) * WINDOW.z * 0.5
-		var up := signf(s) * pow(absf(s), 0.28) * WINDOW.w * 0.5
-		var y := WINDOW.y + up
-		var angle := PI * 0.5
-		var p := Vector3.ZERO
-		for k in 5:
-			p = skin(1.25, angle * side, 0.02)
-			var row: Dictionary = shape().rows[int((1.25 - shape().first) / shape().step)]
-			angle = acos(clampf((y - row.y) / Vector2(p.x, p.y - row.y).length(), -1.0, 1.0))
-		# The body gets a little narrower towards the tail.
-		p.x = skin(WINDOW.x + along, angle * side, 0.02).x
-		p.z = WINDOW.x + along
-		points.append(p)
+	for i in 96:
+		var a := i * TAU / 96.0
+		# A rectangle with round corners, exactly where the shaders cut the skin.
+		var along := signf(cos(a)) * pow(absf(cos(a)), 2.0 / WINDOW_BEND) * WINDOW.z * 0.5
+		var up := signf(sin(a)) * pow(absf(sin(a)), 2.0 / WINDOW_BEND) * WINDOW.w * 0.5
+		points.append(_beside(side, WINDOW.y + up, WINDOW.x + along, -0.012))
 	_kit.hose("frame", points, 0.024, 12, true)
 
 
@@ -318,7 +467,7 @@ func _add_details() -> void:
 
 
 func _lamps() -> Array[float]:
-	return [-4.72, -1.25, 3.10]
+	return [-4.72, -1.25, 3.10, 5.60, 8.30]
 
 
 func _add_lights() -> void:
@@ -385,10 +534,47 @@ func _add_solids() -> void:
 	_solid(body, Vector3(-0.83, -0.10, -2.40), Vector3(0.60, 1.6, 1.4))               # radio desk
 	_solid(body, Vector3(0.56, FLOOR + 0.10, -1.35), Vector3(0.27, 0.20, 0.48))
 	_solid(body, Vector3(-0.55, FLOOR + 0.16, 3.45), Vector3(0.30, 0.32, 0.60))
-	_solid(body, Vector3(0, 0.8, FLOOR_BACK + 0.25), Vector3(2.6, 4.0, 0.5))
+	_solid(body, Vector3(0, 0.8, FLOOR_BACK + 0.02), Vector3(2.6, 4.0, 0.10))
+	# The crawlway to the tail.
+	var long := TAIL_END + 0.4 - FLOOR_BACK
+	var halfway := FLOOR_BACK + long * 0.5
+	var climb := atan2(_crawlway(TAIL_WALL) - _crawlway(FLOOR_BACK), TAIL_WALL - FLOOR_BACK)
+	_solid(body, Vector3(0, _crawlway(halfway) - 0.10, halfway), Vector3(1.0, 0.20, long + 0.1), Basis(Vector3.RIGHT, -climb))
+	for side: float in [-1.0, 1.0]:
+		_solid(body, Vector3(0.50 * side, 0.1, halfway), Vector3(0.44, 2.6, long))
+	_solid(body, Vector3(0, 0.1, TAIL_END + 0.25), Vector3(3.0, 2.6, 0.5))
+	# The nose, with room to crawl between the table and the bombardier's seat.
+	_solid(body, Vector3(0, NOSE_FLOOR - 0.25, -10.6), Vector3(2.0, 0.5, 2.0))
+	for side: float in [-1.0, 1.0]:
+		_solid(body, Vector3(0.58 * side, 0.1, -10.6), Vector3(0.60, 1.6, 2.0))
+	_solid(body, Vector3(0, 0.1, -11.35), Vector3(2.0, 1.6, 0.3))
 	_solid(body, Vector3(0, 0.8, COCKPIT_FRONT - 0.25), Vector3(2.6, 4.0, 0.5))
 	_solid(body, Vector3(0, 0.5, -9.17), Vector3(0.28, 0.9, 0.36))
 
 
 func is_outside(at: Vector3) -> bool:
-	return absf(at.x) > 1.0 or at.z < -9.3 or at.z > 4.2 or at.y > 0.6
+	if at.z > FLOOR_BACK + 0.1:
+		return absf(at.x) > 0.35 or at.z > 10.9 or at.y > 0.3 or at.y < _crawlway(at.z) - 0.6
+	if at.z < -9.6:
+		return absf(at.x) > 0.5 or at.z < -11.2 or at.y > 0.3 or at.y < NOSE_FLOOR - 0.2
+	return absf(at.x) > 1.0 or at.y > 0.6 or at.y < FLOOR - 0.2
+
+
+## The eyes, sights and guns of a turret all turn together.
+func eye(station: String, look: Vector2) -> Vector3:
+	var turn := Basis.from_euler(Vector3(look.y, look.x, 0))
+	match station:
+		"bombardier": return BOMBARDIER
+		"top": return TOP_GUNS + turn * TOP_EYE
+		"ball": return B17Guns.BALL + turn * BALL_EYE
+		"tail": return TAIL_SIGHT + turn * Vector3(0, 0, 0.25)
+	return super(station, look)
+
+
+func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my_station: String, delta: float) -> void:
+	super(looks, points, aims, my_station, delta)
+	if _pivots.is_empty():
+		return
+	_step.visible = looks.has("top")
+	# The tail guns' other half, inside with the gunner.
+	_pivots.tail.inside.basis = Basis.from_euler(Vector3(_aimed("tail").y, _aimed("tail").x, 0))

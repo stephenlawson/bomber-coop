@@ -5,12 +5,16 @@ extends Node3D
 
 const ARM_DROP := 0.66      # the model stands with its arms out; this lowers them
 const SEAT_LIFT := -0.27
+const LEG := 0.43           # from the hip to the knee, and from there to the foot
 
 var title := ""
 var aiming := false     # hands up on a gunsight
 var holding := false    # hands on a gun at the window, which is higher
 
 var cramped := false    # legs stretched out, where the seat is close to the floor
+var standing := false   # at a gun, on their feet
+var low := false        # on a low seat, feet forward
+var stoop := 0.0        # how far they bend their knees to look along it
 
 var _body: Node3D
 var _bones: Skeleton3D
@@ -69,6 +73,8 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_body.position += Basis(Vector3.UP, body) * Vector3(0, 0, 0.20)      # leaning back from the sight
 	var glance := clampf(angle_difference(body, yaw), -1.3, 1.3)
 	_head.rotation = Vector3(clampf(pitch, -0.6, 0.6), glance, 0)
+	if standing:
+		_body.position.y = -stoop
 	if crawl:
 		# On elbows and knees: tipped forward, with the head at the eyes.
 		_body.rotation = Vector3(-1.32, body, 0)
@@ -92,12 +98,20 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			if aiming:
 				arm = 1.02
 				elbow = 0.62
+			if low:
+				hip = 1.75
+				knee = -1.50
 			if cramped:
 				hip = 2.38
 				knee = -1.16
 			if holding:
 				arm = 1.22
 				elbow = 0.72
+		if standing:
+			hip = acos(clampf(1.0 - stoop / (LEG * 2.0), 0.0, 1.0)) + 0.08 * side
+			knee = -hip * 2.0
+			arm = 1.22 if holding else 1.02
+			elbow = 0.72 if holding else 0.62
 		if crawl:
 			hip = 0.55 + swing * 0.5 * _pace
 			knee = -1.0
@@ -107,6 +121,6 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_turn("knee_" + key, Basis(Vector3.RIGHT, knee))
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
-		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and seated else Basis.IDENTITY
+		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and (seated or standing) else Basis.IDENTITY
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
