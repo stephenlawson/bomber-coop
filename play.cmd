@@ -11,6 +11,6 @@ if not defined EXE (
   exit /b 1
 )
 rem Always import first, or new files from an update would be missing.
-echo Getting the game ready. The first time takes a minute or two.
+echo Getting the game ready. The first time can take a minute.
 "%EXE%" --headless --path "%~dp0." --import >nul 2>&1
 start "" "%EXE%" --path "%~dp0." -- %*

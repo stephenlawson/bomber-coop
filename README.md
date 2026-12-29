@@ -37,7 +37,7 @@ The bomber, cockpit, airmen and bombs are free models by other artists, listed i
 You need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
 
 1. Clone this repo.
-2. On Windows, double-click `play.cmd`. The first start takes a minute or two, later ones a few seconds. Or open the folder in Godot and press F5.
+2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.
 3. One person picks **Host a flight**. The others type the host's address and pick **Join a flight**.
 
 To try it alone, double-click `play.cmd` twice, host in one window, and join `127.0.0.1` in the other.
