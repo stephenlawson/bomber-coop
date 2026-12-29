@@ -45,6 +45,8 @@ func _outside(hull: Hull, node: Node) -> bool:
 		return true
 	if hull.is_ancestor_of(node) and node.name.begins_with("prop_") and absf(hull.to_local((node.get_parent() as Node3D).global_position).z - 1.77) < 0.02 and hull.title == "b17":
 		return true
+	if node.get_parent().has_meta("reaches_out"):      # the guns in the nose of the B-17
+		return true
 	for model: String in ["b17", "b29"]:
 		if hull.has_node(model) and hull.get_node(model).is_ancestor_of(node):
 			return true

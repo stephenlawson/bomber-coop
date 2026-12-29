@@ -8,7 +8,7 @@ extends Node
 const LONG := 1.5      # seconds for each view
 const VIEWS := {
 	"b29": [["cabin", Vector3(0.0, 0.94, -9.3), 0.0, -0.12], ["gunners", Vector3(0.0, 0.64, 4.2), 0.0, -0.10], ["outside", Vector3(-20.0, 5.0, -20.0), -2.3, -0.12]],
-	"b17": [["cockpit", Vector3(0.0, 1.55, -7.4), 0.0, -0.15], ["waist", Vector3(0.0, 0.88, 3.8), 0.0, -0.10], ["outside", Vector3(-14.0, 3.5, -14.0), -2.3, -0.12]],
+	"b17": [["nose", Vector3(0.10, 0.45, -9.85), 0.0, -0.08], ["cockpit", Vector3(0.0, 1.55, -7.4), 0.0, -0.15], ["waist", Vector3(0.0, 0.88, 3.8), 0.0, -0.10], ["outside", Vector3(-14.0, 3.5, -14.0), -2.3, -0.12]],
 }
 
 var game: Node

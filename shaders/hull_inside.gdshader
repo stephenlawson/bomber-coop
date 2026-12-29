@@ -6,6 +6,8 @@ render_mode cull_front;
 #include "res://shaders/holes.gdshaderinc"
 
 uniform vec3 paint : source_color = vec3(0.24, 0.27, 0.17);
+uniform vec3 front_paint : source_color = vec3(0.24, 0.27, 0.17);     // the nose may have its own paint
+uniform float front_until = -100.0;
 uniform vec3 bare : source_color = vec3(0.66, 0.67, 0.65);
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float base_metal : hint_range(0.0, 1.0) = 0.15;
@@ -85,8 +87,8 @@ void fragment() {
 	float fine = three_way(local_pos + 3.7, n, 2.3);
 	float tiny = three_way(local_pos + 9.1, n, 9.0);
 	// Small chips where the fine and tiny patterns both peak, soft grime elsewhere.
-	float scratch = smoothstep(0.62, 0.74, tiny * 0.60 + fine * 0.30 + broad * 0.17) * wear;
-	vec3 color = mix(paint * mix(0.80, 1.14, broad) * mix(0.93, 1.07, tiny), bare * 0.8, scratch * 0.7);
+	float scratch = smoothstep(0.62, 0.74, tiny * 0.60 + fine * 0.30 + broad * 0.17) * (local_pos.z < front_until ? wear * 0.3 : wear);
+	vec3 color = mix((local_pos.z < front_until ? front_paint : paint) * mix(0.80, 1.14, broad) * mix(0.93, 1.07, tiny), bare * 0.8, scratch * 0.7);
 	float metal = mix(base_metal, 0.7, scratch);
 	float rough = clamp(roughness_mid + (fine - 0.5) * 0.30 - scratch * 0.12, 0.2, 0.98);
 	// Two rows of rivets beside every rib. Ribs are 0.7 m apart along the plane.
