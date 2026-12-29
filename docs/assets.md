@@ -28,6 +28,8 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/prepare_fighter.py <downloads>` | The Zero |
 | `tools/prepare_deck.py assets/incoming` | The B-17's flight deck |
 | `tools/prepare_b17_guns.py assets/incoming` | The B-17's top and ball turrets, nose room and tail position. Its other guns and nose glass are built in `scripts/b17_guns.gd` |
+| `tools/prepare_b17_tail.py` | The outlines of the B-17's tail windows, for the frames round them. Run it after `prepare_models.py` |
+| `tools/paint_b29.py` | Bare metal over the B-29's black paint. Run it after `prepare_b29.py` |
 | `tools/prepare_scenery.py assets/incoming` | Trucks, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 

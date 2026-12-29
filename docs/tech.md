@@ -79,6 +79,8 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - Guns marked `loose` (the B-17's side guns) have no cutoff. Their rounds are checked against the plane's real model (`own_hit`), and the gunner's PC reports hits to the host. AI gunners hold their fire there.
 - Smoke, tracers and flak are drawn outside the hull only: `shaders/outside_only.gdshaderinc` drops every pixel inside the skin, whose shape `hull.gd` hands to the shaders at the start.
 - Every turret knows which directions point at its own plane or a gunner's dome, and rides over them (`keep_clear` in `scripts/hull.gd`).
+- The B-17's tail sight follows photographs of the early tail: a flat ring on a fork outside the rear window, with a rod out to a pin. It turns with the guns, and the gunner's eyes always stay in line with the ring and the pin (`eye` in `scripts/hull_b17.gd`). The room round the gunner is `scripts/b17_tail_room.gd`.
+- Holes in the fuselage are real (`scripts/bullet_holes.gd`): the skin's shaders leave out every pixel inside one, so you can see and be seen through it. Up to 128 at once, looked up through a coarse grid, so each pixel tests only a few. The sun gets a beam and a bright spot through each hole it can reach. Beams are worked out again a few per frame as the sun moves. Hits on the wings and tail stay flat marks. Friends who join later get the host's holes.
 - A side gunner's eyes move with the gun, so the ring sight always lines up (`eye` in `scripts/hull_b29.gd`).
 - Bullets and fighters are measured from the bomber, not from the map, so distance flown does not matter.
 
@@ -153,6 +155,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - `--foes=1.5` sends more fighters in tests, like the start screen's "many". `--damaged=left wing,right wing,tail,left fuel,right fuel,left leak,right leak` starts with a broken plane (all 0 to 1). `--no-marks` hides the fighter markers.
 - `--keys=turrets --ai` checks the B-29's turret sharing, and `--plane=b17 --keys=own` that the side guns can hit their own plane. `--bot=top --pick=2` holds one turret, and `--flak-near="x,y,z"` puts bursts in the `--shots` pictures.
 - `--solo --bot=stand --stand=x,y,z,turn,tilt --snap=file.jpg --at=3` shows what a player standing there sees, names included. `--bot=tail --face=turn,tilt` holds a gunner's view still.
+- `godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48]` measures the frame rate from three spots, with that many bullet holes.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
 Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.

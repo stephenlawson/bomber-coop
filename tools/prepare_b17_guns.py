@@ -24,8 +24,11 @@ def wanted(title, node, look, corners):
         return node != "Column" and low > 0.78 and not gears and not lid      # the gunner looks out through the top
     if title == "B17-nose":
         return node != "Deck"              # the plane has a floor, cut to its own shape
+    if title == "B17-tail" and node == "Armor":
+        return False                       # it would stand outside; b17_tail_room.gd makes the plate
     if title == "B17-tail" and node == "Guns":
-        return max(p[2] for p in corners) < BARREL_ENDS
+        x = [p[0] for p in corners]      # it has a second gunsight, which the game puts outside the window
+        return max(p[2] for p in corners) < BARREL_ENDS and not (high > 0.875 and min(x) > -0.16 and max(x) < 0.16)
     return True
 
 

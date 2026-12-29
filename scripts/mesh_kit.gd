@@ -23,6 +23,12 @@ func _tool(key: String) -> SurfaceTool:
 
 
 func add(key: String, mesh: Mesh, place: Transform3D) -> void:
+	# Shapes with and without shared corners don't mix: the ones without would vanish.
+	if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_array_index_len(0) == 0:
+		var st := SurfaceTool.new()
+		st.create_from(mesh, 0)
+		st.index()
+		mesh = st.commit()
 	_tool(key).append_from(mesh, 0, place)
 
 

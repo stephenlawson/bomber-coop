@@ -34,6 +34,8 @@ To play together, see [how to host and join](https://github.com/stephenlawson/bo
 
 ![The tail gunner's view](docs/images/tail_gunner.jpg)
 
+![The B-17's tail gunner, looking along the ring and pin](docs/images/b17_tail_gunner.jpg)
+
 ![The tail from outside](docs/images/tail.jpg)
 
 ![Gunners' cabin](docs/images/gunners.jpg)

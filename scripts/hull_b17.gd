@@ -26,7 +26,9 @@ const WAIST_GUN := Vector3(0.95, 0.425, 1.77)    # where the right one turns
 const NOSE_FLOOR := -0.46
 const TAIL_WALL := 9.45        # the tail gunner's room is behind this
 const TAIL_END := 9.98         # as far back as you can crawl
-const TAIL_SIGHT := Vector3(0.0, 0.595, 10.885)   # the middle of the rear window; the gunner looks through it from any side
+const TAIL_SIGHT := Vector3(0.0, 0.535, 10.985)   # where the tail gunner's sight hinges, outside the rear window
+const TAIL_RING := 0.056       # the middle of its ring is this far above
+const TAIL_EYE := 0.52         # and the gunner's eyes this far in front of that
 const CHEEK_GUN := Vector3(0.955, 0.285, -11.23)  # where the right one comes out of its window
 const HATCH := Vector3(0.0, DECK, -7.97)         # down to the nose
 const TOP_GUNS := Vector3(0.0, 2.126, -7.38)     # where the turrets' guns tilt
@@ -73,7 +75,7 @@ func _init() -> void:
 		"ball": {"label": "ball turret gunner", "seat": B17Guns.BALL - Vector3(0, 0.90, 0), "exit": Vector3(0.0, FLOOR + 0.03, 0.62),
 			"face": PI, "turns": INF, "up": 0.0, "down": -1.45, "swivel": true, "hidden": true, "spot": Vector3(0, FLOOR, B17Guns.BALL.z), "turrets": ["ball"]},
 		"tail": {"label": "tail gunner", "seat": Vector3(0.0, -0.70, 10.50), "exit": Vector3(0.0, _crawlway(9.6) + 0.03, 9.6),
-			"face": PI, "turns": 0.50, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"], "by_eye": true, "around": TAIL_SIGHT, "behind": Vector3(0, 0, 0.36)},
+			"face": PI, "turns": 0.50, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"], "by_eye": true, "around": TAIL_SIGHT, "behind": Vector3(0, TAIL_RING, TAIL_EYE)},
 	}
 	turrets = {
 		"chin": {"at": CHIN_GUNS, "rest": 0.0, "up": false, "long": 1.12, "apart": B17Guns.CHIN_GUNS * 2.0, "turns": 1.5, "tilts": 0.26, "dips": 0.80},
@@ -246,7 +248,9 @@ func _stop_at_skin(look: String) -> ShaderMaterial:
 ## as far as the waist goes, from below.
 func _close_roof() -> void:
 	_cover_slot(1.6, FLOOR_BACK + 0.1, 25, 0.012, false)
-	_cover_slot(1.6, 10.5, 30, 0.022, true)
+	_cover_slot(1.6, 10.0, 30, 0.022, true)
+	_cover_slot(10.0, 10.62, 10, 0.022, true)      # narrower between the tail gunner's windows
+	_cover_slot(9.8, 10.62, 10, 0.026, false)
 
 
 func _cover_slot(from: float, to: float, wide: int, inset: float, outside: bool) -> void:
@@ -565,7 +569,7 @@ func _add_lights() -> void:
 		lamp.light_energy = 0.30
 		lamp.omni_range = 3.4
 		lamp.omni_attenuation = 1.4
-		lamp.light_cull_mask = 1    # the outer skin is on layer 2
+		lamp.light_cull_mask = 1 | SHADED_LAYER    # the outer skin is on layer 2
 		add_child(lamp)
 	# The cockpit windows let in light from the whole sky, not just the sun.
 	var sky := OmniLight3D.new()
@@ -574,7 +578,7 @@ func _add_lights() -> void:
 	sky.light_energy = 0.5
 	sky.light_specular = 0.2
 	sky.omni_range = 3.0
-	sky.light_cull_mask = 1
+	sky.light_cull_mask = 1 | SHADED_LAYER
 	add_child(sky)
 	# Inside the hull there is no open sky overhead, so replace the outdoor
 	# ambient light with a dim one.
@@ -654,7 +658,9 @@ func eye(station: String, look: Vector2) -> Vector3:
 		"bombardier": return BOMBARDIER
 		"top": return TOP_GUNS + turn * TOP_EYE
 		"ball": return B17Guns.BALL + turn * BALL_EYE
-		"tail": return TAIL_SIGHT + turn * Vector3(0, 0, 0.25)
+		"tail":      # always in line with the ring and the pin, closer to them when far to a side: it is narrow there
+			var across := pow(TAIL_EYE * absf(turn.z.x) / 0.150, 4.0) + pow(TAIL_EYE * absf(turn.z.y) / 0.185, 4.0)
+			return TAIL_SIGHT + turn * Vector3(0, TAIL_RING, TAIL_EYE / pow(1.0 + across, 0.25))
 	return super(station, look)
 
 
@@ -663,5 +669,9 @@ func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my
 	if _pivots.is_empty():
 		return
 	_step.visible = looks.has("top")
+	# Its sight is linked to the guns and hinges on the skin outside.
+	var look: Vector2 = looks.get("tail", Vector2(PI, 0.0))
+	_sights.tail.node.transform = Transform3D(Basis.from_euler(Vector3(look.y, look.x, 0)), TAIL_SIGHT)
+	_sights.tail.fork.rotation.y = look.x
 	# The tail guns' other half, inside with the gunner.
 	_pivots.tail.inside.basis = Basis.from_euler(Vector3(_aimed("tail").y, _aimed("tail").x, 0))

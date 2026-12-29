@@ -75,6 +75,7 @@ func _make_sky() -> void:
 	_sun.light_volumetric_fog_energy = 1.4
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
+	_sun.light_cull_mask &= ~Hull.SHADED_LAYER
 	_sun.shadow_normal_bias = 0.8
 	_sun.directional_shadow_max_distance = 45.0
 	_sun.directional_shadow_split_1 = 0.10

@@ -492,7 +492,7 @@ func _add_tail() -> void:
 		_outer.ball("rubber", HullB17.TAIL_GUNS + Vector3(TAIL_GUNS * side, 0, 0.0), Vector3(0.10, 0.14, 0.10))
 	_add_barrels("tail", 0.03)
 	_add_ring_sight()
-	_add_tail_window()
+	B17TailRoom.new(_hull, _inner).build()
 	# The gunner's room. The back halves of the guns swing in their cradle.
 	_hull._prop("b17_tail", TAIL_ROOM, Basis.IDENTITY, TAIL_SIZE)
 	var hinge := TAIL_ROOM + Vector3(0, 0.745, 0.88) * TAIL_SIZE
@@ -505,48 +505,51 @@ func _add_tail() -> void:
 	_hull._pivots.tail.inside = inside
 
 
-## A wire ring and a bead just outside the rear window. They move with the guns,
-## which sit too low to look along.
+## The tail sight, after photographs: a flat ring on a fork on the skin outside,
+## and a rod out to a pin. Links turn it with the guns, which sit too low to look along.
 func _add_ring_sight() -> void:
-	_hull._add_sight("tail", 0.62, 0.36)
+	const RING := 0.048
+	const PIN := -0.27              # how far behind the plane the pin stands
+	const UP := HullB17.TAIL_RING
+	_hull._add_sight("tail", 0.62, HullB17.TAIL_EYE)
 	_hull._sights.tail.glass.free()
 	var node: Node3D = _hull._sights.tail.node
 	var glass := Node3D.new()        # what only the gunner sees: nothing here
 	node.add_child(glass)
 	_hull._sights.tail.glass = glass
 	var kit := MeshKit.new()
-	kit.material("wire", Materials.painted(Color(0.035, 0.035, 0.036), 0.0, 0.3, 0.5))
-	const OUT := -0.10
-	for r: float in [0.012, 0.030, 0.050]:
-		var ring := PackedVector3Array()
-		for i in 48:
-			var a := i * TAU / 48.0
-			ring.append(Vector3(cos(a) * r, sin(a) * r, OUT))
-		kit.hose("wire", ring, 0.0013 if r < 0.05 else 0.0021, 8, true)
+	kit.material("black", Materials.painted(Color(0.035, 0.036, 0.038), 0.10, 0.35, 0.50))
+	kit.material("wire", Materials.painted(Color(0.035, 0.036, 0.038), 0.0, 0.3, 0.55))
+	for i in 48:
+		var a := i * TAU / 48.0
+		var b := (i + 1) * TAU / 48.0
+		var out := Vector3(cos((a + b) * 0.5), sin((a + b) * 0.5), 0)
+		kit.bar("black", Vector3(cos(a) * RING, UP + sin(a) * RING, 0), Vector3(cos(b) * RING, UP + sin(b) * RING, 0), 0.013, 0.0028, out)
+	var hub := PackedVector3Array()
+	for i in 24:
+		hub.append(Vector3(cos(i * TAU / 24.0) * 0.0085, UP + sin(i * TAU / 24.0) * 0.0085, 0))
+	kit.hose("wire", hub, 0.0016, 8, true)
 	for i in 4:
 		var way := Vector3(cos(i * PI * 0.5), sin(i * PI * 0.5), 0)
-		kit.tube("wire", way * 0.012 + Vector3(0, 0, OUT), way * 0.050 + Vector3(0, 0, OUT), 0.0012, -1.0, 8)
-	kit.tube("wire", Vector3(0, -0.050, OUT), Vector3(0, -0.150, OUT), 0.0040, -1.0, 10)
-	# The bead, further out, shows through the middle of the ring.
-	kit.ball("wire", Vector3(0, 0, OUT - 0.22), Vector3.ONE * 0.0055)
-	kit.tube("wire", Vector3(0, 0, OUT - 0.22), Vector3(0, -0.150, OUT - 0.22), 0.0016, -1.0, 8)
-	kit.tube("wire", Vector3(0, -0.150, OUT + 0.01), Vector3(0, -0.150, OUT - 0.23), 0.0050, -1.0, 10)
+		kit.tube("wire", way * 0.0085 + Vector3(0, UP, 0), way * RING + Vector3(0, UP, 0), 0.0015, -1.0, 8)
+	kit.tube("black", Vector3(0, 0, 0.022), Vector3(0, 0, PIN - 0.010), 0.0075, -1.0, 16)
+	kit.tube("black", Vector3(0, 0, 0.012), Vector3(0, 0, -0.012), 0.0115, -1.0, 16)
+	kit.tube("black", Vector3(0, 0.006, PIN), Vector3(0, UP - 0.014, PIN), 0.0036, 0.0030, 10)
+	kit.tube("wire", Vector3(0, UP - 0.014, PIN), Vector3(0, UP, PIN), 0.0016, -1.0, 8)
+	kit.ball("wire", Vector3(0, UP, PIN), Vector3.ONE * 0.0048)
 	kit.finish(node)
-	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+	# The fork turns to the sides, but doesn't tilt.
+	var fork := Node3D.new()
+	_hull.add_child(fork)
+	fork.position = HullB17.TAIL_SIGHT
+	_hull._sights.tail.fork = fork
+	kit.material("olive", Materials.painted(Color(0.265, 0.285, 0.165), 0.10, 0.10, 0.62))
+	kit.material("bolt", _hull._kit.look("steel"))
+	for side: float in [-1.0, 1.0]:
+		kit.box("olive", Vector3(0.0155 * side, -0.046, 0), Vector3(0.005, 0.116, 0.026))
+		kit.tube("bolt", Vector3(0.018 * side, 0, 0), Vector3(0.024 * side, 0, 0), 0.0080, 0.0070, 6)
+	kit.box("olive", Vector3(0, -0.060, 0), Vector3(0.030, 0.005, 0.024))
+	kit.tube("olive", Vector3(0, -0.112, 0), Vector3(0, -0.096, 0), 0.034, 0.030, 24)
+	kit.finish(fork)
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false) + fork.get_children():
 		part.layers = Hull.OUTSIDE_LAYER
-
-
-## Steel frames round the two rear windows.
-func _add_tail_window() -> void:
-	for pane: Array in [[0.470, 0.708, 0.172, 0.160], [0.800, 1.000, 0.165, 0.130]]:
-		var rim := PackedVector3Array()
-		var middle := Vector2(0.0, (pane[0] + pane[1]) * 0.5)
-		var tall: float = (pane[1] - pane[0]) * 0.5
-		for i in 64:
-			var a := i * TAU / 64.0
-			var x := signf(cos(a)) * pow(absf(cos(a)), 0.35)
-			var y := signf(sin(a)) * pow(absf(sin(a)), 0.35)
-			var high := middle.y + y * tall
-			var along := lerpf(10.905, 10.870, clampf((high - 0.47) / 0.23, 0.0, 1.0)) if high < 0.72 else lerpf(10.826, 10.735, (high - 0.80) / 0.20)
-			rim.append(Vector3(x * lerpf(pane[2], pane[3], (y + 1.0) * 0.5), high, along - 0.012))
-		_inner.hose("frame", rim, 0.0105, 10, true)

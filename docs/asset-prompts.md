@@ -111,6 +111,14 @@ The flak already works with guns built in code, so the first two are upgrades. G
 
 > If you build with trimesh, its cylinders and cones run along Z, not Y. Turn each one the way it should point and check it. The barrel must run straight from the breech to the muzzle along -Z. The gun is the Japanese Type 99 88 mm with five legs and no shield, not a Bofors. Give every part real UVs. Show me pictures from the front, side and above, with the barrel level and raised 60 degrees, before you call it done.
 
+### Canvas cover for the B-17's tail guns
+
+The early tail had a canvas cover that filled the opening round the guns. The game still has bare slots there. Optional, and it only shows from outside.
+
+| File | Triangles | Prompt |
+|---|---|---|
+| `tail_gun_cover.glb` | 15,000 | Canvas weather cover that closes the tail gun opening of an early B-17G bomber (the "stinger" tail, not the Cheyenne turret). One dark brown-olive heavy canvas cover with deep, loose, irregular folds, sagging a little in the middle, as if draped and laced tight at the rim. Oval outline 0.72 m wide and 0.46 m tall, bulging 0.16 m towards +Z (backwards). The rim is flat, lies in the plane Z = 0, and is held by about 24 small round steel snap fasteners. Near the middle two round steel collars, each 0.13 m across with 8 rivets, their centers 0.194 m apart from side to side and at height Y = 0, joined by a small riveted plate. The holes in the collars are open, 0.075 m wide, and the gun barrels go through them. No guns, no aircraft skin, no glass. Origin midway between the two holes, in the plane of the rim. Name the parts `Canvas`, `Collars` and `Fasteners`, because the collars move with the guns. |
+
 ### Crewman, if you want a better one
 
 The current airman is good enough, so this is optional. **Do not ask ChatGPT for a 3D file of a person.** Ask it for a *picture* with the prompt below, then turn the picture into 3D with Meshy.

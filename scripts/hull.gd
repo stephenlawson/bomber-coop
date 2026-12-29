@@ -14,6 +14,7 @@ extends Node3D
 
 const SIDES := 72
 const CAM_STEPS := 180
+const SHADED_LAYER := 4        # inside corners the sun can't reach, but would leak into
 const OUTSIDE_LAYER := 2       # not lit by the lamps inside
 const INTERIOR_PAINT := Color(0.42, 0.46, 0.32)
 const GUN_TILTS_AT := 0.4225    # height of the hinge in the waist gun model
