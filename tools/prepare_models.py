@@ -24,7 +24,6 @@ SAVES, SAVING = ThreadPoolExecutor(8), []
 # The bomber sits on its tailwheel in the file, so it is tipped level. It is 8%
 # larger than life, for headroom in the waist.
 PITCH, SCALE, DROP = math.radians(5.4), 0.70, 2.25
-BALL_DROP = 0.36        # hang the ball turret clear of the floor
 
 
 def times(a, b):
@@ -196,16 +195,18 @@ def save_textures(glb, names, size, glass=()):
                 image = glb.image(info["index"])
                 SAVING.append(SAVES.submit(save, image.convert("RGB"), TEXTURES / f"{ours}_{key}.jpg", limit))
                 if key == "color" and ours in glass:
-                    # Window glass is the part of the paint with alpha near 208. Kept
-                    # soft and full size, so window edges come out smooth.
+                    # Window glass is the part of the paint with alpha near 208. Paint
+                    # specks are filled in, and it is kept soft and full size, so
+                    # window edges come out smooth.
                     mask = image.getchannel("A").point(lambda a: max(0, min(255, (255 - a) * 255 // 47)))
-                    save(mask.filter(ImageFilter.GaussianBlur(1.5)), TEXTURES / f"{ours}_glass.png", 4096)
+                    mask = mask.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))
+                    save(mask.filter(ImageFilter.GaussianBlur(4)), TEXTURES / f"{ours}_glass.png", 4096)
 
 
 def bomber(folder):
     glb = Glb(folder / "b17_bomber_midland_dime.glb")
-    names = {"MainHull": "b17_hull", "BallTurret_WSupport": "b17_ball", "Engines": "b17_engines", "EngineShellWWheels": "b17_nacelles",
-             "Tail_TBTurrets": "b17_turrets", "Guns": "b17_guns", "RearWings": "b17_tail", "RightFrontWing": "b17_wing_r",
+    names = {"MainHull": "b17_hull", "Engines": "b17_engines", "EngineShellWWheels": "b17_nacelles",
+             "Tail_TBTurrets": "b17_fin", "RearWings": "b17_tail", "RightFrontWing": "b17_wing_r",
              "LeftFrontWing": "b17_wing_l", "Tires_Nav": "b17_lights"}
     # The fuselage's own axes are square to the plane. Undo its turn, then tip level.
     body = next(i for i, n in enumerate(glb.j["nodes"]) if n.get("name", "").startswith("MainFuselage2") and "mesh" in n)
@@ -218,9 +219,9 @@ def bomber(folder):
         x, y, z = (sum(m[r][c] * q[r] for r in range(3)) / size2 for c in range(3))
         return (z * SCALE, (-x * sin + y * cos) * SCALE - DROP * w, -(x * cos + y * sin) * SCALE)
 
-    # Bits of the model that would stick into the cabin.
-    trims = {"TopTurret": lambda t: max(p[1] for p in t) > 1.88,
-             "BallTurret": lambda t: max(p[1] for p in t) < -0.76, "BallStabilizer1": lambda t: max(p[1] for p in t) < -0.76}
+    # The game draws spinning propellers, the wheels are up, and the turrets, guns
+    # and nose glass are better ones: see scripts/b17_guns.gd.
+    skipped = ("Propeller", "Tire", "Wheel_Support", "RearWheel", "Lateral", "TopTurret", "BallTurret", "BallStabilizer", "GunBarrel", "FrontGunCapsule")
     shapes, engines, shell, wings = {}, [], [], []
     for name, material, points, normals, uvs, index in glb.parts(convert):
         low = [min(p[k] for p in points) for k in range(3)]
@@ -228,20 +229,19 @@ def bomber(folder):
         middle = [(low[k] + high[k]) / 2 for k in range(3)]
         if name.startswith("EngineInside"):
             engines.append([round(middle[0], 3), round(middle[1], 3), round(low[2], 3)])
-        if name.startswith(("Propeller", "Tire", "Wheel_Support", "RearWheel", "Lateral")):
-            continue        # the game draws spinning propellers, and the wheels are up
-        if material == "Guns" and abs(middle[0]) > 0.6 and 0.5 < middle[2] < 3.5:
-            continue        # the waist guns are separate, so players can use them
-        if material == "BallTurret_WSupport" or material == "Guns" and middle[1] < -0.55 and -2.0 < middle[2] < 1.0:
-            points = [(p[0], p[1] - BALL_DROP, p[2]) for p in points]
+        if name.startswith(skipped):
+            continue
         if "FrontWing" in material:
             wings.append((names[material], points, normals, uvs, index))
             continue
-        shapes.setdefault(names[material], Shape()).add(points, normals, uvs, index, trims.get(name.split("_")[0]))
+        if not name.startswith("Nose"):
+            # The navigator's dome on top of the nose is black in the file.
+            keep = (lambda t: max(p[1] for p in t) < 0.9) if material == "Tires_Nav" else None
+            shapes.setdefault(names[material], Shape()).add(points, normals, uvs, index, keep)
         if material == "MainHull":
             shell += [[(points[i], uvs[i]) for i in index[k:k + 3]] for k in range(0, len(index), 3)]
     big = {n: 4096 if n in ("b17_hull", "b17_wing_l", "b17_wing_r") else 2048 for n in names.values()}
-    save_textures(glb, names, big, glass=("b17_hull", "b17_ball", "b17_turrets"))
+    save_textures(glb, names, big, glass=("b17_hull",))
     hull_map(shell, glb.image(glb.j["materials"][2]["pbrMetallicRoughness"]["baseColorTexture"]["index"]).getchannel("A"), engines)
     for job in SAVING:
         job.result()
@@ -272,7 +272,7 @@ def trim_hull(s):
 
     def keep(t, uv):
         x, y, z = (sum(p[k] for p in t) / 3 for k in range(3))
-        inside = depth((x, y, z))
+        inside = min(depth(p) for p in t)       # the whole triangle, or it leaves a hole outside
         cap = all(-11.50 < p[2] < -11.40 for p in t) and max(p[2] for p in t) - min(p[2] for p in t) < 0.02
         in_cabin = -6.0 < z < 4.2 and inside > 0.04
         cockpit_floor = -10.0 < z <= -6.0 and y < 0 and inside > 0.04

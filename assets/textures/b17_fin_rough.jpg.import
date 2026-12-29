@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdhax4v4bvqia"
-path.s3tc="res://.godot/imported/b17_guns_normal.jpg-44e29c4e1ea72047cd45029ab810b042.s3tc.ctex"
+uid="uid://bsactyvj6lp0t"
+path.s3tc="res://.godot/imported/b17_fin_rough.jpg-cd43ab6a1c219c4b4f7fcf05d493f32d.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/b17_guns_normal.jpg"
-dest_files=["res://.godot/imported/b17_guns_normal.jpg-44e29c4e1ea72047cd45029ab810b042.s3tc.ctex"]
+source_file="res://assets/textures/b17_fin_rough.jpg"
+dest_files=["res://.godot/imported/b17_fin_rough.jpg-cd43ab6a1c219c4b4f7fcf05d493f32d.s3tc.ctex"]
 
 [params]
 

@@ -27,6 +27,7 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT |
 | `tools/prepare_fighter.py <downloads>` | The Zero |
 | `tools/prepare_deck.py assets/incoming` | The B-17's flight deck |
+| `tools/prepare_b17_guns.py assets/incoming` | The B-17's top and ball turrets and bombsight. The rest of its guns and nose are built in `scripts/b17_guns.gd` |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 
 For example:

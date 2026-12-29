@@ -75,6 +75,9 @@ func begin(mission: bool) -> void:
 	harm.fill(0.0)
 	craters.clear()
 	result = {}
+	if on and Args.has("homeward"):   # for tests: the bombs are gone
+		step = HOMEWARD
+		bombs = 0
 	seconds = 0.0
 	touch = 0.0
 	_nudge = 0.0

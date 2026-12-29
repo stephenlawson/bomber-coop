@@ -10,7 +10,7 @@ uniform float nose = -15.3;
 void fragment() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	bool inside = length(vec2(eye.x, eye.y - middle)) < radius && eye.z > nose && eye.z < 15.0;
-	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
+	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.6;
 	ALBEDO = inside ? vec3(0.60, 0.68, 0.66) : vec3(0.05, 0.065, 0.07);
