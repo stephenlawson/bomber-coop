@@ -39,10 +39,13 @@ var _held := false
 var _my_work := 0.0
 var _screen: WoundScreen
 var _hands: AidHands
+var blood := Blood.new()
 
 
 func _ready() -> void:
 	_often = Args.number("wounds", 1.0)
+	blood.game = game
+	add_child(blood)
 	if DisplayServer.get_name() != "headless":
 		_screen = WoundScreen.new()
 		add_child(_screen)
@@ -57,6 +60,7 @@ func clear() -> void:
 	treated = 0
 	hits = 0
 	faints = 0
+	blood.clear()
 	_held = false
 	for member: CrewMember in game.crew.values():
 		member.set_down(false)
@@ -67,6 +71,7 @@ func clear() -> void:
 func forget(id: int) -> void:
 	people.erase(id)
 	helping.erase(id)
+	blood.forget(id)
 
 
 func of(id: int) -> Dictionary:
@@ -87,7 +92,7 @@ func strength(id: int) -> float:
 
 
 func pack() -> Array:
-	return [people, helping, treated, hits, faints]
+	return [people, helping, treated, hits, faints, blood.pack()]
 
 
 func apply(data: Array) -> void:
@@ -96,6 +101,7 @@ func apply(data: Array) -> void:
 	treated = data[2]
 	hits = data[3]
 	faints = data[4]
+	blood.apply(data[5])
 	show_all()
 
 
@@ -125,6 +131,7 @@ func pierce(from: Vector3, way: Vector3, harm: float) -> void:
 	var to := from + way.normalized() * 3.2
 	var best := 0
 	var least := NEAR
+	var place := Vector3.ZERO
 	for id: int in game.crew:
 		if down(id) or _spared.get(id, 0.0) > 0.0:
 			continue
@@ -136,7 +143,9 @@ func pierce(from: Vector3, way: Vector3, harm: float) -> void:
 		if off < least:
 			least = off
 			best = id
+			place = near[1]
 	if best != 0:
+		blood.spatter(best, place, way, harm)
 		wound(best, harm)
 
 

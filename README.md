@@ -161,7 +161,7 @@ Every seat without a player goes to an AI crewmate, alone and with friends. The 
 
 ![An unconscious pilot](docs/images/slumped.jpg)
 
-Bullets and flak splinters that come through the cabin can hit the crew. A wound bleeds until somebody bandages it.
+Bullets and flak splinters that come through the cabin can hit the crew. A wound bleeds until somebody bandages it, and leaves a trail of blood on the floor.
 
 - **Help a friend:** stand beside them and hold H. It takes 4 seconds, or 6 to bring round someone who passed out. The top right of the screen lists who needs help.
 - **Alone:** hold H to bandage yourself. It takes 9 seconds and leaves you weaker.

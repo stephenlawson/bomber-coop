@@ -55,6 +55,8 @@ func _process(delta: float) -> void:
 	_last_time = Net.frame_time
 	if Args.has("scarred") and Net.is_host() and _settled < 2.0 and game.combat.struck().is_empty():
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("scarred")))      # before the friends join
+	if Args.has("bloodied") and Net.is_host() and _settled < 2.0 and game.wounds.blood.stains.is_empty():
+		_bleed()
 	if _settled < 2.0:
 		_fired_before = game.combat.rounds_fired   # the host is aboard first
 		_shells_before = game.flak.fired
@@ -166,7 +168,7 @@ func _write() -> void:
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
-		"wounds": _wounds.merged({"flown_down": _down}),
+		"wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
 	}
@@ -190,6 +192,39 @@ func _hurt_people() -> void:
 	elif _hurt == 2 and _settled > 11.0:
 		_hurt = 3
 		game.wounds._often = 0.0
+
+
+## Blood from before the friends join: they must see that too.
+func _bleed() -> void:
+	var b: Blood = game.wounds.blood
+	for i in 60:
+		b._note(Blood.DROP, game.hull.spawn + Vector3(0.0, 0.0, i * 0.02), Vector3.ZERO, 0.02)
+	b._note(Blood.SPATTER, game.hull.spawn + Vector3(0.0, 1.0, 0.0), Vector3(0.6, -0.3, 0.5).normalized(), 1.0)
+	b._note(Blood.POOL, game.hull.spawn, Vector3.ZERO, Blood.SMALLEST)
+	b._send()
+
+
+## Every place with blood, by its number. A pool is still growing, so its size is left out.
+func _blood() -> Dictionary:
+	var out := {}
+	var b: Blood = game.wounds.blood
+	for i in b.stains.size():
+		var s := b.stains[i]
+		out[b.first + i] = "%d %.3v %.3v %.3f" % [s.kind, s.at, s.way, 0.0 if s.kind == Blood.POOL else s.size]
+	return out
+
+
+## Where the marks ended up, on a PC with a screen.
+func _blood_seen() -> Array[String]:
+	var out: Array[String] = []
+	var marks: MultiMesh = game.wounds.blood._marks
+	if marks:
+		for i in marks.visible_instance_count:
+			var mark := marks.get_instance_transform(i)
+			if mark.basis.x.length() > 0.0001:
+				out.append("%.3v %.3v %.3v" % [mark.origin, mark.basis.x, mark.basis.z])
+	out.sort()
+	return out
 
 
 ## One fact about everyone who was wounded, by name.
