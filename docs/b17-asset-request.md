@@ -1,5 +1,7 @@
 # B-17 models for ChatGPT
 
+All four are delivered and in the game.
+
 None of these are needed to play. The game uses simple shapes built in code until they arrive.
 
 **How to use this:** paste everything below the line into ChatGPT, best in the same chat that made the flight deck. Put the finished `.glb` files straight into `assets/incoming/`.

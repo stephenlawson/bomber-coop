@@ -81,6 +81,8 @@ The originals are sorted into folders, see [assets/incoming](../assets/incoming/
 
 ## Next batch for ChatGPT
 
+Delivered December 2026 and in the game: `aa_gun`, `searchlight`, `cargo_truck`, `power_cart`, `bomb_stack`, and the four files in `b17-asset-request.md`. The prompts below stay for reference.
+
 Nothing here is needed to play. Paste this first, in the same chat that made the flight deck:
 
 > Make more models in exactly the same style, quality and format as B17-flightdeck.glb: GLB, meters, Y up, front facing -Z, embedded textures, normals and tangents included, the same material names and the same worn green, black and steel paint. Every part that moves is its own node, with the node's origin exactly on its hinge. Bevel edges, model bolts, seams and latches. No loose or floating pieces, nothing inside out, no hidden inside parts. No people, no company names, no logos. Origin on the ground in the middle. Make one file at a time and show me a picture of each.

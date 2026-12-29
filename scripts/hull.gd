@@ -431,6 +431,17 @@ func _prop(title: String, at: Vector3, turn := Basis.IDENTITY, size := 1.0) -> N
 	return node
 
 
+## A first aid kit on the wall. Its back is at the place given.
+func _add_first_aid(at: Vector3, facing: float) -> void:
+	for part in first_aid_kit():
+		part.transform = Transform3D(Basis(Vector3.UP, facing), at) * part.transform
+
+
+## The pouch, its flap and the roll of gauze.
+func first_aid_kit() -> Array[Node3D]:
+	return [_prop("first_aid_pouch", Vector3.ZERO), _prop("first_aid_flap", Vector3(0, 0.10, 0.09)), _prop("first_aid_bandage", Vector3(-0.05, 0.04, 0.05))]
+
+
 ## The gun that ChatGPT made, on a post. "at" is where the gun tilts. Returns
 ## the part that turns and, inside it, the part that tilts.
 func _add_waist_gun(at: Vector3, foot: Vector3) -> Array[Node3D]:

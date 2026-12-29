@@ -38,6 +38,7 @@ var _often := 1.0
 var _held := false
 var _my_work := 0.0
 var _screen: WoundScreen
+var _hands: AidHands
 
 
 func _ready() -> void:
@@ -384,6 +385,12 @@ func update(delta: float) -> void:
 			game.crew[id].pace = lerpf(0.5, 1.0, strength(id))
 	_my_work = _my_work + delta if busy() else 0.0
 	if _screen:
+		if busy() and _hands == null:
+			_hands = AidHands.new(game.hull)
+			game._camera.add_child(_hands)
+		elif not busy() and _hands != null:
+			_hands.queue_free()
+			_hands = null
 		var p: Dictionary = people.get(me, {})
 		_screen.show_state(clampf(1.0 - p.health / WEAK_BELOW, 0.0, 1.0) if p else 0.0, p.get("bleed", 0.0), p.get("down", false), delta)
 

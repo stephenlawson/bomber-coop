@@ -299,7 +299,8 @@ func _add_stores() -> void:
 				bombs.append(K.at(385.0 + n * 6.4 + _rng.randf_range(-0.3, 0.3), 0, z + _rng.randf_range(-0.4, 0.4), PI * float(_rng.randi() % 2)))
 				_shades.append([385.0 + n * 6.4, z, 2.6, 1.5, 1.2])
 		banks.append(K.at(410.0, 0, z + 17.0))
-	Scenery.crowd(self, Props.bomb_stack().mesh(), prop, bombs, 1600.0)
+	Scenery.crowd(self, Props.bomb_stack().mesh(), prop, bombs, 260.0, 40.0)
+	Scenery.crowd(self, Props.bomb_stack_far().mesh(), prop, bombs, 1600.0, 40.0, 260.0)
 	var bank := Props.kit(K.look(0.175, 0.155, 0.095, K.EARTH))
 	var rows: Array[PackedVector3Array] = []
 	for i in 21:
@@ -365,7 +366,7 @@ func _add_hardstand_clutter() -> void:
 			["open", 362, 545, 1.5], ["cart", 372, 548, 1.6], ["cart", 380, 548, 1.6], ["cart", 388, 548, 1.55], ["cargo", 420, 540, 1.6], ["jeep", 470, 170, 1.0], ["cargo", 326.8, 300, PI], ["cargo", 333.2, -640, 0.0], ["jeep", 326.8, 620, PI], ["open", 700, 38.3, -PI * 0.5]]:
 		kinds[spot[0]].append(K.at(spot[1], 0, spot[2], spot[3]))
 	var prop := Scenery.prop()
-	var makes := {"jeep": Props.jeep(), "cargo": Props.cargo_truck(), "open": Props.cargo_truck(false), "fuel": Props.fuel_truck(), "cart": Props.bomb_cart(), "stand": Props.work_stand(), "power": Props.power_cart(), "drums": Props.drums(7, 5, 3), "crates": Props.crates(12)}
+	var makes := {"jeep": Props.jeep(), "cargo": Props.army_truck(), "open": Props.army_truck(false), "fuel": Props.fuel_truck(), "cart": Props.bomb_cart(), "stand": Props.work_stand(), "power": Props.power_cart(), "drums": Props.drums(7, 5, 3), "crates": Props.crates(12)}
 	var sizes := {"jeep": [1.5, 3.3, 1.1], "cargo": [2.2, 6.4, 2.3], "open": [2.2, 6.4, 1.6], "fuel": [2.3, 12.6, 2.6], "cart": [1.6, 3.6, 1.0]}
 	for key: String in makes:
 		Scenery.crowd(self, (makes[key] as SceneryKit).mesh(), prop, kinds[key], 2200.0, 1400.0)

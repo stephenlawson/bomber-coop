@@ -187,6 +187,15 @@ static func cargo_truck(covered := true) -> SceneryKit:
 	return k
 
 
+## The Army's own truck, with a white star. Not for the target.
+static func army_truck(covered := true) -> SceneryKit:
+	if covered:
+		return SceneryModels.kit("cargo_truck")
+	var k := SceneryModels.kit("cargo_truck", ["cloth"])
+	k.add(crates(5, 0.62), P.at(0.0, 1.05, 1.5, 0.1))
+	return k
+
+
 static func fuel_truck() -> SceneryKit:
 	return SceneryModels.kit("fuel_truck")
 
@@ -209,12 +218,17 @@ static func bomb(k: SceneryKit, at: Vector3, size := 1.0) -> void:
 
 
 static func bomb_stack() -> SceneryKit:
+	return SceneryModels.kit("bomb_stack")
+
+
+## The same from far away.
+static func bomb_stack_far() -> SceneryKit:
 	var k := SceneryKit.new()
 	for z: float in [-0.35, 0.30]:
 		k.paint = old_wood
 		k.box(Vector3(0, 0.05, z), Vector3(2.7, 0.10, 0.12))
 	var y := 0.28
-	for row: int in [6, 5, 4]:
+	for row: int in [6, 6]:
 		for i in row:
 			bomb(k, Vector3((i - (row - 1) * 0.5) * 0.40, y, 0.0 if row != 5 else 0.05))
 		y += 0.345
@@ -229,31 +243,9 @@ static func work_stand() -> SceneryKit:
 	return SceneryModels.kit("work_stand")
 
 
-## A small engine-driven generator on wheels that feeds a parked bomber.
 static func power_cart() -> SceneryKit:
-	var k := kit(olive)
-	hood(k, -0.7, 0.85, 0.35, 1.0, 0.7, 0.85, 0.35, 1.0, 0.10)
-	k.paint = dark
-	k.box(Vector3(0, 0.70, -0.712), Vector3(0.6, 0.42, 0.02))
-	for i in 5:
-		k.box(Vector3(0.43, 0.70, -0.3 + i * 0.13), Vector3(0.015, 0.30, 0.05))
-	k.tube(Vector3(0.2, 1.0, 0.3), Vector3(0.2, 1.35, 0.3), 0.035, -1.0, 8)
-	k.paint = olive_dark
-	k.bar(Vector3(0, 0.40, -0.7), Vector3(0, 0.45, -1.7), 0.05)
-	for side: float in [-1.0, 1.0]:
-		wheel(k, Vector3(side * 0.50, 0.30, 0.1), 0.30, 0.13, side)
-	k.paint = tire
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	var last := Vector3(0.3, 0.6, -0.75)
-	for i in 9:         # the cable, dropped on the ground
-		var next := Vector3(0.3 + sin(i * 0.9) * 0.4, 0.04, -1.0 - i * 0.45)
-		k.tube(last, next, 0.022, -1.0, 5, false)
-		last = next
-	return k
+	return SceneryModels.kit("power_cart")
 
-
-# --- stores -----------------------------------------------------------------
 
 static func drum(k: SceneryKit, at: Transform3D, color: Color) -> void:
 	k.paint = color

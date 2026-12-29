@@ -14,6 +14,7 @@ static var paints := {
 	"wood": K.look(0.180, 0.140, 0.095, K.WOOD), "seam": K.look(0.130, 0.140, 0.125), "yellow": K.look(0.420, 0.250, 0.035),
 	"brass": K.look(0.300, 0.200, 0.070, K.METAL), "worn": K.look(0.190, 0.185, 0.170, K.METAL), "alloy": K.look(0.300, 0.305, 0.300, K.METAL),
 	"khaki": K.look(0.250, 0.215, 0.145, K.CANVAS), "copper": K.look(0.190, 0.080, 0.035, K.METAL), "brown": K.look(0.120, 0.062, 0.035),
+	"boot": K.look(0.095, 0.060, 0.036, K.CANVAS), "blued": K.look(0.045, 0.047, 0.052, K.METAL),
 }
 
 ## Where a piece needs another paint than its name suggests.
@@ -21,22 +22,31 @@ const OTHERS := {
 	"quonset_hut": {"seam": "iron", "alloy": "iron"},
 	"control_tower": {"rim": "wood", "seam": "worn"},
 	"cargo_ship": {"red": "hull_red", "black": "hull", "ink": "hull", "seam": "deck", "ivory": "house", "wood": "hatch", "copper": "rust"},
+	"aa_gun": {"green": "field", "edge": "field_edge", "rim": "field_dark"}, "aa_gun_turn": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"aa_gun_barrel": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"searchlight": {"green": "field", "edge": "field_edge", "rim": "field_dark"}, "searchlight_yoke": {"green": "field", "edge": "field_edge", "rim": "field_dark"},
+	"searchlight_drum": {"green": "field", "edge": "field_edge", "rim": "field_dark", "glass": "mirror"},
 	"dock_crane": {"rim": "crane", "seam": "crane", "ink": "crane"},
 }
 
 static var _more := {
 	"iron": K.look(0.225, 0.235, 0.220, K.IRON), "hull_red": K.look(0.150, 0.040, 0.026), "hull": K.look(0.026, 0.027, 0.029),
 	"deck": K.look(0.115, 0.095, 0.075), "house": K.look(0.42, 0.41, 0.36), "hatch": K.look(0.170, 0.150, 0.115, K.CANVAS),
+	"field": K.look(0.105, 0.092, 0.050), "field_edge": K.look(0.150, 0.132, 0.080), "field_dark": K.look(0.070, 0.062, 0.038),
+	"mirror": K.look(0.200, 0.225, 0.235, K.GLASS),
 	"rust": K.look(0.150, 0.066, 0.032), "crane": K.look(0.075, 0.085, 0.080),
 }
 
 
-static func kit(title: String) -> SceneryKit:
+## skip leaves out the pieces with these material names.
+static func kit(title: String, skip: Array[String] = []) -> SceneryKit:
 	var out := SceneryKit.new()
 	var others: Dictionary = OTHERS.get(title, {})
 	var root := (load("res://assets/models/site_%s.glb" % title) as PackedScene).instantiate()
 	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		var key := part.mesh.surface_get_material(0).resource_name
+		if key in skip:
+			continue
 		var paint: String = others.get(key, key)
 		out.paint = _more[paint] if _more.has(paint) else paints[paint]
 		var arrays := part.mesh.surface_get_arrays(0)

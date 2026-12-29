@@ -1,6 +1,6 @@
 """Turns the equipment made with ChatGPT into game files.
 
-    python tools/prepare_props.py assets/incoming
+    python tools/prepare_props.py assets/incoming [names]
 
 Keeps the shapes and drops the textures: the game paints each piece with its
 own worn metal, canvas and leather, so everything on board matches.
@@ -12,6 +12,15 @@ from prepare_models import MODELS, Glb, Shape, write_glb
 
 # How far the top gunner's seat and footrest go up, so his head is in the dome.
 CHAIR_LIFT = 0.60
+
+
+# Models whose parts move: which file each part goes to, and its hinge.
+PARTS = {
+    "b17_main_gear": {"Leg": ("b17_gear_leg", (0, 0, 0)), "Wheel": ("b17_gear_leg", (0, 0, 0)),
+                      "Brace_Tube": ("b17_gear_tube", (0, 0.05, 1.0)), "Brace_Rod": ("b17_gear_rod", (0, -0.93, -0.52))},
+    "first_aid_kit": {"Pouch": ("first_aid_pouch", (0, 0, 0)), "Packet": ("first_aid_pouch", (0, 0, 0)),
+                      "Flap": ("first_aid_flap", (0, 0.10, 0.09)), "Bandage": ("first_aid_bandage", (-0.05, 0.04, 0.05))},
+}
 
 
 def pieces(name, node, y):
@@ -47,13 +56,14 @@ def convert(path):
             three = index[t:t + 3]
             if node == "Sight" and in_the_way([points[k] for k in three], look):
                 continue
-            piece = pieces(name, node, max(points[k][1] for k in three))
+            piece = PARTS[name][node][0] if name in PARTS else pieces(name, node, max(points[k][1] for k in three))
             if piece is None or piece == "tail_seat" and min(points[k][1] for k in three) < 0.27:
                 continue
             split.setdefault(piece, []).extend(three)
             if node == "Display" and min(points[k][2] for k in three) > 0.262:
                 split.setdefault("gun_barrel", []).extend(three)      # the turrets use the same barrel
-        points = [(x, y + (lift if y > 0.22 else 0.0), z) for x, y, z in points]
+        hx, hy, hz = PARTS[name][node][1] if name in PARTS else (0, 0, 0)
+        points = [(x - hx, y - hy + (lift if y > 0.22 else 0.0), z - hz) for x, y, z in points]
         for piece, part in split.items():
             files.setdefault(piece, {}).setdefault("prop_" + look, Shape()).add(points, normals, [(0.0, 0.0)] * len(points), part)
     for piece, shapes in files.items():
@@ -63,6 +73,7 @@ def convert(path):
 if __name__ == "__main__":
     wanted = ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle",
               "waist_gun", "radio_desk",
-              "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat", "tail_gunner_station"]
-    for title in wanted:
+              "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat", "tail_gunner_station",
+              "b17_main_gear", "b17_tail_wheel", "b17_bomb_rack", "first_aid_kit"]
+    for title in sys.argv[2:] or wanted:
         convert(next(Path(sys.argv[1]).rglob(title + ".glb")))

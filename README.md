@@ -132,7 +132,7 @@ The host picks the plane on the start screen, and everyone who joins gets the sa
 | Left and right waist gunner | At the side windows | The gun at the window |
 | Tail gunner | Crawl there from the back of the waist (E) | Tail guns |
 
-The wheels, bomb racks and bay doors are simple shapes for now.
+The bomb bay doors are simple shapes for now.
 
 ## Where things stand
 

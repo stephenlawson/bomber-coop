@@ -770,6 +770,8 @@ func _add_details() -> void:
 	for spot: Array in [[-9.32, -84.0], [-9.62, -84.0], [0.80, 82.0], [0.80, -82.0]]:
 		var low := skin(spot[0], deg_to_rad(spot[1]), 0.17)
 		_prop("oxygen_bottle", low - Vector3(0, 0.27, 0), Basis(Vector3.UP, -signf(low.x) * PI * 0.5), 0.80)
+	_add_first_aid(Vector3(-0.95, 0.35, FRONT_WALL - 0.045), PI)
+	_add_first_aid(Vector3(-0.98, 0.35, BACK_WALL - 0.045), PI)
 	_place("extinguisher", skin(-9.25, deg_to_rad(-104.0), 0.16), Basis(Vector3.UP, PI * 0.5))
 	# The front turret's drum hangs from the roof.
 	_kit.tube("frame", Vector3(0, 1.20, -10.65), Vector3(0, 1.10, -10.65), 0.60, -1.0, 48)

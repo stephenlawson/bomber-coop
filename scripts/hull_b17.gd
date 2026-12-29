@@ -376,13 +376,10 @@ func show_engines(health: PackedFloat32Array) -> void:
 func _add_bomb_bay() -> void:
 	_add_bay_doors(BAY, BAY_LONG, BAY_WIDE, Materials.painted(Color(0.50, 0.50, 0.47), 0.25, 0.10, 0.60))
 	for side: float in [-1.0, 1.0]:
-		for z: float in [BAY - 0.95, BAY + 0.95]:
-			_kit.box("frame", Vector3(0.46 * side, 0.26, z), Vector3(0.05, 2.16, 0.09))
+		_prop("b17_bomb_rack", Vector3(0.50 * side, FLOOR, BAY), Basis(Vector3.UP, 0.0 if side > 0.0 else PI))
 		for row in 6:
 			var at := Vector3(side * 0.70, _bomb_height(row), BAY)
 			_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
-			_kit.box("frame", Vector3(0.46 * side, at.y + 0.02, BAY), Vector3(0.03, 0.035, 1.86))
-			_kit.box("steel", Vector3(0.50 * side, at.y + 0.03, BAY), Vector3(0.05, 0.07, 0.42))
 	# What the open doors would show under the floors next door.
 	for z: float in [COCKPIT_WALL, RADIO_WALL]:
 		_close_below(z)
@@ -521,6 +518,8 @@ func _add_details() -> void:
 		_kit.pill("yellow", low, low + Vector3(-0.03, 0.30, 0), 0.075)
 		for up: float in [0.05, 0.25]:
 			_kit.tube("steel", low + Vector3(-0.005, up, 0), low + Vector3(-0.007, up + 0.02, 0), 0.078, -1.0, 24)
+	_add_first_aid(Vector3(-0.66, 0.62, WAIST_WALL + 0.045), 0.0)
+	_add_first_aid(Vector3(0.62, 0.95, COCKPIT_WALL - 0.045), PI)
 	_place("extinguisher", skin(-0.60, deg_to_rad(-88.0), 0.13), Basis(Vector3.UP, PI * 0.5))
 	_kit.pill("canvas", Vector3(-0.55, FLOOR + 0.16, 3.30), Vector3(-0.55, FLOOR + 0.16, 3.60), 0.15)
 	_place("ammo_case", Vector3(0.56, FLOOR + 0.095, -1.35))
