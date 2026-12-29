@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take seven crew seats: pilot, bombardier, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. There is no mission yet, and the bomber cannot be shot down.
+**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel and into the tail, and take eight crew seats: pilot, bombardier, navigator, engineer, and top, left, right and tail gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. The crew cannot be hurt yet, and there is no anti-aircraft fire.
 
 ![The bomber](docs/images/outside.jpg)
 
@@ -39,9 +39,33 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | A / D | Step left / right | Bank left / right |
 | Shift | Hurry | More throttle |
 | Ctrl | | Less throttle |
+| G | | Raise or lower the wheels |
+| Space | | Wheel brakes |
+| Tab | Show the briefing | Same |
 | E | Sit down, or climb into the tunnel or the tail (when close) | Leave the seat |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
+
+## The first mission
+
+The host picks the mission or free flight on the start screen. It takes about 18 minutes, and one person can do it alone by changing seats, because the plane flies level when nobody holds the controls.
+
+1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
+2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
+3. **Bomb it.** The bombardier opens the doors, takes the sight and lines up the plane.
+4. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph, then hold Space.
+
+You can also land on the belly. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
+
+| Bombardier | What it does |
+|---|---|
+| F | Look through the bombsight, or go back to the guns |
+| Mouse | Moves the sight over the ground. It holds on to the spot, however the plane leans |
+| A / D | Turns the plane gently, as long as the pilot leaves the wheel alone |
+| B | Bomb bay doors |
+| Left button | Drops 8 bombs where the mark is. You have 16 |
+
+The navigator gets a chart with the plane's real position and the heading to steer (F folds it away). Everyone else has to ask.
 
 **In a gunner's seat**
 
@@ -60,7 +84,7 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 
 When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.
 
-The first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
+In free flight, the first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
 
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 

@@ -603,7 +603,10 @@ func _check_ground() -> void:
 	if s.ground != _ground_before and mission.on and s.speed > 5.0:
 		match s.ground:
 			FlightState.ROLLING: combat.jolt(clampf(s.touch / 4.0, 0.25, 0.9))
-			FlightState.SLIDING, FlightState.WRECKED: combat.jolt(1.0)
+			FlightState.SLIDING: combat.jolt(1.0)
+			FlightState.WRECKED:
+				combat.jolt(1.0)
+				mission.crash(s)
 	_ground_before = s.ground
 	if s.ground == FlightState.ROLLING:
 		combat.shake = maxf(combat.shake, minf(s.speed / 160.0, 0.3))

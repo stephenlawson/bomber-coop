@@ -181,6 +181,12 @@ func fighters_may_come() -> bool:
 	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > 8000.0
 
 
+## Fire, earth or water where the plane comes down.
+func crash(s: FlightState) -> void:
+	if _scenery:
+		_scenery.explode(s.x, s.z, 0.8)
+
+
 func destroyed() -> int:
 	var out := 0
 	for h in harm:

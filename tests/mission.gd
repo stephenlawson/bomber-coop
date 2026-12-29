@@ -1,6 +1,7 @@
 extends Node
 ## Watches a mission flown by the test bot and says how it went.
 ##   godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch
+##   ... --watch=rules    checks bad landings and starting over
 
 const NAMES := ["take off", "outbound", "bomb run", "homeward", "landing", "over"]
 var game: Node
@@ -8,6 +9,21 @@ var _time := 0.0
 var _next := 0.0
 var _step := -1
 var _fastest_sink := 0.0
+
+
+var _bad := 0
+
+
+func _ready() -> void:
+	if Args.text("watch") == "rules":
+		set_physics_process(false)
+		_rules.call_deferred()
+
+
+func _check(good: bool, what: String) -> void:
+	print("PASS  " if good else "FAIL  ", what)
+	if not good:
+		_bad += 1
 
 
 func _physics_process(delta: float) -> void:
@@ -26,3 +42,70 @@ func _physics_process(delta: float) -> void:
 		print(m.result.get("verdict", "did not finish"))
 		print("MISSION ", "PASS" if m.result.get("won", false) else "FAIL")
 		get_tree().quit(0 if m.result.get("won", false) else 1)
+
+
+## Flies a copy of the plane until it stops, and says how it ended.
+func _come_down(height: float, nose: float, bank: float, gear: float, speed: float, at := Vector2(0.0, -1000.0), throttle := 0.0) -> FlightState:
+	var s := FlightState.new()
+	s.x = at.x
+	s.z = at.y
+	s.heading = PI
+	s.altitude = height
+	s.pitch = deg_to_rad(nose)
+	s.bank = deg_to_rad(bank)
+	s.gear = gear
+	s.lever = gear
+	s.speed = speed
+	s.throttle = throttle
+	for i in 60 * 120:
+		var hold := Vector2(clampf((deg_to_rad(bank) - s.bank) * 8.0, -1.0, 1.0), clampf((deg_to_rad(nose) - s.pitch) * 14.0 - s.pitch_rate * 6.0, -1.0, 1.0))
+		FlightModel.step(s, hold if s.ground == FlightState.FLYING else Vector2.ZERO, 0.0, 1.0 / 60.0, PackedFloat32Array(), PackedFloat32Array(), 1.0)
+		if s.ground != FlightState.FLYING and s.speed <= 0.0:
+			break
+	return s
+
+
+func _rules() -> void:
+	await get_tree().create_timer(0.5).timeout
+	FlightModel.solid_ground = true
+	var s := _come_down(12.0, -1.0, 0.0, 1.0, 54.0)
+	_check(s.ground == FlightState.ROLLING and s.touch < 3.0, "a gentle landing is fine, %.1f m/s down" % s.touch)
+	s = _come_down(12.0, -1.0, 0.0, 0.0, 54.0)
+	_check(s.ground == FlightState.SLIDING, "without wheels it slides on its belly")
+	s = _come_down(80.0, -14.0, 0.0, 1.0, 70.0)
+	_check(s.ground == FlightState.WRECKED, "diving into the runway wrecks it, %.1f m/s down" % s.touch)
+	s = _come_down(20.0, -2.0, 25.0, 1.0, 54.0)
+	_check(s.ground == FlightState.WRECKED, "a wing in the ground wrecks it")
+	s = _come_down(12.0, -1.0, 0.0, 1.0, 54.0, Vector2(9000.0, -9000.0))
+	_check(s.ground == FlightState.WRECKED, "the sea is not a runway")
+	s = _come_down(60.0, 12.0, 0.0, 1.0, 50.0)
+	_check(s.ground == FlightState.WRECKED and s.touch > FlightModel.HARD, "pulling up without power stalls it, %.1f m/s down" % s.touch)
+	s = _come_down(600.0, 3.0, 0.0, 0.0, 50.0, Vector2(0.0, -4000.0), 0.8)
+	_check(s.ground == FlightState.FLYING and s.altitude > 700.0, "with power it recovers and climbs, to %.0f m" % s.altitude)
+
+	# Two dead engines must still bring the crew home.
+	s = FlightState.new()
+	s.altitude = 1200.0
+	s.throttle = 1.0
+	for i in 60 * 300:
+		FlightModel.step(s, Vector2(clampf(-s.bank * 6.0, -1.0, 1.0), clampf((deg_to_rad(1.0) - s.pitch) * 10.0, -1.0, 1.0)), 0.0, 1.0 / 60.0, PackedFloat32Array([0, 0, 1, 1]), PackedFloat32Array([-8, -4, 4, 8]))
+	_check(s.altitude > 1200.0, "two engines hold it up, %.0f m after five minutes at %.0f m/s" % [s.altitude, s.speed])
+
+	# A crash ends the mission, and the host can start again.
+	var m: Mission = game.mission
+	game.flight.begin(_come_down(80.0, -14.0, 0.0, 1.0, 70.0))
+	m.step = Mission.HOMEWARD
+	m.bombs = 0
+	m.harm[2] = 1.0
+	m.craters.append(Vector3(1, 1, 9))
+	game.combat.engines[1] = 0.2
+	await get_tree().create_timer(0.5).timeout
+	_check(m.step == Mission.OVER and not m.result.won and m.result.lines[5][1].begins_with("Crashed"), "a crash ends the mission: %s" % m.result.get("verdict", ""))
+	var epoch: int = game.flight.epoch
+	m.again.rpc(epoch + 1)
+	await get_tree().create_timer(0.5).timeout
+	s = game.flight.shown
+	_check(m.step == Mission.TAKE_OFF and m.bombs == Mission.LOAD and m.destroyed() == 0 and m.craters.is_empty() and m.result.is_empty(), "starting over clears the damage and reloads the bombs")
+	_check(s.ground == FlightState.ROLLING and s.speed == 0.0 and s.z == Mission.START.y and game.combat.engines[1] == 1.0, "and puts a repaired plane back on the runway")
+	print("RULES ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
