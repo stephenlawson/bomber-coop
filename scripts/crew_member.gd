@@ -14,6 +14,7 @@ const CRAWL_EYE := 0.40
 
 var id := 0
 var is_me := false
+var puppet := false        # moved by this PC for a test, and its shots count
 var hull: Hull
 var station := ""          # which seat, or empty when walking about
 var seated := false
@@ -24,6 +25,9 @@ var wish := Vector2.ZERO  # x right, y forward
 var hurrying := false
 var firing := false        # holding the trigger
 var fell_count := 0
+var down := false          # passed out, on the floor
+var dressed := false       # wears a bandage
+var pace := 1.0            # slower when hurt
 
 var _buffer := SnapshotBuffer.new()
 var _previous := Vector3.ZERO
@@ -35,6 +39,7 @@ var _shape := CollisionShape3D.new()
 var _ease_from := Vector3.ZERO    # smooths climbing and sitting for your own eyes
 var _ease := 0.0
 var _allowed := Vector2.ZERO      # the last way your gun could be pointed
+var _lay_at := Vector3.INF
 
 
 func setup(new_id: int, title: String, mine: bool, plane: Hull) -> void:
@@ -94,6 +99,58 @@ func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
 		_buffer.push(sent_at, data, Net.now())
 
 
+## Where a body has room to lie near a place: how far to shift it, how to turn
+## it, and whether it really is free of seats, posts and walls. It may slope.
+func lying_room(at: Vector3) -> Array:
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.42, 0.24, 1.66)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box
+	ask.collision_mask = 1
+	var space := get_world_3d().direct_space_state
+	var best := [Vector3.ZERO, Basis.IDENTITY, false]
+	var least := INF
+	for turn: float in [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8]:
+		for z: float in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, 1.5]:
+			for x: float in [0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45]:
+				var shift := Vector3(x, 0.0, z)
+				var cost := shift.length() + absf(turn) * 0.5
+				if cost >= least:
+					continue
+				# Floor under both ends.
+				var way := Basis(Vector3.UP, turn)
+				var ends: Array[Vector3] = []
+				for end: float in [-0.72, 0.72]:
+					var over := at + shift + way * Vector3(0, 0.45, end)
+					var floor_at := space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 1.2, 1))
+					if not floor_at.is_empty() and floor_at.normal.y > 0.7:
+						ends.append(floor_at.position)
+				if ends.size() < 2:
+					continue
+				var along := (ends[1] - ends[0]).normalized()
+				var lay := Basis(along.cross(Vector3.DOWN).normalized(), Vector3.ZERO, along)
+				lay.y = lay.z.cross(lay.x)
+				var middle := (ends[0] + ends[1]) * 0.5
+				ask.transform = Transform3D(lay, middle + lay.y * 0.25)
+				if space.intersect_shape(ask, 1).is_empty():
+					least = cost
+					best = [middle - at, lay, true]
+	return best
+
+
+## Passes out, or wakes up again.
+func set_down(yes: bool) -> void:
+	if yes == down:
+		return
+	var eyes := eye_transform().origin
+	down = yes
+	firing = false
+	wish = Vector2.ZERO
+	if is_me:
+		_ease = 1.0
+		_ease_from = eyes - _eye_spot()
+
+
 ## Takes a seat, or gets up if the name is empty.
 func set_station(which: String) -> void:
 	if which == station:
@@ -149,6 +206,7 @@ func _physics_process(delta: float) -> void:
 		return
 	position = _current
 	var speed := CRAWL_SPEED if crawling else (HURRY_SPEED if hurrying else WALK_SPEED)
+	speed *= 0.0 if down else pace
 	var want := Basis(Vector3.UP, look_yaw) * Vector3(wish.x, 0, -wish.y).limit_length() * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
 	velocity.z = move_toward(velocity.z, want.z, 14.0 * delta)
@@ -201,6 +259,16 @@ func update_shown(delta: float) -> void:
 		_avatar.standing = seated and hull.stations[station].get("stand", false)
 		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0
 		_avatar.visible = not (seated and hull.stations[station].get("hidden", false))
+		_avatar.down = down
+		if not down:
+			_lay_at = Vector3.INF
+		elif not seated and _lay_at.distance_to(_shown) > 0.05 and moved.length() < 0.001 and not hull.is_crawl(_shown):
+			# Once they have come to rest.
+			_lay_at = _shown
+			var room := lying_room(_shown)
+			_avatar.lie_at = room[0]
+			_avatar.lie_turn = room[1]
+		_avatar.dressed = dressed
 		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
@@ -211,10 +279,13 @@ func shown_position() -> Vector3:
 
 func _eye_spot() -> Vector3:
 	if seated:
-		return hull.eye(station, Vector2(look_yaw, look_pitch))
+		var spot := hull.eye(station, Vector2(look_yaw, look_pitch))
+		return spot + Vector3(0, -0.20, 0) if down else spot
+	if down:
+		return _shown + Vector3(0, 0.24, 0)
 	return _shown + Vector3(0, CRAWL_EYE if crawling else EYE, 0)
 
 
 func eye_transform() -> Transform3D:
-	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0))
+	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0.9 if down else 0.0))
 	return Transform3D(turn, _eye_spot() + _ease_from * smoothstep(0.0, 1.0, _ease))

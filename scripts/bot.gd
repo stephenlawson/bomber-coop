@@ -7,6 +7,7 @@ extends Node
 ## --bot=top      sits in that seat (any station), and shoots if it has guns
 ## --bot=mission  flies the whole mission, and drops the bombs too if nobody else can
 ## --bot=bomber   the bombardier for a mission
+## --bot=medic    goes to whoever is hurt and helps them
 ## --from / --until / --again   when a pilot bot sits, leaves and sits again
 
 var game: Node
@@ -15,10 +16,13 @@ var _goal := 0
 var _asked_at := -9.0
 var _dropped_at := -9.0
 var _left_tunnel := true
+var _hurt_for := 0.0
 
 
 func drive(mine: CrewMember, delta: float) -> void:
 	_time += delta
+	if _first_aid(mine, delta):
+		return
 	match Args.text("bot"):
 		"pilot":
 			_fly(mine)
@@ -26,10 +30,47 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_walk(mine)
 		"mission":
 			_fly_mission(mine)
+		"medic":
+			_help(mine, delta)
 		"bomber":
 			_bomb(mine, delta)
 		_:
 			_sit(mine, Args.text("bot"), delta)
+
+
+## Bandages its own wound, except close to the ground or the target.
+func _first_aid(mine: CrewMember, delta: float) -> bool:
+	if Args.text("bot") == "medic":
+		return false
+	var hurt: bool = game.wounds.of(mine.id).bleed > 0.0
+	_hurt_for = _hurt_for + delta if hurt else 0.0
+	var low: bool = mine.station == "pilot" and game.mission.on and game.flight.shown.altitude < 300.0
+	var aiming: bool = mine.station == "bombardier" and game.mission.step == Mission.BOMB_RUN and Land.target_distance(game.flight.shown) < 3500.0
+	game.wounds.hold(_hurt_for > 4.0 and not low and not aiming)
+	return game.wounds.busy()
+
+
+## For tests, so it does not walk but appears next to the patient.
+func _help(mine: CrewMember, delta: float) -> void:
+	var w: Wounds = game.wounds
+	var best := 0
+	for id: int in w.people:
+		if id != mine.id and game.crew.has(id) and (w.down(id) or w.of(id).bleed > 0.0) and (best == 0 or w.down(id) and not w.down(best)):
+			best = id
+	_hurt_for += delta
+	if best == 0 and w.of(mine.id).bleed > 0.0 and _hurt_for < 11.0:
+		w.hold(_hurt_for > 0.5)       # its own wound comes last
+		return
+	if best == 0 or _hurt_for > 9.0:
+		_hurt_for = 0.0
+		w.hold(false)
+		return
+	if w.busy():
+		return
+	var patient: CrewMember = game.crew[best]
+	if w._away(mine.id, best) > Wounds.REACH * 0.8:
+		mine.climb_to(patient.hull.stations[patient.station].exit if patient.seated else patient.shown_position())
+	w.hold(_hurt_for > 0.5)
 
 
 func _fly(mine: CrewMember) -> void:
@@ -135,7 +176,7 @@ func _fly_mission(mine: CrewMember) -> void:
 	var s: FlightState = game.flight.shown
 	var taken: int = game.seats.get("bombardier", 0)
 	# Alone, it lines the plane up and then changes seats.
-	if game.crew.size() == 1 and m.step == Mission.BOMB_RUN and Land.target_distance(s) < (3500.0 if Args.has("weave") else 7500.0):
+	if (game.crew.size() == 1 or Args.has("crew")) and m.step == Mission.BOMB_RUN and Land.target_distance(s) < (3500.0 if Args.has("weave") else 7500.0):
 		_bomb(mine, 0.0)
 		return
 	if not _take_seat(mine, "pilot"):

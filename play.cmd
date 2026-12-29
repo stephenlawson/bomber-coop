@@ -10,5 +10,7 @@ if not defined EXE (
   pause
   exit /b 1
 )
-if not exist "%~dp0.godot\imported" "%EXE%" --headless --path "%~dp0." --import
+rem Always import first, or new files from an update would be missing.
+echo Getting the game ready. The first time takes a minute or two.
+"%EXE%" --headless --path "%~dp0." --import >nul 2>&1
 start "" "%EXE%" --path "%~dp0." -- %*

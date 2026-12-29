@@ -8,6 +8,8 @@ extends Node
 ##                             as far as its keep-out limits allow
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
+##   --people="x,y,z,yaw,walk|seat|crawl|down|downcrawl[,dressed] ..."   airmen to look at instead of the usual ones
+##   --hurt=health,bleeding,passed out   me, and --friend=... for a crewmate standing by
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
 var game: Node
@@ -111,6 +113,7 @@ const VIEWS_B17 := [
 
 func _ready() -> void:
 	process_priority = 100
+	_wound.call_deferred()
 	if Args.has("snap"):
 		await get_tree().create_timer(Args.number("at", 5.0)).timeout
 		for i in int(Args.number("count", 1)):
@@ -125,6 +128,31 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+func _wound() -> void:
+	for who: String in ["hurt", "friend"]:
+		if not Args.has(who):
+			continue
+		await get_tree().create_timer(0.5).timeout
+		var id := 1
+		if who == "friend":
+			id = 99
+			var roster: Dictionary = game.roster.duplicate()
+			roster[id] = "Sam"
+			game._apply_roster(roster)
+			game.crew[id].place(game.me().shown_position() + Vector3(0.1, 0.0, -0.9))
+			if Args.has("friend-seat"):
+				game._give_seat(id, Args.text("friend-seat"))
+				game.crew[id].place(game.hull.stations[Args.text("friend-seat")].seat)
+				game.crew[id].look_yaw = game.hull.stations[Args.text("friend-seat")].get("face", 0.0)
+		var n := Args.text(who).split_floats(",")
+		var p: Dictionary = game.wounds.of(id)
+		p.health = n[0]
+		p.bleed = n[1]
+		p.down = n[2] > 0.0
+		p.times = 1
+		game.wounds.show_all()
+
+
 func _run() -> void:
 	var camera: Camera3D = game._camera
 	var folder := Args.text("shots")
@@ -136,7 +164,13 @@ func _run() -> void:
 	# Stand-ins, so the airmen can be checked without a second player.
 	var people: Array[CrewAvatar] = []
 	var b17: bool = game.hull.title == "b17"
-	for spot: Array in (PEOPLE_B17 if b17 else PEOPLE_B29):
+	var spots: Array = PEOPLE_B17 if b17 else PEOPLE_B29
+	if Args.has("people"):
+		spots = []
+		for spec in Args.text("people").split(" ", false):
+			var n := spec.split(",")
+			spots.append([Vector3(float(n[0]), float(n[1]), float(n[2])), deg_to_rad(float(n[3])), n[4], n.size() > 5])
+	for spot: Array in spots:
 		var person := CrewAvatar.new()
 		person.title = "Sam"
 		game.add_child(person)
@@ -145,6 +179,8 @@ func _run() -> void:
 		person.aiming = not b17 and spot[2] == "seat" and spot[0].z > 0.0
 		person.holding = person.aiming and absf(spot[0].x) > 0.5
 		person.cramped = spot[0].z > 12.0
+		person.down = spot[2].begins_with("down")
+		person.dressed = spot.size() > 3 and spot[3]
 		people.append(person)
 	if b17:      # one in every seat
 		for station: String in game.hull.stations:
@@ -186,8 +222,8 @@ func _run() -> void:
 			await get_tree().process_frame
 			for person in people:
 				var pose: Array = person.get_meta("pose")
-				person.visible = view[0].begins_with("crew")
-				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2] == "crawl", 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
+				person.visible = view[0].begins_with("crew") or Args.has("people")
+				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2].ends_with("crawl"), 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
 			camera.fov = view[5] if view.size() > 5 else 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
 			camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		await RenderingServer.frame_post_draw

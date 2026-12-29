@@ -91,6 +91,7 @@ func begin(mission: bool) -> void:
 			bomb.node.queue_free()
 	falling.clear()
 	game.flak.clear()
+	game.wounds.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
 	_show()
@@ -247,6 +248,7 @@ func _result(s: FlightState) -> Dictionary:
 			["Bombs dropped", "%d of %d" % [load_size - bombs, load_size]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
+			["Crew", game.wounds.report()],
 		],
 		"verdict": bombing + " " + ending,
 		"won": not lost and at_home and flat >= 2,
@@ -453,6 +455,7 @@ func briefing() -> Array:
 		"Gunners: Expect fighters once we leave the island.",
 		"",
 		"Flak: Four batteries around the works. Weave on the way in, then hold steady to bomb.",
+		"First aid: Hold H beside a wounded crewmate.",
 	]
 
 

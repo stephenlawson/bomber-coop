@@ -25,6 +25,8 @@ SCENARIOS = {
     "B-17, joiners set to B-29": ["--plane=b17"],
     # Three gunners against a full wave.
     "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
+    # One friend goes round treating the others, who are hit far more than usual.
+    "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -74,6 +76,22 @@ def fight_problems(rows):
         out.append("nobody shot anything down")
     if not any(r["hit"] for _, r in rows[1:]):
         out.append("no friend hit anything")
+    return out
+
+
+def medic_problems(rows):
+    """Whether everyone agrees on who was wounded, treated and passed out."""
+    out = []
+    host = rows[0][1]["wounds"]
+    for name, r in rows:
+        w = r["wounds"]
+        if r["crew"] != 3:
+            out.append(f"{name}: sees {r['crew']} crew, not 3")
+        for key in ("hits", "faints", "treated", "times", "down", "dressed"):
+            if w[key] != host[key]:
+                out.append(f"{name}: {key} {w[key]}, the host {host[key]}")
+    if host["hits"] < 2 or host["faints"] < 1 or host["treated"] < 2:
+        out.append(f"too little happened: {host['hits']} wounds, {host['faints']} passed out, {host['treated']} treated")
     return out
 
 
@@ -143,7 +161,7 @@ def main():
         folder.mkdir()
         port = PORT + i
         running[title] = (folder, [
-            start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title else "--bot=walker"])])
+            start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title or "medic" in title else "--bot=walker"])])
     time.sleep(1.5)
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder, procs = running[title]
@@ -152,6 +170,10 @@ def main():
         if "mission" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            continue
+        if "medic" in title:
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=top"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=medic"]))
             continue
         if "fight" in title:
             # A friend gets the busiest seat, so their hits always get tested.
@@ -183,10 +205,12 @@ def main():
             rows.append((name, r))
             if r["let_through"] < 1:
                 found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
-            if "fight" not in title and "mission" not in title:
+            if not any(x in title for x in ("fight", "mission", "medic")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
             found += fight_problems(rows)
+        if "medic" in title and len(rows) == 3:
+            found += medic_problems(rows)
         if "mission" in title and len(rows) == 3:
             found += mission_problems(title, rows)
         must_fail = "must fail" in title
@@ -200,6 +224,9 @@ def main():
             if r["fighters_seen"]:
                 print(f"           fighters {r['fighters_seen']}  slip p99/max {r['fighter_slip_p99']:.2f}/{r['fighter_slip_max']:.2f} m"
                       f"  fired {r['fired']}  own hits {r['hit']}  seated {r['seated']:.0f} s  trigger {r['trigger']:.1f} s  shot down {r['kills']}  bomber hit {r['bomber_hits']}")
+            if "medic" in title:
+                w = r["wounds"]
+                print(f"           wounds {w['times']}  passed out {w['faints']}  treated {w['treated']}  own time passed out {w['flown_down']:.0f} s")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
     print("\nReports:", base)

@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	if mission:
 		way.x = mission.steering(_current, stick.x)
 		drag = mission.doors * 4.0
-		if get_parent().pilot_id == 0:
+		if get_parent().pilot_id == 0 or get_parent().wounds.down(get_parent().pilot_id):
 			held = 1.0          # parking brake
 	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, drag)
 	_send_timer += delta

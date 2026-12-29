@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 	for station: String in game.seats:
 		# Whoever sits where engines get mended, unless they are busy shooting.
 		if game.hull.stations[station].get("mends", false) and not game.crew[game.seats[station]].firing:
-			_mend(delta)
+			_mend(delta * game.wounds.strength(game.seats[station]))
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
@@ -298,7 +298,7 @@ func update(delta: float) -> void:
 			continue
 		looks[member.station] = Vector2(member.look_yaw, member.look_pitch)
 		var guns: Array = game.hull.stations[member.station].get("turrets", [])
-		if guns.is_empty():
+		if guns.is_empty() or member.down:
 			continue
 		points[member.station] = aim_point(member)
 		triggers[member.station] = member
@@ -309,7 +309,7 @@ func update(delta: float) -> void:
 	for turret: String in aims:
 		var member: CrewMember = triggers[aims[turret]]
 		if member.firing:
-			shooting[turret] = member.is_me
+			shooting[turret] = member.is_me or member.puppet
 			if member.is_me and game.hull.may_fire(turret):
 				stuck = false
 	# The turrets need a moment to swing round, so do not complain at once.
@@ -501,6 +501,8 @@ func _stopped(from: Vector3, to: Vector3, kind: int) -> bool:
 			if where != null:
 				if Net.is_host():
 					_take_hit(box.part, where)
+					if box.part == "body":
+						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))
 				return true
 		return false
 	for number: int in fighters:
