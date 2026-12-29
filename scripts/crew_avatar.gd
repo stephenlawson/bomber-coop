@@ -62,11 +62,29 @@ func _add_hose() -> void:
 
 func _add_bandage() -> void:
 	var arm := BoneAttachment3D.new()
-	arm.bone_name = "elbow_l"
+	arm.bone_name = "shoulder_l"
 	_bones.add_child(arm)
 	_bandage = Node3D.new()
 	_bandage.visible = false
 	arm.add_child(_bandage)
+	# Turns of gauze round the sleeve, a pad under them and the tied ends.
+	var kit := MeshKit.new()
+	kit.material("gauze", Materials.painted(Color(0.70, 0.67, 0.58), 0.0, 0.0, 0.95))
+	var down_arm := Vector3(-0.251, -0.241, 0.028).normalized()
+	var across := down_arm.cross(Vector3.BACK).normalized()
+	var out := across.cross(down_arm)
+	for i in 7:
+		var points := PackedVector3Array()
+		for k in 40:
+			var a := k * TAU / 40.0
+			var along := 0.205 + i * 0.0125 + 0.007 * sin(a + i * 0.9)
+			points.append(down_arm * along + across * (0.014 + cos(a) * 0.066) + out * (0.053 + sin(a) * 0.071))
+		kit.hose("gauze", points, 0.0085, 8, true)
+	var knot := down_arm * 0.245 + across * -0.056 + out * 0.040
+	kit.pill("gauze", knot - down_arm * 0.012, knot + down_arm * 0.012, 0.011)
+	kit.hose("gauze", PackedVector3Array([knot, knot + Vector3(-0.012, -0.020, -0.006), knot + Vector3(-0.010, -0.048, -0.004)]), 0.005, 6)
+	kit.hose("gauze", PackedVector3Array([knot, knot + Vector3(-0.010, -0.014, 0.014), knot + Vector3(-0.012, -0.036, 0.020)]), 0.005, 6)
+	kit.finish(_bandage)
 
 
 func _turn(bone: String, turn: Basis) -> void:
@@ -141,5 +159,10 @@ func _lie(crawl: bool) -> void:
 		_turn("hip_" + key, Basis(Vector3.BACK, 0.10 * side) * Basis(Vector3.RIGHT, 0.10 if side < 0.0 else 0.42))
 		_turn("knee_" + key, Basis(Vector3.RIGHT, -0.12 if side < 0.0 else -0.85))
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side * (0.75 if side < 0.0 else 0.95))
-		_turn("shoulder_" + key, Basis(Vector3.RIGHT, 0.0) * lower)
-		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, 0.15 if side < 0.0 else 1.1) * lower)
+		var upper := Basis(Vector3.RIGHT, 0.12 if crawl else (-0.12 if side < 0.0 else 0.10)) * lower
+		_turn("shoulder_" + key, upper)
+		# One arm flat on the floor, the other across the body.
+		var fore := Basis(Vector3.RIGHT, 0.10 if crawl else -0.06) * lower
+		if side > 0.0 and not crawl:
+			fore = Basis(Quaternion(Vector3(0.72, -0.69, 0.08).normalized(), Vector3(-0.66, -0.42, -0.62).normalized()))
+		_turn("elbow_" + key, upper.inverse() * fore)

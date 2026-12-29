@@ -18,6 +18,6 @@ void fragment() {
 	float ring = smoothstep(0.25, 1.05, edge);
 	c = mix(c, vec3(0.20, 0.012, 0.008), ring * hit * 0.75);
 	// Out cold: only a dim blur in the middle.
-	c *= 1.0 - dark * (0.90 + 0.10 * smoothstep(0.0, 0.7, edge));
+	c *= 1.0 - dark * (0.55 + 0.45 * smoothstep(0.0, 0.7, edge));
 	COLOR = vec4(c, 1.0);
 }

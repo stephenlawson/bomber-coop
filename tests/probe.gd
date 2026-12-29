@@ -35,6 +35,9 @@ var _together := {}      # the score while everyone was still aboard
 var _seated := 0.0
 var _aimed := 0.0         # seconds a target was near the middle of the sight
 var _last_time := 0.0
+var _hurt := 0
+var _wounds := {}         # who was hurt while everyone was still aboard
+var _down := 0.0          # seconds I was passed out
 var _fighters: Dictionary = {}      # number -> where it was
 var _fighter_slips: Array[float] = []
 var _fighters_seen: Dictionary = {}
@@ -58,7 +61,13 @@ func _process(delta: float) -> void:
 	_let_through = minf(_let_through, Net.let_through())
 	_most_crew = maxi(_most_crew, game.crew.size())
 	if game.crew.size() == _most_crew:
+		_wounds = {"hits": game.wounds.hits, "faints": game.wounds.faints, "treated": game.wounds.treated,
+			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken}
+	if Args.has("test-wounds") and Net.is_host():
+		_hurt_people()
+	if game.wounds.down(Net.my_id()):
+		_down += delta
 	if game.me() and game.me().seated:
 		_seated += delta
 		if game.me().firing:
@@ -155,6 +164,7 @@ func _write() -> void:
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
+		"wounds": _wounds.merged({"flown_down": _down}),
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
 	}
@@ -162,3 +172,28 @@ func _write() -> void:
 	file.store_string(JSON.stringify(report, "  "))
 	file.close()
 	get_tree().quit(0)
+
+
+## Makes sure there is something to treat, then leaves time to treat it, so that
+## everyone reports the same when they leave.
+func _hurt_people() -> void:
+	if _hurt == 0 and _settled > 3.0:
+		_hurt = 1
+		for id: int in game.crew:
+			if game.crew[id].station == "top":
+				game.wounds.wound(id, 120.0)
+	elif _hurt == 1 and _settled > 6.0:
+		_hurt = 2
+		game.wounds.wound(1, 30.0)
+	elif _hurt == 2 and _settled > 11.0:
+		_hurt = 3
+		game.wounds._often = 0.0
+
+
+## One fact about everyone who was wounded, by name.
+func _by_name(what: String) -> Dictionary:
+	var out := {}
+	for id: int in game.wounds.people:
+		if game.wounds.people[id].times > 0:
+			out[game.roster.get(id, str(id))] = game.wounds.people[id][what]
+	return out

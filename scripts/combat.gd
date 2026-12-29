@@ -307,7 +307,7 @@ func update(delta: float) -> void:
 	for turret: String in aims:
 		var member: CrewMember = triggers[aims[turret]]
 		if member.firing:
-			shooting[turret] = member.is_me
+			shooting[turret] = member.is_me or member.puppet
 			if member.is_me and game.hull.may_fire(turret):
 				stuck = false
 	# The turrets need a moment to swing round, so do not complain at once.
@@ -500,7 +500,7 @@ func _stopped(from: Vector3, to: Vector3, kind: int) -> bool:
 				if Net.is_host():
 					_take_hit(box.part, where)
 					if box.part == "body":
-						game.wounds.pierce(where, b - a, randf_range(16.0, 38.0))
+						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))
 				return true
 		return false
 	for number: int in fighters:

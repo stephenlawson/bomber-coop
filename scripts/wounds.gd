@@ -10,8 +10,8 @@ extends Node
 const BLEEDS := 0.014           # health lost per second, for each point of harm
 const BLEEDS_MOST := 0.9
 const SPARED := 4.0             # seconds before the same person can be hit again
-const GETS_THROUGH := 0.45      # the rest stops in armor plate, or misses after all
-const NEAR := 0.27              # how close to the spine a bullet must pass
+const GETS_THROUGH := 0.85      # the rest stops in armor plate, or misses after all
+const NEAR := 0.32              # how close to the spine a bullet must pass
 const REACH := 1.35
 const BY_FRIEND := 4.0          # seconds to bandage someone
 const WAKING := 6.0             # and to bring them round
@@ -27,7 +27,9 @@ enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO }
 var game: Node
 var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times}
 var helping: Dictionary = {}    # helper's id -> patient's id
-var treated := 0                # for the report and the tests
+var treated := 0                # these three are for the tests
+var hits := 0
+var faints := 0
 
 var _work: Dictionary = {}      # helper's id -> seconds spent
 var _slept: Dictionary = {}     # id -> seconds passed out
@@ -52,6 +54,8 @@ func clear() -> void:
 	_slept.clear()
 	_spared.clear()
 	treated = 0
+	hits = 0
+	faints = 0
 	_held = false
 	for member: CrewMember in game.crew.values():
 		member.set_down(false)
@@ -82,13 +86,15 @@ func strength(id: int) -> float:
 
 
 func pack() -> Array:
-	return [people, helping, treated]
+	return [people, helping, treated, hits, faints]
 
 
 func apply(data: Array) -> void:
 	people = data[0]
 	helping = data[1]
 	treated = data[2]
+	hits = data[3]
+	faints = data[4]
 	show_all()
 
 
@@ -147,6 +153,7 @@ func wound(id: int, harm: float) -> void:
 	p.bleed = minf(p.bleed + harm * BLEEDS, BLEEDS_MOST)
 	p.dressed = false
 	p.times += 1
+	hits += 1
 	if p.health <= 0.0:
 		_faint(id)
 	else:
@@ -209,7 +216,6 @@ func _treat(helper: int, patient: int) -> void:
 	p.bleed = 0.0
 	p.down = false
 	p.dressed = true
-	treated += 1
 	_stop(helper)
 	_tell(patient, WOKEN if was_down else DRESSED, helper)
 
@@ -231,11 +237,16 @@ func ask_to_help(patient: int) -> void:
 			return
 		if patient == 0:
 			_stop(sender)
-		elif can_help(sender, patient, 0.4):
-			_work[sender] = 0.0
-			var now := helping.duplicate()
-			now[sender] = patient
-			helpers.rpc(now))
+		else:
+			start_help(sender, patient))
+
+
+func start_help(helper: int, patient: int) -> void:
+	if can_help(helper, patient, 0.4):
+		_work[helper] = 0.0
+		var now := helping.duplicate()
+		now[helper] = patient
+		helpers.rpc(now)
 
 
 # --- messages from the host --------------------------------------------------
@@ -252,13 +263,14 @@ func helpers(now: Dictionary) -> void:
 func changed(id: int, state: Array, what: int, by: int) -> void:
 	var show := func() -> void:
 		var p := of(id)
+		hits += maxi(state[4] - p.times, 0)      # the host has counted already
 		p.health = state[0]
 		p.bleed = state[1]
 		p.down = state[2]
 		p.dressed = state[3]
 		p.times = state[4]
-		if not Net.is_host() and what in [DRESSED, WOKEN]:
-			treated += 1
+		treated += int(what in [DRESSED, WOKEN])
+		faints += int(what == FAINTED)
 		_show(id)
 		_announce(id, what, by)
 	if Net.is_host():
@@ -326,17 +338,20 @@ func _away(helper: int, patient: int) -> float:
 	return out
 
 
-## Who I could treat right now. A friend comes before my own wound.
+## Who I could treat right now: first someone passed out, then a friend who is
+## bleeding, then my own wound, then a friend who is only weak.
 func patient_near() -> int:
 	var me := Net.my_id()
 	var best := 0
 	var least := INF
 	for id: int in people:
-		if id != me and can_help(me, id) and _away(me, id) < least:
-			least = _away(me, id)
+		if not can_help(me, id):
+			continue
+		var p: Dictionary = people[id]
+		var rank := 20.0 if id == me else (0.0 if p.down else (10.0 if p.bleed > 0.0 else 30.0)) + _away(me, id)
+		if rank < least:
+			least = rank
 			best = id
-	if best == 0 and can_help(me, me):
-		best = me
 	return best
 
 

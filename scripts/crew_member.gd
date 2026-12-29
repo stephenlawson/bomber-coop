@@ -14,6 +14,7 @@ const CRAWL_EYE := 0.40
 
 var id := 0
 var is_me := false
+var puppet := false        # moved by this PC for a test, and its shots count
 var hull: Hull
 var station := ""          # which seat, or empty when walking about
 var seated := false

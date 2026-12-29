@@ -109,9 +109,13 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/keys.gd").new()
+		var key_test: Node = load("res://tests/wounds.gd" if Args.text("keys") == "wounds" else "res://tests/keys.gd").new()
 		key_test.game = self
 		add_child(key_test)
+	if Args.has("crew"):
+		var others: Node = load("res://tests/crew.gd").new()
+		others.game = self
+		add_child(others)
 	if Args.has("motion"):
 		var motion: Node = load("res://tests/motion.gd").new()
 		motion.game = self
@@ -401,6 +405,7 @@ func _physics_process(delta: float) -> void:
 		if wounds.busy():
 			mine.wish = Vector2.ZERO
 			mine.firing = false
+			sight.steer = 0.0
 			if mine.station == "pilot":
 				flight.stick = Vector2.ZERO
 				flight.throttle_change = 0.0

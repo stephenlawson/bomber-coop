@@ -212,6 +212,6 @@ func _tear(from: Vector3, near: float) -> void:
 		if not hit.is_empty():
 			hits.append(hit)
 			if hit[0] == "body":
-				game.wounds.pierce(hit[1], to - from, randf_range(14.0, 42.0))
+				game.wounds.pierce(hit[1], to - from, randf_range(18.0, 60.0))
 	if not hits.is_empty():
 		game.combat.take_splinters(hits)
