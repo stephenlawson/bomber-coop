@@ -17,6 +17,8 @@ static func texture(title: String) -> Texture2D:
 
 
 static func material(title: String) -> Material:
+	if title == "airman_face":       # face and hands share one picture
+		return material("airman_skin")
 	if _materials.has(title):
 		return _materials[title]
 	if title.begins_with("turret_") or title.begins_with("gear_") and texture(title + "_color") == null and title not in ["gear_lens"]:

@@ -75,9 +75,9 @@ All 12 are good and in the game. Sizes, directions, hinges and triangle counts a
 
 `python tools/prepare_scenery.py` and `python tools/prepare_b17_guns.py` turn them into game files. The game paints the airfield pieces itself, because the greens were a little too bright.
 
-Two things could be nicer, if ChatGPT is open anyway:
+The second versions of `jeep` (lower windshield) and `quonset_hut` (real ribs, rust) are in the game too. Nothing left to change.
 
-> jeep.glb: make the windshield 15 cm lower and round the front fenders. quonset_hut.glb: model the corrugation as real ribs instead of painted stripes, and add rust streaks below the vents.
+The originals are sorted into folders, see [assets/incoming](../assets/incoming/README.md).
 
 ## Next batch for ChatGPT
 

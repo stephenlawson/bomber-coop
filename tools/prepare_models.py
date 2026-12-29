@@ -423,7 +423,7 @@ def airman(folder):
             continue        # his own helmet
         on_head = material in ("Material.006", "Material.004") or material == "Material.007" and points[0][1] > 1.5
         (heads if on_head else shapes).setdefault(names[material], Shape()).add(points, normals, uvs, index)
-    save_textures(glb, names, 2048)
+    save_textures(glb, {k: v for k, v in names.items() if v != "airman_face"}, 2048)      # the face uses the skin picture
 
     # Joints, measured from the model's own arms and legs.
     suit = shapes["airman_suit"].points

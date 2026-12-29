@@ -17,7 +17,7 @@ CHAIR_LIFT = 0.60
 def pieces(name, node, y):
     """Which game file a triangle belongs to. Moving parts get their own."""
     if name == "gunner_sight":
-        return "sight_head" if node == "Sight" else "sight_base"
+        return "sight_head" if node == "Sight" else None        # it hangs from the roof here
     if name == "top_gunner_chair":
         return "chair_seat" if y > 0.5 else "chair_base"
     if name == "waist_gun":

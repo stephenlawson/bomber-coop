@@ -38,5 +38,4 @@ def convert(path, ours):
 
 if __name__ == "__main__":
     for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-nose", "b17_nose"), ("B17-tail", "b17_tail")):
-        found = [p for p in Path(sys.argv[1]).rglob(title + ".glb")]
-        convert(max(found, key=lambda p: p.stat().st_mtime), ours)
+        convert(next(Path(sys.argv[1]).rglob(title + ".glb")), ours)
