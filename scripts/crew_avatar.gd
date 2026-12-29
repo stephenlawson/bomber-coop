@@ -23,7 +23,10 @@ var lie_at := Vector3.ZERO    # where there is room for that
 var lie_turn := Basis.IDENTITY
 var dressed := false    # a bandage round the arm
 
+var carrying := false   # a fire extinguisher, in both hands
+
 var _bandage: Node3D
+var _tool: Node3D
 var _body: Node3D
 var _bones: Skeleton3D
 var _head := Node3D.new()
@@ -123,6 +126,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_head.rotation = _head.rotation.lerp(Vector3(-0.55, 0, 0), _duck)
 		if not seated and not standing:
 			_body.position.y = -0.62 * _duck
+	_carry(crawl)
 	if down:
 		if seated:
 			_slump()
@@ -167,6 +171,9 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 				knee = lerpf(knee, -2.0 * hip, _duck)
 			arm = lerpf(arm, 1.62, _duck)
 			elbow = lerpf(elbow, 2.45, _duck)
+		if carrying and not crawl and not seated and not standing:
+			arm = 0.62 if side < 0.0 else 0.42
+			elbow = 1.02 if side < 0.0 else 1.10
 		if crawl:
 			hip = 0.55 + swing * 0.5 * _pace
 			knee = -1.0
@@ -176,9 +183,21 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_turn("knee_" + key, Basis(Vector3.RIGHT, knee))
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
-		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and (seated or standing) else Basis(Vector3.UP, 0.62 * side * _duck)
+		var inward := Basis(Vector3.UP, 0.42 * side) if carrying and not crawl or aiming and (seated or standing) else Basis(Vector3.UP, 0.62 * side * _duck)
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
+
+
+## Held upright before the chest, or pushed along the floor ahead.
+func _carry(crawl: bool) -> void:
+	if carrying and _tool == null:
+		_tool = FireShow.extinguisher(true)
+		add_child(_tool)
+	if _tool == null:
+		return
+	_tool.visible = carrying and not down
+	_tool.rotation.y = _body.rotation.y
+	_tool.position = Basis(Vector3.UP, _body.rotation.y) * (Vector3(0.24, 0.20, -0.20) if crawl else Vector3(0.10, 1.02, -0.38))
 
 
 ## Out cold in the seat: sagging to one side, chin on the chest, arms loose.

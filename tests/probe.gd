@@ -36,6 +36,8 @@ var _seated := 0.0
 var _aimed := 0.0         # seconds a target was near the middle of the sight
 var _last_time := 0.0
 var _hurt := 0
+var _fires := {}          # the same for what burns
+var _lit := 0
 var _wounds := {}         # who was hurt while everyone was still aboard
 var _down := 0.0          # seconds I was passed out
 var _fighters: Dictionary = {}      # number -> where it was
@@ -66,6 +68,10 @@ func _process(delta: float) -> void:
 		_wounds = {"hits": game.wounds.hits, "faints": game.wounds.faints, "treated": game.wounds.treated,
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed")}
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size()}
+		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
+			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
+	if Args.has("test-fires") and Net.is_host():
+		_light_fires()
 	if Args.has("test-wounds") and Net.is_host():
 		_hurt_people()
 	if game.wounds.down(Net.my_id()):
@@ -167,6 +173,7 @@ func _write() -> void:
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"wounds": _wounds.merged({"flown_down": _down}),
+		"fires": _fires,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
 	}
@@ -198,4 +205,27 @@ func _by_name(what: String) -> Dictionary:
 	for id: int in game.wounds.people:
 		if game.wounds.people[id].times > 0:
 			out[game.roster.get(id, str(id))] = game.wounds.people[id][what]
+	return out
+
+
+## One to put out, and later one that still burns when the last friend joins.
+func _light_fires() -> void:
+	var f: Fires = game.fires
+	if _lit == 0 and _settled > 3.0 or _lit == 1 and _settled > 12.0:
+		f._begin(f.plan.nearest(Vector3(0, -0.5, -9.0 if _lit == 0 else 2.6), []), Fires.STARTED)
+		_lit += 1
+
+
+func _burning() -> Dictionary:
+	var out := {}
+	for spot: int in game.fires.burning:
+		out[str(spot)] = game.fires.burning[spot]
+	return out
+
+
+## Which extinguisher each person has, by name.
+func _held() -> Dictionary:
+	var out := {}
+	for id: int in game.fires.held:
+		out[game.roster.get(id, str(id))] = game.fires.held[id]
 	return out

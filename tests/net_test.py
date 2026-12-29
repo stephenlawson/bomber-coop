@@ -14,6 +14,7 @@ GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT 
 SECONDS = 30
 MISSION_SECONDS = 56
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
+LATE = 18          # seconds until the fourth player joins, where there is one
 WARP = 20  # covers ground 20 times faster, handles the same
 
 BAD = ["--lag=100", "--jitter=40", "--loss=5"]
@@ -29,6 +30,9 @@ SCENARIOS = {
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
     "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds"],
+    # One friend puts out a fire and stands by the next, which still burns when a fourth joins.
+    "fires, bad connection": BAD + ["--fighters=0", "--test-fires", "--puts-out=1"],
+    "fires in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--test-fires", "--puts-out=1"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -52,6 +56,8 @@ def start(name, port, folder, extra, role):
     seconds = MISSION_SECONDS if "--mission" in extra else SECONDS
     if name == "host":
         seconds += 6
+    if name == "late":
+        seconds -= LATE + 1
     cmd = [GODOT, "--headless", "--path", str(ROOT), "--", f"--name={name}", f"--port={port}",
            f"--report={folder / (name + '.json')}", f"--duration={seconds}", "--expect=3",
            f"--warp={1 if '--mission' in extra else WARP}", *role, *extra]
@@ -97,6 +103,28 @@ def medic_problems(rows):
                 out.append(f"{name}: {key} {w[key]}, the host {host[key]}")
     if host["hits"] < 2 or host["faints"] < 1 or host["treated"] < 2:
         out.append(f"too little happened: {host['hits']} wounds, {host['faints']} passed out, {host['treated']} treated")
+    return out
+
+
+def fire_problems(rows):
+    """Whether everyone sees the same fires, and who has which extinguisher."""
+    out = []
+    host = rows[0][1]["fires"]
+    for name, r in rows:
+        f = r["fires"]
+        if r["crew"] != 4:
+            out.append(f"{name}: sees {r['crew']} crew, not 4")
+        for key in ("started", "put_out", "held", "shown"):
+            if f[key] != host[key]:
+                out.append(f"{name}: {key} {f[key]}, the host {host[key]}")
+        if f["burning"].keys() != host["burning"].keys() or any(abs(f["burning"][k] - v) > 0.05 for k, v in host["burning"].items()):
+            out.append(f"{name}: burning {f['burning']}, the host {host['burning']}")
+        if any(abs(a - b) > 0.05 for a, b in zip(f["charge"], host["charge"])):
+            out.append(f"{name}: extinguishers {f['charge']}, the host {host['charge']}")
+        if not f["seen_spray"] and name != "late":
+            out.append(f"{name}: never saw anybody spray")
+    if len(rows) != 4 or host["put_out"] != 1 or len(host["burning"]) != 1 or host["held"].keys() != {"walker"}:
+        out.append(f"not what should have happened: {host}")
     return out
 
 
@@ -168,7 +196,7 @@ def main():
         folder.mkdir()
         port = PORT + i
         running[title] = (folder, [
-            start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title or "medic" in title else "--bot=walker"])])
+            start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title or "medic" in title or "fires" in title else "--bot=walker"])])
     time.sleep(1.5)
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder, procs = running[title]
@@ -177,6 +205,10 @@ def main():
         if "mission" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=left" if "AI crew" in title else "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            continue
+        if "fires" in title:
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=fireman"]))
             continue
         if "medic" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=top"]))
@@ -189,6 +221,11 @@ def main():
             continue
         procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=walker"]))
+    if any("fires" in title for title in SCENARIOS):
+        time.sleep(LATE)
+        for i, (title, extra) in enumerate(SCENARIOS.items()):
+            if "fires" in title:
+                running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=tail"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
@@ -198,7 +235,7 @@ def main():
                 p.kill()
         found, rows = [], []
         plane = "b17" if "--plane=b17" in SCENARIOS[title] else "b29"
-        for name in ["host", "pilot", "walker"]:
+        for name in ["host", "pilot", "walker"] + ["late"] * ("fires" in title):
             path = folder / (name + ".json")
             log = (folder / (name + ".log")).read_text(errors="replace")
             for line in log.splitlines():
@@ -212,12 +249,14 @@ def main():
             rows.append((name, r))
             if r["let_through"] < 1:
                 found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
-            if not any(x in title for x in ("fight", "mission", "medic")):
+            if not any(x in title for x in ("fight", "mission", "medic", "fires")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
             found += fight_problems(rows, 8 if "AI crew" in title else 3, extra)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
+        if "fires" in title:
+            found += fire_problems(rows) if rows else []
         if "mission" in title and len(rows) == 3:
             found += mission_problems(title, rows)
         must_fail = "must fail" in title
@@ -234,6 +273,9 @@ def main():
             if "medic" in title:
                 w = r["wounds"]
                 print(f"           wounds {w['times']}  passed out {w['faints']}  treated {w['treated']}  own time passed out {w['flown_down']:.0f} s")
+            if "fires" in title:
+                f = r["fires"]
+                print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
     print("\nReports:", base)

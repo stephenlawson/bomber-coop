@@ -312,6 +312,8 @@ func take_splinters(hits: Array) -> void:
 	for hit: Array in hits:
 		_hurt(hit[0], SPLINTER_DAMAGE)
 		damage.tear(hit[0], hit[1], SPLINTER_TEAR)
+		if hit[0] == "body":
+			game.fires.struck(hit[1])
 		if places.size() < 10:
 			places.append(hit[1])
 	splinters.rpc(places)
@@ -698,6 +700,8 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 			if where != null:
 				if Net.is_host():
 					_take_hit(box.part, where)
+					if box.part == "body":
+						game.fires.struck(where)
 					# A big wave tears up the plane more, but should not mow down the crew.
 					if box.part == "body" and randf() * _still_here() < WOUNDING:
 						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))

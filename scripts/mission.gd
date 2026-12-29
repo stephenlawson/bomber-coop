@@ -94,6 +94,7 @@ func begin(mission: bool) -> void:
 	falling.clear()
 	game.flak.clear()
 	game.wounds.clear()
+	game.fires.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
 	_show()
@@ -253,7 +254,7 @@ func _result(s: FlightState) -> Dictionary:
 			["Bombs dropped", "%d of %d" % [load_size - bombs, load_size]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
-			["Crew", game.wounds.report()],
+			["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()],
 		],
 		"verdict": bombing + " " + ending,
 		"won": not lost and at_home and harmed >= 1.7,

@@ -29,6 +29,7 @@ var pick := 0              # which of the seat's turrets they chose, counting fr
 var fell_count := 0
 var down := false          # passed out, on the floor
 var dressed := false       # wears a bandage
+var carrying := false      # a fire extinguisher
 var pace := 1.0            # slower when hurt
 
 var _buffer := SnapshotBuffer.new()
@@ -294,6 +295,7 @@ func update_shown(delta: float) -> void:
 			_avatar.lie_at = room[0]
 			_avatar.lie_turn = room[1]
 		_avatar.dressed = dressed
+		_avatar.carrying = carrying
 		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 

@@ -8,6 +8,7 @@ extends Node
 ## --bot=mission  flies the whole mission, and drops the bombs too if nobody else can
 ## --bot=bomber   the bombardier for a mission
 ## --bot=medic    goes to whoever is hurt and helps them
+## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
 ## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
 ## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
@@ -43,6 +44,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_fly_mission(mine)
 		"medic":
 			_help(mine, delta)
+		"fireman":
+			_fight_fire(mine)
 		"bomber":
 			_bomb(mine, delta)
 		_:
@@ -82,6 +85,35 @@ func _help(mine: CrewMember, delta: float) -> void:
 	if w._away(mine.id, best) > Wounds.REACH * 0.8:
 		mine.climb_to(patient.hull.stations[patient.station].exit if patient.seated else patient.shown_position())
 	w.hold(_hurt_for > 0.5)
+
+
+## Like the medic it does not walk, but appears where it is needed.
+func _fight_fire(mine: CrewMember) -> void:
+	var fires: Fires = game.fires
+	mine.firing = false
+	if fires.burning.is_empty():
+		if fires.held.has(mine.id) and _time - _asked_at > 2.5:
+			_asked_at = _time
+			mine.climb_to(game.ai._firemen.stand_by(fires.held[mine.id]))
+			fires.ask_for_tool.rpc_id(1, -1)
+		return
+	var spot: int = fires.burning.keys()[0]
+	if not fires.held.has(mine.id):
+		var tool := fires.nearest_tool(fires.plan.spots[spot].at)
+		if tool >= 0 and _time - _asked_at > 1.5:
+			_asked_at = _time
+			mine.climb_to(game.ai._firemen.stand_by(tool))
+			fires.ask_for_tool.rpc_id(1, tool)
+		return
+	if _time - _asked_at < 0.8 or fires.put_out >= Args.number("puts-out", 99):
+		return
+	var goal: Vector3 = fires.plan.spots[spot].at + Vector3(0, 0.1, 0)
+	if fires.eyes(mine.id).distance_to(goal) > 2.4:
+		mine.climb_to(game.ai._firemen._on_aisle(goal + Vector3(0, 0, 1.2 if goal.z < 3.0 else -1.2)))
+	var way := goal - fires.eyes(mine.id)
+	mine.look_yaw = atan2(-way.x, -way.z)
+	mine.look_pitch = atan2(way.y, Vector2(way.x, way.z).length())
+	mine.firing = fires.reaches(mine.id, spot)
 
 
 func _fly(mine: CrewMember) -> void:
