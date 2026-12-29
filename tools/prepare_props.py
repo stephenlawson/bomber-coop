@@ -1,4 +1,4 @@
-"""Turns the B-29 equipment made with ChatGPT into game files.
+"""Turns the equipment made with ChatGPT into game files.
 
     python tools/prepare_props.py assets/incoming
 
@@ -20,6 +20,8 @@ def pieces(name, node, y):
         return "sight_head" if node == "Sight" else "sight_base"
     if name == "top_gunner_chair":
         return "chair_seat" if y > 0.5 else "chair_base"
+    if name == "waist_gun":
+        return {"Display": "waist_gun_top", "Mount": "waist_gun_yoke", "Belt": "waist_gun_belt"}.get(node, "waist_gun_post")
     return name
 
 
@@ -43,6 +45,8 @@ def convert(path):
             if node == "Sight" and in_the_way([points[k] for k in three], look):
                 continue
             split.setdefault(pieces(name, node, max(points[k][1] for k in three)), []).extend(three)
+            if node == "Display" and min(points[k][2] for k in three) > 0.262:
+                split.setdefault("gun_barrel", []).extend(three)      # the turrets use the same barrel
         points = [(x, y + (lift if y > 0.22 else 0.0), z) for x, y, z in points]
         for piece, part in split.items():
             files.setdefault(piece, {}).setdefault("prop_" + look, Shape()).add(points, normals, [(0.0, 0.0)] * len(points), part)
@@ -51,5 +55,8 @@ def convert(path):
 
 
 if __name__ == "__main__":
-    for wanted in ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle"]:
-        convert(next(Path(sys.argv[1]).rglob(wanted + ".glb")))
+    wanted = ["gunner_sight", "top_gunner_chair", "engineer_panel", "radar_station", "radio_station", "oxygen_bottle",
+              "waist_gun", "pilot_seat", "control_column", "throttle_stand", "instrument_panel", "radio_desk",
+              "bomb_500lb", "crew_bunk", "navigator_table", "side_gunner_seat"]
+    for title in wanted:
+        convert(next(Path(sys.argv[1]).rglob(title + ".glb")))

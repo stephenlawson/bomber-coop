@@ -1,8 +1,8 @@
 class_name HullB29
 extends Hull
-## The B-29. Two pressurized cabins, joined by a crawl tunnel over the bomb
-## bays. Nobody touches a gun: gunners look through domes, and the turrets
-## outside turn to follow them.
+## The B-29. Two cabins, joined by a crawl tunnel over the bomb bays. The side
+## gunners hold a gun at an open window. The top gunner and bombardier look
+## through a sight, and the turrets outside turn to follow them.
 ##
 ## The nose is a downloaded cockpit, fitted by tools/prepare_b29.py. Everything
 ## behind the pilots is built here.
@@ -19,8 +19,12 @@ const TUNNEL_WIDE := 0.43
 const TUNNEL_FLOOR := 0.385
 const DOME := 1.47             # the top gunner's place along the plane
 const BLISTER := Vector3(1.40, 0.11, 1.75)
+const GUN := Vector3(1.28, 0.11, 1.75)    # where the right window's gun turns
+const BEHIND_GUN := Vector3(0, 0.243, 0.52)   # the gunner's eye, in line with the ring sight
 const SIGHT_SIZE := 0.85
-const TURN_SPEED := 1.6        # radians per second
+const TURN_SPEED := 2.4        # radians per second
+## The outline of a turret's dome, from the middle out: distance, height.
+const DOME_LINE := [Vector2(0.0, 1.0), Vector2(0.25, 0.957), Vector2(0.52, 0.84), Vector2(0.78, 0.615), Vector2(0.96, 0.345)]
 
 ## The round holes in the two instrument panels: across, up, what it shows.
 const DIALS := [
@@ -29,10 +33,10 @@ const DIALS := [
 	[0.480, 0.084, "throttle"], [0.591, 0.089, "speed"], [0.702, 0.092, "horizon"], [0.815, 0.090, "altitude"], [0.927, 0.098, "heading"], [0.418, -0.017, ""],
 ]
 
-var _turrets: Dictionary = {}  # name -> {base, guns, rest}
+var _pivots: Dictionary = {}   # turret -> {base, guns}
 var _sights: Dictionary = {}   # station -> {node, arm, foot}
 var _aim: Dictionary = {}      # turret -> Vector2
-var _paints: Dictionary = {}   # for the equipment models
+var _on_target: Dictionary = {}
 var _chair: Node3D             # the top gunner's seat, which turns with them
 
 
@@ -46,16 +50,38 @@ func _init() -> void:
 	stations = {
 		"pilot": {"label": "pilot", "seat": Vector3(-0.70, -1.02, -12.60), "exit": aisle},
 		"bombardier": {"label": "bombardier", "seat": Vector3(0.0, -1.13, -13.62), "exit": Vector3(0.0, FLOOR + 0.03, -13.05),
-			"turns": 1.5, "turrets": ["lower_front"]},
+			"turns": 1.05, "up": 0.60, "down": -0.80, "round": true, "turrets": ["lower_front", "upper_front"]},
 		"engineer": {"label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
 			"face": PI, "turns": 1.9},
 		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
-			"face": PI, "turns": INF, "up": 1.35, "down": -0.45, "swivel": true, "turrets": ["upper_front", "upper_back"]},
-		"left": {"label": "left gunner", "seat": Vector3(-0.98, -1.12, BLISTER.z), "exit": Vector3(-0.42, AFT + 0.03, BLISTER.z + 0.30),
-			"face": PI * 0.5, "turns": 1.35, "up": 0.95, "down": -1.05, "turrets": ["lower_back"]},
-		"right": {"label": "right gunner", "seat": Vector3(0.98, -1.12, BLISTER.z), "exit": Vector3(0.42, AFT + 0.03, BLISTER.z + 0.30),
-			"face": -PI * 0.5, "turns": 1.35, "up": 0.95, "down": -1.05, "turrets": ["lower_back"]},
+			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front", "tail"]},
+		"left": {"label": "left gunner", "seat": Vector3(-0.84, -1.12, BLISTER.z), "exit": Vector3(-0.40, AFT + 0.03, BLISTER.z + 0.34),
+			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["left_gun", "lower_back", "tail"]},
+		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
+			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["right_gun", "lower_back", "tail"]},
 	}
+	turrets = {
+		"upper_front": {"at": Vector3(0, 1.37, -10.65), "rest": 0.0, "up": true, "long": 1.36, "apart": 0.24, "dome": 0.40, "wide": 0.68},
+		"lower_front": {"at": Vector3(0, -1.79, -10.50), "rest": 0.0, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.34, "wide": 0.59},
+		"upper_back": {"at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.36, "wide": 0.62},
+		"lower_back": {"at": Vector3(0, -0.66, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.32, "wide": 0.58},
+		"tail": {"at": Vector3(0, 0.58, 14.70), "rest": PI, "up": true, "long": 1.10, "apart": 0.20, "turns": 0.55, "tilts": 0.50},
+		"left_gun": {"at": Vector3(-GUN.x, GUN.y, GUN.z), "rest": PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
+		"right_gun": {"at": GUN, "rest": -PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
+	}
+	keep_off = [AABB(Vector3(-0.44, 1.0, DOME - 0.44), Vector3(0.88, 0.63, 0.88)), AABB(Vector3(-0.22, 1.0, -8.92), Vector3(0.44, 0.42, 0.44))]
+	for key: String in turrets:
+		_aim[key] = Vector2(turrets[key].rest, 0.0)
+	hit_boxes = [
+		{"part": "body", "box": AABB(Vector3(-1.2, -1.45, -14.6), Vector3(2.4, 2.55, 20.6))},
+		{"part": "body", "box": AABB(Vector3(-0.85, -0.45, 6.0), Vector3(1.7, 1.7, 9.0))},
+		{"part": "wing", "box": AABB(Vector3(-9.0, -0.35, -5.9), Vector3(18.0, 0.7, 4.6))},
+		{"part": "wing", "box": AABB(Vector3(-21.4, 0.55, -5.0), Vector3(12.4, 0.6, 3.2))},
+		{"part": "wing", "box": AABB(Vector3(9.0, 0.55, -5.0), Vector3(12.4, 0.6, 3.2))},
+		{"part": "tail", "box": AABB(Vector3(-0.18, 1.2, 10.2), Vector3(0.36, 5.0, 4.0))},
+		{"part": "tail", "box": AABB(Vector3(-6.5, 0.85, 10.9), Vector3(13.0, 0.25, 2.4))},
+	]
+	_engine_boxes(Vector3(1.5, 1.6, 4.4))
 	var front := Vector3(0.0, FLOOR, FRONT_WALL - 0.45)
 	var back := Vector3(0.0, AFT, AFT_WALL + 0.42)
 	passages = [
@@ -75,7 +101,6 @@ func _ready() -> void:
 		return
 	_setup_materials()
 	(_kit.look("frame") as ShaderMaterial).set_shader_parameter("metal_outside", true)
-	_kit.material("cushion", Materials.painted(Color(0.36, 0.38, 0.27), 0.0, 0.0, 0.92))
 	_kit.material("leather", Materials.painted(Color(0.21, 0.165, 0.125), 0.0, 0.0, 0.66))
 	_kit.material("quilt", Materials.painted(Color(0.40, 0.43, 0.31), 0.0, 0.0, 0.95))
 	_add_airframe()
@@ -130,58 +155,177 @@ func _add_airframe() -> void:
 			inside.set_shader_parameter("cut_by_place", true)
 			_second_look(part, inside, 1)
 		if look.begins_with("turret_"):
-			_hang_turret(part, look.trim_prefix("turret_"))
+			_hang_dome(part, look.trim_prefix("turret_").trim_suffix("_dome"))
+	for key: String in ["upper_front", "lower_front", "upper_back", "lower_back", "tail"]:
+		_add_turret_guns(key)
 	for hub: Array in shape().engines:
 		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.05), 5.1)
 
 
-## Moves a turret's parts onto a pivot so it can turn.
-func _hang_turret(part: MeshInstance3D, look: String) -> void:
-	var key := look.get_slice("_", 0) + "_" + look.get_slice("_", 1)
-	var middle: Vector3 = {"upper_front": Vector3(0, 1.46, -10.65), "lower_front": Vector3(0, -1.87, -10.50),
-		"upper_back": Vector3(0, 1.44, 3.17), "lower_back": Vector3(0, -0.74, 8.90)}[key]
-	if not _turrets.has(key):
+func _pivot(key: String) -> Dictionary:
+	if not _pivots.has(key):
 		var base := Node3D.new()
 		var guns := Node3D.new()
 		add_child(base)
 		base.add_child(guns)
-		base.position = middle
-		_turrets[key] = {"base": base, "guns": guns, "rest": PI if key.ends_with("back") else 0.0}
-		_aim[key] = Vector2(_turrets[key].rest, 0.0)
-	var pivot: Node3D = _turrets[key].guns if look.ends_with("guns") else _turrets[key].base
-	part.reparent(pivot, false)
-	part.transform = Transform3D(Basis.IDENTITY, -middle)
+		base.position = turrets[key].at
+		_pivots[key] = {"base": base, "guns": guns, "barrels": [], "kick": [0.0, 0.0]}
+	return _pivots[key]
 
 
-func update_stations(looks: Dictionary, my_station: String, delta: float) -> void:
-	if _turrets.is_empty():
-		return
+## The model's domes are ovals, which wobble when they turn. Make them round.
+func _hang_dome(part: MeshInstance3D, key: String) -> void:
+	var turret: Dictionary = turrets[key]
+	var box := part.mesh.get_aabb()
+	var fit := Vector3(turret.wide * 2.0 / box.size.x, 1.0, turret.wide * 2.0 / box.size.z)
+	part.reparent(_pivot(key).base, false)
+	part.transform = Transform3D(Basis.from_scale(fit), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -turret.at)
+	_add_slots(key)
+
+
+## Two real barrels, starting inside the dome so they never come loose from it.
+func _add_turret_guns(key: String) -> void:
+	var turret: Dictionary = turrets[key]
+	var pivot := _pivot(key)
+	for side: float in [-0.5, 0.5]:
+		var gun := Node3D.new()
+		pivot.guns.add_child(gun)
+		gun.position.x = side * turret.apart
+		# The model points backwards, with its muzzle 1.014 m from the hinge.
+		_prop("gun_barrel", Vector3(0, -GUN_TILTS_AT, 1.014 - turret.long), Basis(Vector3.UP, PI)).reparent(gun, false)
+		var inner := MeshInstance3D.new()
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.036
+		rod.bottom_radius = 0.036
+		rod.height = turret.long - 0.73
+		inner.mesh = rod
+		inner.material_override = _kit.look("steel")
+		inner.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -rod.height * 0.5))
+		gun.add_child(inner)
+		pivot.barrels.append(gun)
+	for part: MeshInstance3D in pivot.base.find_children("*", "MeshInstance3D", true, false):
+		part.layers = OUTSIDE_LAYER
+
+
+## The dark openings that the guns rise and dip through.
+func _add_slots(key: String) -> void:
+	var turret: Dictionary = turrets[key]
+	var flip := 1.0 if turret.up else -1.0
+	var kit := MeshKit.new()
+	kit.material("rubber", _kit.look("rubber"))
+	kit.material("steel", _kit.look("steel"))
+	# The dome's base, seen from the point the guns turn around.
+	var low: float = -(1.35 - 1.179) if key == "upper_back" else (-(1.37 - 1.169) if key == "upper_front" else -(1.79 - 1.625 if key == "lower_front" else 0.66 - 0.50))
+	for side: float in [-0.5, 0.5]:
+		var x: float = side * turret.apart
+		var last := Vector3.INF
+		for i in 22:
+			var ahead: float = lerpf(-0.02, 0.935, i / 21.0) * turret.wide
+			var out: float = Vector2(x, ahead).length() / turret.wide
+			if out > 0.955:
+				break
+			var p := Vector3(x, (low + _dome_height(out) * turret.dome) * flip, -ahead)
+			if last != Vector3.INF:
+				var up := (p - last).cross(Vector3.LEFT).normalized() * flip
+				kit.bar("rubber", last, p + (p - last) * 0.15, 0.090, 0.012, up)
+				for edge: float in [-0.050, 0.050]:
+					kit.bar("steel", last + Vector3(edge, 0, 0), p + (p - last) * 0.15 + Vector3(edge, 0, 0), 0.012, 0.026, up)
+			last = p
+	kit.finish(_pivot(key).base)
+
+
+func _dome_height(out: float) -> float:
+	for i in range(1, DOME_LINE.size()):
+		if out <= DOME_LINE[i].x:
+			return lerpf(DOME_LINE[i - 1].y, DOME_LINE[i].y, (out - DOME_LINE[i - 1].x) / (DOME_LINE[i].x - DOME_LINE[i - 1].x))
+	return DOME_LINE[-1].y
+
+
+## The gunner's eye swings with the gun, so it always looks along the sights.
+func eye(station: String, look: Vector2) -> Vector3:
+	var gun: String = station + "_gun"
+	if not turrets.has(gun):
+		return super(station, look)
+	return turrets[gun].at + Basis.from_euler(Vector3(look.y, look.x, 0)) * BEHIND_GUN
+
+
+func kick(key: String, which: int) -> void:
+	if _pivots.has(key):
+		_pivots[key].kick[which] = 1.0
+
+
+func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my_station: String, delta: float) -> void:
 	var wanted: Dictionary = {}
-	for station: String in looks:
-		for turret: String in stations[station].get("turrets", []):
-			if not wanted.has(turret):
-				wanted[turret] = looks[station]
-	for key: String in _turrets:
-		var turret: Dictionary = _turrets[key]
+	for key: String in aims:
+		var way: Vector3 = points[aims[key]] - turrets[key].at
+		wanted[key] = Vector2(atan2(-way.x, -way.z), atan2(way.y, Vector2(way.x, way.z).length()))
+	for key: String in turrets:
+		var turret: Dictionary = turrets[key]
 		var goal: Vector2 = wanted.get(key, Vector2(turret.rest, 0.0))
-		goal.y = clampf(goal.y, 0.0, 1.45) if key.begins_with("upper") else clampf(goal.y, -1.45, 0.0)
+		var asked := goal
 		var aim: Vector2 = _aim[key]
-		aim.x = rotate_toward(aim.x, goal.x, TURN_SPEED * delta)
-		aim.y = move_toward(aim.y, goal.y, TURN_SPEED * delta)
+		if turret.has("turns"):
+			goal.x = turret.rest + clampf(angle_difference(turret.rest, goal.x), -turret.turns, turret.turns)
+			goal.y = clampf(goal.y, -turret.tilts, turret.tilts)
+		if turret.has("hand"):
+			aim = goal
+		else:
+			aim.x = rotate_toward(aim.x, goal.x, TURN_SPEED * delta)
+			aim.y = move_toward(aim.y, goal.y, TURN_SPEED * delta)
+			if not turret.has("turns") and wanted.has(key):
+				# Never into the plane, not even while swinging past it.
+				var least := clearance(key, aim.x)
+				aim.y = clampf(aim.y, least, 1.45) if turret.up else clampf(aim.y, -1.45, -least)
 		_aim[key] = aim
-		turret.base.rotation.y = aim.x - turret.rest
-		# The rear turrets are modeled facing back, so tilting works the other way.
-		turret.guns.rotation.x = aim.y if turret.rest == 0.0 else -aim.y
-	var facing: float = looks.top.x if looks.has("top") else 0.0
+		_on_target[key] = wanted.has(key) and absf(asked.y - aim.y) < 0.05 and absf(angle_difference(aim.x, asked.x)) * cos(aim.y) < 0.05
+		if not _pivots.has(key):
+			continue
+		var shown := aim
+		if turret.has("hand"):
+			# Exactly where the gunner looks. The sight computer's small
+			# corrections are left out, or the ring would slide off the target.
+			shown = looks.get(key.trim_suffix("_gun"), Vector2(turret.rest, 0.0))
+		var pivot: Dictionary = _pivots[key]
+		pivot.base.rotation.y = shown.x
+		pivot.guns.rotation.x = shown.y
+		for i in 2:
+			pivot.kick[i] = move_toward(pivot.kick[i], 0.0, delta * 14.0)
+			if i < pivot.barrels.size():
+				pivot.barrels[i].position.z = 0.035 * pivot.kick[i]
+	if _pivots.is_empty():
+		return
+	var facing: float = looks.top.x if looks.has("top") else stations.top.face
 	_chair.rotation.y = rotate_toward(_chair.rotation.y, facing + PI, 4.0 * delta)
 	for station: String in _sights:
 		var sight: Dictionary = _sights[station]
-		var look: Vector2 = looks.get(station, Vector2(stations[station].face, 0.0))
+		var look: Vector2 = looks.get(station, Vector2(stations[station].get("face", 0.0), 0.0))
 		var turn := Basis.from_euler(Vector3(look.y, look.x, 0))
-		var eye: Vector3 = stations[station].seat + Vector3(0, EYE_SEATED, 0)
-		sight.node.transform = Transform3D(turn, eye + turn * Vector3(0, -0.012, -sight.reach))
+		var eyes := eye(station, look)
+		sight.node.transform = Transform3D(turn, eyes + turn * Vector3(0, -0.012, -sight.reach))
 		sight.glass.visible = station == my_station
-		_stretch(sight.arm, sight.foot, eye + turn * Vector3(0, -0.20 * sight.size, -sight.reach))
+		if sight.arm == null:
+			continue
+		# The arm rides around the rim, so it never crosses the view.
+		var foot: Vector3 = sight.foot
+		var middle := Vector3(eyes.x, foot.y, eyes.z)
+		foot = middle + Basis(Vector3.UP, look.x) * Vector3(0, 0, -foot.distance_to(middle))
+		_stretch(sight.arm, foot, eyes + turn * Vector3(0, -0.20 * sight.size, -sight.reach))
+
+
+func _pointing(key: String) -> Basis:
+	return Basis.from_euler(Vector3(_aim[key].y, _aim[key].x, 0))
+
+
+func may_fire(key: String) -> bool:
+	if not _on_target.get(key, false):
+		return false
+	return not _hits_self(turrets[key].at, _pointing(key))
+
+
+func barrel(key: String, which: int) -> Transform3D:
+	var turn := _pointing(key)
+	var side: float = turrets[key].apart * (which - 0.5)
+	return Transform3D(turn, turrets[key].at + turn * Vector3(side, 0, -float(turrets[key].long)))
 
 
 ## Stretches a rod between two points.
@@ -384,7 +528,7 @@ func _add_bomb_bays() -> void:
 				_kit.box("frame", Vector3(0.42 * side, -0.55, z), Vector3(0.06, 1.75, 0.09))
 			for row in 4:
 				var at := Vector3(side * 0.74, -1.12 + row * 0.44, middle)
-				_place("bomb", at, Basis(Vector3.BACK, 1.9 + row * 2.3 + side))
+				_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI))
 				_kit.box("steel", at + Vector3(-0.24 * side, 0.03, 0.0), Vector3(0.09, 0.05, 0.42))
 	_kit.box("alloy", Vector3(0, -1.02, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.26, 0.04, AFT_WALL - FRONT_WALL - 0.1))
 
@@ -419,11 +563,7 @@ func _add_crew_places() -> void:
 
 	# Navigator: behind the pilot, at a map table.
 	_seat_at(Vector3(-0.78, FLOOR, -10.75), 0.0)
-	_kit.box("wood", Vector3(-0.88, 0.03, -11.45), Vector3(0.80, 0.03, 0.72))
-	for x: float in [-0.54, -1.18]:
-		_kit.tube("alloy", Vector3(x, FLOOR, -11.14), Vector3(x, 0.02, -11.14), 0.016)
-	_kit.box("canvas", Vector3(-0.84, 0.050, -11.42), Vector3(0.52, 0.004, 0.44), Basis(Vector3.UP, 0.10))
-	_kit.box("alloy", Vector3(-0.74, 0.056, -11.36), Vector3(0.30, 0.006, 0.03), Basis(Vector3.UP, 0.6))
+	_prop("navigator_table", Vector3(-0.86, FLOOR, -11.41))
 	_kit.box("panel", Vector3(-0.92, 0.30, -11.76), Vector3(0.62, 0.36, 0.10))
 	for i in 3:
 		_add_gauge(["heading", "altitude", "speed"][i], Vector3(-1.10 + i * 0.18, 0.32, -11.707), 0.066, Basis.IDENTITY)
@@ -436,43 +576,7 @@ func _add_crew_places() -> void:
 	_seat_at(Vector3(-0.62, AFT, 3.62), 0.0)
 	_prop("radar_station", Vector3(-0.77, AFT, 2.84), Basis.IDENTITY, 0.85)
 	# Bunks opposite.
-	for y: float in [-0.52, 0.18]:
-		_kit.box("canvas", Vector3(0.70, y, 3.55), Vector3(0.52, 0.05, 1.75))
-		for x: float in [0.45, 0.95]:
-			_kit.tube("alloy", Vector3(x, y, 2.66), Vector3(x, y, 4.44), 0.016)
-		_kit.pill("cushion", Vector3(0.55, y + 0.07, 4.22), Vector3(0.85, y + 0.07, 4.22), 0.065)
-	_kit.tube("alloy", Vector3(0.45, AFT, 2.70), Vector3(0.45, 0.19, 2.70), 0.016)
-	_kit.tube("alloy", Vector3(0.45, AFT, 4.40), Vector3(0.45, 0.19, 4.40), 0.016)
-
-
-## Equipment made for this plane. The files only hold shapes, so each piece is
-## painted here to match the rest of the cabin.
-func _prop(title: String, at: Vector3, turn := Basis.IDENTITY, size := 1.0) -> Node3D:
-	if _paints.is_empty():
-		_paints = {
-			"green": _kit.look("olive"), "edge": Materials.painted(Color(0.36, 0.37, 0.27), 0.3, 0.1, 0.66),
-			"steel": _kit.look("alloy"), "rim": _kit.look("steel"), "ink": _kit.look("panel"), "black": _kit.look("rubber"),
-			"wood": _kit.look("wood"), "brown": _kit.look("leather"), "belt": _kit.look("canvas"), "cloth": _kit.look("cushion"),
-			"yellow": _kit.look("yellow"), "red": Materials.painted(Color(0.42, 0.07, 0.05), 0.0, 0.0, 0.5),
-			"brass": Materials.painted(Color(0.50, 0.38, 0.17), 0.1, 0.7, 0.45), "ivory": Materials.painted(Color(0.72, 0.71, 0.62), 0.0, 0.0, 0.7),
-			"scope": _glow(Color(0.10, 0.42, 0.16), 0.30), "trace": _glow(Color(0.35, 0.95, 0.40), 0.9),
-		}
-	var node: Node3D = (load("res://assets/models/prop_%s.glb" % title) as PackedScene).instantiate()
-	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		part.material_override = _paints[part.mesh.surface_get_material(0).resource_name.trim_prefix("prop_")]
-	node.transform = Transform3D(turn.scaled(Vector3.ONE * size), at)
-	add_child(node)
-	return node
-
-
-func _glow(color: Color, strength: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color * 0.15
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = strength
-	m.roughness = 0.2
-	return m
+	_prop("crew_bunk", Vector3(0.72, AFT, 3.55), Basis(Vector3.UP, PI * 0.5))
 
 
 # --- gunners ----------------------------------------------------------------
@@ -482,32 +586,49 @@ func _add_gunners() -> void:
 	var foot := Vector3(0, AFT, DOME)
 	_prop("chair_base", foot)
 	_chair = _prop("chair_seat", foot)
-	_ring("frame", Vector3(0, 1.21, DOME), 0.355, 0.022, Basis.IDENTITY)
+	# The rim of the dome follows the roof.
+	var rim := PackedVector3Array()
+	for i in 64:
+		var x := sin(i * TAU / 64.0) * 0.345
+		var z := DOME + cos(i * TAU / 64.0) * 0.345
+		rim.append(skin(z, asin(clampf(x / 1.46, -1.0, 1.0)), 0.012))
+	_kit.hose("frame", rim, 0.026, 12, true)
 	for i in 3:
 		var a := i * TAU / 3.0 + 0.5
 		_kit.tube("frame", Vector3(sin(a) * 0.36, 1.20, DOME + cos(a) * 0.36), Vector3(sin(a) * 0.62, 1.10, DOME + cos(a) * 0.62), 0.012)
+	_add_sight("bombardier", 1.0, 0.50, Vector3.INF)
 	_add_sight("top", 0.52, 0.245, Vector3(0, 1.20, DOME + 0.30))
 	for side: float in [-1.0, 1.0]:
 		var station := "left" if side < 0.0 else "right"
 		var seat: Vector3 = stations[station].seat
-		# A low padded seat with a backrest, bolted to the floor.
-		_kit.box("olive", Vector3(seat.x - 0.02 * side, AFT + 0.22, seat.z), Vector3(0.40, 0.44, 0.40))
-		_kit.box("cushion", Vector3(seat.x, AFT + 0.48, seat.z), Vector3(0.44, 0.09, 0.46))
-		_kit.box("cushion", Vector3(seat.x - 0.27 * side, AFT + 0.80, seat.z), Vector3(0.07, 0.56, 0.44), Basis(Vector3.BACK, 0.12 * side))
+		_prop("side_gunner_seat", Vector3(seat.x, AFT, seat.z), Basis(Vector3.UP, PI * 0.5 * side))
 		# The rim of the window.
-		var last := Vector3.ZERO
-		for i in 49:
-			var a := i * TAU / 48.0
-			var y := BLISTER.y + sin(a) * 0.42
-			var center: float = shape().rows[0].y
-			var p := skin(BLISTER.z + cos(a) * 0.42, atan2(side * 1.42, y - center), 0.01)
-			if i > 0:
-				_kit.tube("frame", last, p, 0.020, -1.0, 10)
-			last = p
-		var post := Vector3(1.17 * side, -0.38, BLISTER.z)
-		_kit.tube("steel", Vector3(1.10 * side, AFT, BLISTER.z), post, 0.030)
-		_prop("sight_base", post + Vector3(0, -0.02, 0), Basis.IDENTITY, 0.62)
-		_add_sight(station, 1.0, 0.44, post)
+		var points := PackedVector3Array()
+		var center: float = shape().rows[0].y
+		for i in 72:
+			var a := i * TAU / 72.0
+			var y := BLISTER.y + sin(a) * 0.415
+			# Find the spot on the skin that is exactly this high, and sit just inside.
+			var along := BLISTER.z + cos(a) * 0.415
+			var p := skin(along, PI * 0.5 * side)
+			for k in 4:
+				var far := Vector2(p.x, p.y - center).length()
+				p = skin(along, acos(clampf((y - center) / far, -1.0, 1.0)) * side)
+			p.x -= 0.022 * side
+			points.append(p)
+		_kit.hose("frame", points, 0.028, 14, true)
+		# The gun, with its ammunition hanging on the left.
+		var key := station + "_gun"
+		var gun := _add_waist_gun(turrets[key].at, Vector3(1.06 * side, AFT, GUN.z))
+		var kit := MeshKit.new()
+		kit.material("olive", _kit.look("olive"))
+		kit.material("steel", _kit.look("steel"))
+		kit.box("olive", Vector3(-0.132, -0.075, 0.05), Vector3(0.095, 0.150, 0.190))
+		kit.box("steel", Vector3(-0.132, 0.003, 0.05), Vector3(0.101, 0.010, 0.196))
+		for z: float in [-0.02, 0.12]:
+			kit.box("steel", Vector3(-0.132, -0.075, z), Vector3(0.100, 0.156, 0.012))
+		kit.finish(gun[1])
+		_pivots[key] = {"base": gun[0], "guns": gun[1], "barrels": [], "kick": [0.0, 0.0]}
 		# The switch box beside each gunner.
 		var box := skin(BLISTER.z + 0.62, deg_to_rad(88.0 * side), 0.10)
 		_kit.box("panel", box, Vector3(0.08, 0.24, 0.20))
@@ -517,9 +638,12 @@ func _add_gunners() -> void:
 func _add_sight(station: String, size: float, reach: float, foot: Vector3) -> void:
 	var node := Node3D.new()
 	add_child(node)
-	# Line up the middle of the sight glass with the gunner's eye.
-	var head := _prop("sight_head", Vector3(0, -0.36, 0) * SIGHT_SIZE * size, Basis.IDENTITY, SIGHT_SIZE * size)
-	head.reparent(node, false)
+	# The bombardier only has the ring, so the bombsight stays in view.
+	var whole := foot != Vector3.INF
+	if whole:
+		# Line up the middle of the sight glass with the gunner's eye.
+		var head := _prop("sight_head", Vector3(0, -0.36, 0) * SIGHT_SIZE * size, Basis.IDENTITY, SIGHT_SIZE * size)
+		head.reparent(node, false)
 	var glass := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.146, 0.129) * SIGHT_SIZE * size
@@ -527,15 +651,19 @@ func _add_sight(station: String, size: float, reach: float, foot: Vector3) -> vo
 	var ring := ShaderMaterial.new()
 	ring.shader = preload("res://shaders/reticle.gdshader")
 	glass.material_override = ring
+	if not whole:
+		ring.set_shader_parameter("tint", Vector3.ZERO)
 	node.add_child(glass)
-	var arm := MeshInstance3D.new()
-	var rod := CylinderMesh.new()
-	rod.top_radius = 0.018 * size
-	rod.bottom_radius = 0.022 * size
-	rod.height = 1.0
-	arm.mesh = rod
-	arm.material_override = _kit.look("steel")
-	add_child(arm)
+	var arm: MeshInstance3D
+	if whole:
+		arm = MeshInstance3D.new()
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.018 * size
+		rod.bottom_radius = 0.022 * size
+		rod.height = 1.0
+		arm.mesh = rod
+		arm.material_override = _kit.look("steel")
+		add_child(arm)
 	_sights[station] = {"node": node, "arm": arm, "foot": foot, "glass": glass, "reach": reach, "size": size}
 
 
@@ -625,7 +753,7 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.87 * side, 0.1, -12.62), Vector3(0.92, 2.6, 1.10))         # pilots' seats and controls
 		_solid(body, Vector3(0.82 * side, 0.1, -13.60), Vector3(0.98, 2.6, 0.90))
 		_solid(body, Vector3(0.68 * side, TUNNEL, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.6, 0.9, AFT_WALL - FRONT_WALL))
-		_solid(body, Vector3(0.98 * side, AFT + 0.5, BLISTER.z), Vector3(0.46, 1.0, 0.46))  # side gunners' seats
+		_solid(body, Vector3(0.86 * side, AFT + 0.5, BLISTER.z), Vector3(0.40, 1.0, 0.44))  # side gunners' seats
 	_solid(body, Vector3(0, 0.1, NOSE - 0.25), Vector3(3.0, 2.6, 0.5))
 	# The pressure walls, closed below the tunnel.
 	_solid(body, Vector3(0, -0.40, FRONT_WALL + 0.25), Vector3(3.0, 1.5, 0.5))

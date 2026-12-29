@@ -39,19 +39,34 @@ Made with ChatGPT on 28 December 2026. It builds shapes with code instead of fro
 
 `python tools/prepare_props.py assets/incoming` turns them into game files. It drops their textures, because the game paints every piece with its own worn metal and canvas.
 
+## Second B-29 batch and first B-17 batch: how they went
+
+All 14 have the right size and direction. The B-17 batch looks the best so far.
+
+| File | Result |
+|---|---|
+| `side_gunner_seat`, `navigator_table`, `crew_bunk`, `bomb_500lb` | In the B-29 |
+| `waist_gun` | In both planes. The B-29's turrets use its barrel too |
+| `instrument_panel`, `control_column`, `throttle_stand`, `pilot_seat`, `radio_desk` | In the B-17 |
+| `tail_gunner_station` | Good, but not used. The plane has no tail gunner's room yet |
+| `norden_bombsight` | Good, but not used. The B-17 has no bombardier's seat yet |
+| `ball_turret`, `top_turret` | Not used. The B-17's outside already has both, and theirs are over the triangle limit |
+
 ## Next batch for ChatGPT
 
 Paste this first, then one item at a time:
 
-> Make another static prop in exactly the same style and format as the B-29 props you made before: GLB, meters, Y up, front facing +Z, origin on the floor in the middle, real-world size, normals included. Use one mesh per material and reuse the same material names: green, edge, steel, rim, ink, black, wood, brown, belt, cloth, yellow, red, brass, ivory. Name any part that should move and make it its own node, with the node placed at its hinge. Bevel the edges and model the bolts, seams and latches. No textures needed, no text or logos, no loose or floating pieces, nothing hidden inside. Stay under 20,000 triangles.
+> Make another static prop in exactly the same style and format as the B-29 props you made before: GLB, meters, Y up, front facing +Z, origin on the floor in the middle, real-world size, normals included. Use one mesh per material and reuse the same material names: green, edge, steel, rim, ink, black, wood, brown, belt, cloth, yellow, red, brass, ivory, blued, alloy. Every part that moves must be its own node, and that node's origin must sit exactly on its hinge, not at 0,0,0. Bevel the edges and model the bolts, seams and latches. No textures needed, no text or logos, no loose or floating pieces, nothing hidden inside. Stay under 20,000 triangles.
 
 | File | Ask for |
 |---|---|
-| `side_gunner_seat.glb` | B-29 side gunner's seat: low padded seat on a green steel box base, short curved padded backrest, lap belt. 0.45 m wide, seat top 0.50 m above the floor, 1.05 m tall overall. |
-| `navigator_table.glb` | B-29 navigator's table: plywood top 0.80 m wide and 0.70 m deep, 0.72 m above the floor, green steel legs, raised edge, a chart with plain pencil lines, dividers, a drafting ruler, a pencil tray and a bendable lamp. Lamp head as its own node. |
-| `bomb_500lb.glb` | US AN-M64 500 lb bomb: 1.5 m long overall, body 0.36 m wide, blunt rounded nose, square box tail fin, two hanging lugs, nose and tail fuses. Lying flat, nose toward +Z. Body in green, two thin yellow bands. No writing anywhere. |
-| `crew_bunk.glb` | B-29 rest bunks: two canvas stretchers one above the other on a steel tube frame, folded wool blanket, small pillow, safety straps. 1.75 m long, 0.52 m wide, upper bunk 1.20 m above the floor. |
-| `tail_gunner_station.glb` | B-29 tail gunner's position: small padded seat, knee pads, a sight on a swinging arm in front, control box on each side. 0.80 m wide, 1.20 m tall, 1.00 m deep. No walls or windows. Sight as its own node. |
+| `waist_gun.glb` | Update the B-17 waist gun you made. Keep its look and size. Three nodes: Post (fixed), Yoke (turns left and right), Gun (tilts, a child of Yoke). Put the origins of Yoke and Gun at the hinge, 0.4225 m above the base. Remove the ammo box on the floor and its long belt. Instead hang a small ammo can on the left side of the receiver, 0.10 m wide, 0.15 m tall and 0.19 m long, with a short belt into the gun, as part of the Gun node. Nothing on the Gun node may be more than 0.19 m from its center line. Plain dark brown wooden grips without stripes. |
+| `turret.glb` | B-29 remote-controlled gun turret, as fitted on the roof. Low, round, polished aluminum dome, exactly circular, 1.24 m wide and 0.36 m tall, with panel lines and flush rivets, on a thin fixed ring. Two .50 caliber barrels with perforated cooling jackets, 0.24 m apart, reaching 1.32 m from the middle of the dome. Each barrel leaves through a narrow slot running from the front edge to just past the top, with a dark rubber seal, so the guns can tilt from level to 85 degrees up. Four nodes: Ring (fixed), Dome (turns), Guns (tilts, a child of Dome, hinge 0.17 m above the base on the center line), and Seals. The barrels must continue inside the dome to the hinge. |
+| `tail_turret.glb` | B-29 tail gun mount: a rounded metal housing 0.40 m wide and 0.30 m tall that closes the end of the fuselage, with two .50 caliber barrels side by side, 0.20 m apart, reaching 0.85 m past the housing. Guns as their own node with the hinge inside the housing. Flexible dark cover where the barrels come out. |
+
+### Only if the B-17 gets more seats
+
+> Update these B-17 models. Keep their look and size. Move each moving node's origin onto its hinge: Wheel in control_column, all twelve levers in throttle_stand, Eyepiece in norden_bombsight, Crown in top_turret, Ball in ball_turret. Bring ball_turret (39,260 triangles) and top_turret (29,248) under 20,000 by simplifying small bolts and hidden inside parts, not the outline. Paint ball_turret the same olive green as the other pieces instead of light gray. In throttle_stand, join the fixed pieces that share a material into one mesh.
 
 ### Crewman, if you want a better one
 

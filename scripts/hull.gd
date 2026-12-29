@@ -13,8 +13,10 @@ extends Node3D
 ## it, so the inside always lines up with the outside.
 
 const SIDES := 72
+const CAM_STEPS := 180
 const OUTSIDE_LAYER := 2       # not lit by the lamps inside
 const INTERIOR_PAINT := Color(0.42, 0.46, 0.32)
+const GUN_TILTS_AT := 0.4225    # height of the hinge in the waist gun model
 const EYE_SEATED := 1.42       # above the spot given as "seat"
 
 var title := ""
@@ -24,16 +26,31 @@ var lowest := 0.0              # the lowest floor aboard
 var menu_distance := 23.0
 ## Places to sit. seat, exit, label, and optionally: face (which way the chair
 ## points), turns (how far you can look to each side), up and down (how far you
-## can tilt your head), swivel (the chair turns with you), turrets.
+## can tilt your head), round (the limits are an oval, for a round window), swivel (the chair turns with you), turrets.
 var stations: Dictionary = {}
 ## Ways through: stand near "near", press E, end up at "to".
 var passages: Array[Dictionary] = []
 ## Where the test bot walks. "use" means press E there.
 var path: Array[Dictionary] = []
 
+## Gun turrets: at (the point it turns around), rest (which way it faces when
+## nobody uses it), up (whether it covers the sky or the ground), long (from the
+## middle to the muzzles), apart (between the two guns). Optionally: turns and
+## tilts (how far from rest it can swing), hand (held by the gunner, so it moves
+## with their eyes).
+var turrets: Dictionary = {}
+## Rough shape of the plane for bullets: part, box. Engines are engine0 to 3.
+var hit_boxes: Array[Dictionary] = []
+
+## More things guns must stay clear of, such as a gunner's head.
+var keep_off: Array[AABB] = []
+
+var _clear: Dictionary = {}    # turret -> its keep-out outline
 var _kit := MeshKit.new()
+var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
 var _gauges: Dictionary = {}
 var _shape: Dictionary = {}
+var _paints: Dictionary = {}   # for the equipment models
 
 
 static func make(which: String) -> Hull:
@@ -56,8 +73,105 @@ func is_outside(_at: Vector3) -> bool:
 
 
 ## looks: station -> Vector2(yaw, pitch), for everyone sitting down.
-func update_stations(_looks: Dictionary, _my_station: String, _delta: float) -> void:
+## points: station -> what its turrets should point at, measured in the plane.
+## aims: turret -> station, from who_aims.
+func update_stations(_looks: Dictionary, _points: Dictionary, _aims: Dictionary, _my_station: String, _delta: float) -> void:
 	pass
+
+
+## Which station has each turret. Where two could use one, it goes to whoever is
+## shooting, and otherwise to the gunner who lists it first. The names settle a
+## draw, so that every PC gets the same answer.
+func who_aims(manned: Array, shooting: Array = []) -> Dictionary:
+	var out := {}
+	var rank := {}
+	var sorted := manned.duplicate()
+	sorted.sort()
+	for station: String in sorted:
+		var guns: Array = stations[station].get("turrets", [])
+		for i in guns.size():
+			var place := i - (10 if station in shooting else 0)
+			if not out.has(guns[i]) or place < rank[guns[i]]:
+				out[guns[i]] = station
+				rank[guns[i]] = place
+	return out
+
+
+## How far each turret must keep its guns above (or below) level so they never
+## point at their own plane, for every direction around it. The real turrets had
+## a metal cam that did the same.
+func keep_clear(key: String) -> PackedFloat32Array:
+	if _clear.has(key):
+		return _clear[key]
+	var turret: Dictionary = turrets[key]
+	var sign_ := 1.0 if turret.up else -1.0
+	var least := PackedFloat32Array()
+	for i in CAM_STEPS:
+		var yaw := i * TAU / CAM_STEPS
+		var tilt := 0.0
+		while tilt < 1.4 and _hits_self(turret.at, Basis.from_euler(Vector3(tilt * sign_, yaw, 0))):
+			tilt += 0.03
+		least.append(tilt)
+	# Slope the edges, so the guns ride smoothly over whatever is in the way.
+	var out := PackedFloat32Array()
+	var slope := TAU / CAM_STEPS
+	for i in CAM_STEPS:
+		var most := 0.0
+		for k in range(-30, 31):
+			most = maxf(most, least[posmod(i + k, CAM_STEPS)] - maxf(absf(k) - 2.0, 0.0) * slope)
+		out.append(most)
+	_clear[key] = out
+	return out
+
+
+func _hits_self(from: Vector3, turn: Basis) -> bool:
+	for box in hit_boxes:
+		if (box.box as AABB).grow(0.15).intersects_segment(from - turn.z * 0.9, from - turn.z * 45.0):
+			return true
+	for box in keep_off:
+		if box.grow(0.10).intersects_segment(from - turn.z * 0.4, from - turn.z * 45.0):
+			return true
+	return false
+
+
+## Where a seated person's eyes are.
+func eye(station: String, _look: Vector2) -> Vector3:
+	return stations[station].seat + Vector3(0, EYE_SEATED, 0)
+
+
+## A gun jumps back a little with every round.
+func kick(_turret: String, _which: int) -> void:
+	pass
+
+
+## The lowest the guns may point in this direction, as a distance from level.
+func clearance(key: String, yaw: float) -> float:
+	var cam := keep_clear(key)
+	var at := fposmod(yaw / TAU, 1.0) * CAM_STEPS
+	var i := int(at) % CAM_STEPS
+	return lerpf(cam[i], cam[(i + 1) % CAM_STEPS], at - floorf(at))
+
+
+## Whether a turret points where its gunner wants, and not at its own plane.
+func may_fire(_turret: String) -> bool:
+	return false
+
+
+## Where a bullet leaves the gun, and which way.
+func barrel(_turret: String, _which: int) -> Transform3D:
+	return Transform3D.IDENTITY
+
+
+## A dead engine's propeller stands still.
+func show_engines(health: PackedFloat32Array) -> void:
+	for i in _discs.size():
+		_discs[i].set_shader_parameter("stopped", health[i] <= 0.0)
+
+
+func _engine_boxes(size: Vector3) -> void:
+	var hubs: Array = shape().engines
+	for i in hubs.size():
+		hit_boxes.append({"part": "engine%d" % i, "box": AABB(Vector3(hubs[i][0], hubs[i][1], hubs[i][2]) - Vector3(size.x * 0.5, size.y * 0.5, 0), size)})
 
 
 # --- shape -----------------------------------------------------------------
@@ -114,6 +228,66 @@ func _place(title: String, at: Vector3, turn := Basis.IDENTITY) -> Node3D:
 	return node
 
 
+## Equipment made for this game. The files only hold shapes, so each piece is
+## painted here to match the rest of the cabin.
+func _prop(title: String, at: Vector3, turn := Basis.IDENTITY, size := 1.0) -> Node3D:
+	if _paints.is_empty():
+		_paints = {
+			"green": _kit.look("olive"), "edge": Materials.painted(Color(0.36, 0.37, 0.27), 0.3, 0.1, 0.66),
+			"steel": _kit.look("alloy"), "rim": _kit.look("steel"), "ink": _kit.look("panel"), "black": _kit.look("rubber"),
+			"wood": _kit.look("wood"), "brown": _kit.look("leather"), "belt": _kit.look("canvas"), "cloth": _kit.look("cushion"),
+			"yellow": _kit.look("yellow"), "red": Materials.painted(Color(0.42, 0.07, 0.05), 0.0, 0.0, 0.5),
+			"brass": Materials.painted(Color(0.50, 0.38, 0.17), 0.1, 0.7, 0.45), "ivory": Materials.painted(Color(0.72, 0.71, 0.62), 0.0, 0.0, 0.7),
+			"scope": _glow(Color(0.10, 0.42, 0.16), 0.30), "trace": _glow(Color(0.35, 0.95, 0.40), 0.9),
+			"enamel": Materials.painted(Color(0.27, 0.31, 0.24), 0.22, 0.1, 0.62), "alloy": _kit.look("alloy"), "canvas": _kit.look("leather"),
+			"khaki": _kit.look("leather"), "veneer": _kit.look("wood"), "blued": _gunmetal(0.085), "worn": _gunmetal(0.20),
+			"boot": _kit.look("leather"), "copper": Materials.painted(Color(0.42, 0.24, 0.14), 0.1, 0.7, 0.45), "rubber": _kit.look("rubber"),
+			"seam": _kit.look("steel"), "glass": Materials.glass(),
+		}
+	var node: Node3D = (load("res://assets/models/prop_%s.glb" % title) as PackedScene).instantiate()
+	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = _paints[part.mesh.surface_get_material(0).resource_name.trim_prefix("prop_")]
+	node.transform = Transform3D(turn.scaled(Vector3.ONE * size), at)
+	add_child(node)
+	return node
+
+
+## The gun that ChatGPT made, on a post. "at" is where the gun tilts. Returns
+## the part that turns and, inside it, the part that tilts.
+func _add_waist_gun(at: Vector3, foot: Vector3) -> Array[Node3D]:
+	var low := Vector3(0, -GUN_TILTS_AT, 0)
+	_prop("waist_gun_post", at + low)
+	_kit.tube("olive", foot, at + low, 0.09, 0.07, 24)
+	_kit.tube("olive", foot, foot + Vector3(0, 0.03, 0), 0.12, 0.11, 24)
+	var swing := Node3D.new()
+	var tilt := Node3D.new()
+	add_child(swing)
+	swing.position = at
+	swing.add_child(tilt)
+	var back := Basis(Vector3.UP, PI)      # the model faces the other way
+	_prop("waist_gun_yoke", low, back).reparent(swing, false)
+	var gun := _prop("waist_gun_top", low, back)
+	for part: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh.surface_get_material(0).resource_name == "prop_wood":
+			part.material_override = _kit.look("leather")      # darker grips
+	gun.reparent(tilt, false)
+	return [swing, tilt]
+
+
+func _glow(color: Color, strength: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color * 0.15
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = strength
+	m.roughness = 0.2
+	return m
+
+
+func _gunmetal(shade: float) -> ShaderMaterial:
+	return Materials.painted(Color(shade, shade * 1.02, shade * 1.05), 0.25, 0.55, 0.42)
+
+
 func _commit(st: SurfaceTool, title: String, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = title
@@ -134,6 +308,7 @@ func _setup_materials() -> void:
 	_kit.material("wood", Materials.painted(Color(0.40, 0.37, 0.30), 0.0, 0.0, 0.88))
 	_kit.material("leather", Materials.painted(Color(0.33, 0.235, 0.165), 0.0, 0.0, 0.62))
 	_kit.material("canvas", Materials.painted(Color(0.55, 0.51, 0.39), 0.0, 0.0, 0.95))
+	_kit.material("cushion", Materials.painted(Color(0.36, 0.38, 0.27), 0.0, 0.0, 0.92))
 	_kit.material("rubber", Materials.painted(Color(0.12, 0.12, 0.12), 0.0, 0.0, 0.85))
 
 
@@ -219,6 +394,7 @@ func _add_propeller(at: Vector3, wide: float) -> void:
 	disc.mesh = quad
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/propeller.gdshader")
+	_discs.append(mat)
 	disc.material_override = mat
 	disc.position = at
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

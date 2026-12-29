@@ -10,6 +10,7 @@ const SEAT_REACH := 1.1
 var flight := Flight.new()
 var hull: Hull
 var outside := OutsideWorld.new()
+var combat := Combat.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
 var seats: Dictionary = {}      # station -> id
@@ -30,9 +31,17 @@ var _aboard := false
 func _ready() -> void:
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
+	# Tests are silent. Normal play is not.
+	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report"]:
+		if Args.has(test):
+			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
 	add_child(outside)
 	_use_plane(Args.text("plane", "b29"))
+	combat.name = "Combat"
+	combat.game = self
+	combat.coming = Args.number("fighters", 1.0) > 0.0
+	add_child(combat)
 	_camera.near = 0.05
 	_camera.far = 160000.0
 	_camera.fov = 74.0
@@ -64,10 +73,18 @@ func _ready() -> void:
 		var probe: Node = load("res://tests/probe.gd").new()
 		probe.game = self
 		add_child(probe)
+	if Args.has("battle"):
+		var battle: Node = load("res://tests/battle.gd").new()
+		battle.game = self
+		add_child(battle)
 	if Args.has("keys"):
 		var key_test: Node = load("res://tests/keys.gd").new()
 		key_test.game = self
 		add_child(key_test)
+	if Args.has("motion"):
+		var motion: Node = load("res://tests/motion.gd").new()
+		motion.game = self
+		add_child(motion)
 	if Args.has("shots") or Args.has("snap"):
 		var camera_test: Node = load("res://tests/shots.gd").new()
 		camera_test.game = self
@@ -111,7 +128,7 @@ func _board() -> void:
 	if DisplayServer.get_name() != "headless":
 		_hud = Hud.new()
 		add_child(_hud)
-		if not bot and not Args.has("shots") and not Args.has("bot"):
+		if not bot and not Args.has("shots") and not Args.has("bot") and not Args.has("motion"):
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		_hud.notice("Mouse to look, WASD to walk, E to sit down or climb")
 	if Args.has("bot"):
@@ -143,6 +160,7 @@ func _on_ended(reason: String) -> void:
 	if _hud:
 		_hud.queue_free()
 		_hud = null
+	combat.reset()
 	seats = {}
 	pilot_id = 0
 	flight.epoch = 0
@@ -166,16 +184,17 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title)
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills)
 		roster_changed.rpc(roster))
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
 		flight.begin(FlightState.unpack(state))
+		combat.kills = kills
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -262,6 +281,13 @@ func _use_plane(which: String) -> void:
 		hull.queue_free()
 	hull = Hull.make(which)
 	add_child(hull)
+	# People can come aboard before the host says which plane it is.
+	for member: CrewMember in crew.values():
+		member.hull = hull
+		member.place(hull.spawn)
+	flight.engine_places.clear()
+	for hub: Array in hull.shape().engines:
+		flight.engine_places.append(hub[0])
 
 
 ## Whose PC is moving the plane right now.
@@ -313,24 +339,28 @@ func _process(delta: float) -> void:
 	flight.update_shown(delta)
 	outside.show_from(flight.shown)
 	hull.update_gauges(flight.shown)
-	var looks: Dictionary = {}
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
-		if member.seated:
-			looks[member.station] = Vector2(member.look_yaw, member.look_pitch)
-	hull.update_stations(looks, me().station if me() else "", delta)
+	combat.update(delta)
+	flight.engines = combat.engines
 	if _sound:
-		_sound.follow(flight.shown)
+		_sound.follow(flight.shown, combat.engines)
 	var mine := me()
 	if camera_taken:
+		combat.draw_from(_camera.position)
 		return
 	if mine:
 		var view := mine.eye_transform()
 		# Engine vibration. Small enough to feel rather than see.
 		var t := Net.now()
 		view.origin += Vector3(sin(t * 47.0), sin(t * 59.0 + 1.0), 0.0) * 0.0007
+		var jolt := combat.shake * combat.shake
+		view.origin += Vector3(sin(t * 83.0), sin(t * 97.0 + 2.0), 0.0) * 0.008 * jolt
+		view.basis *= Basis.from_euler(Vector3(sin(t * 71.0), sin(t * 89.0), sin(t * 63.0)) * 0.006 * jolt)
+		if mine.firing and not combat.blocked:
+			view.origin += Vector3(sin(t * 160.0), sin(t * 137.0), 0.0) * 0.0011
 		_camera.transform = view
-		_camera.fov = 74.0
+		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else 74.0, 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
 	elif not _aboard:
 		_menu_time += delta
@@ -339,6 +369,7 @@ func _process(delta: float) -> void:
 		var far := hull.menu_distance
 		var at := Vector3(sin(angle) * far, far * 0.15, cos(angle) * far)
 		_camera.transform = Transform3D(Basis.IDENTITY, at).looking_at(Vector3(2.0, 0.5, 1.0))
+	combat.draw_from(_camera.position)
 
 
 # --- input and display -----------------------------------------------------
@@ -347,10 +378,18 @@ func _key(code: Key) -> float:
 	return 1.0 if Input.is_physical_key_pressed(code) else 0.0
 
 
+## Gunners can lean in for a closer look.
+func _zooming(mine: CrewMember) -> bool:
+	return mine.seated and hull.stations[mine.station].has("turrets") \
+		and (Args.has("zoom") if bot else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+
+
 func _read_controls(mine: CrewMember) -> void:
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
+	mine.firing = active and mine.seated and hull.stations[mine.station].has("turrets") \
+		and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if mine.station == "pilot":
 		# Push forward to dive, pull back to climb, like the real wheel.
 		flight.stick = Vector2(right, -ahead)
@@ -400,8 +439,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mine == null or bot:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		mine.look_yaw -= event.screen_relative.x * 0.0022
-		mine.look_pitch -= event.screen_relative.y * 0.0022
+		var slow := 0.0022 * _camera.fov / 74.0
+		mine.look_yaw -= event.screen_relative.x * slow
+		mine.look_pitch -= event.screen_relative.y * slow
 		mine.limit_look()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -415,6 +455,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					ask_for_seat.rpc_id(1, seat)
 				else:
 					use_passage(mine)
+			KEY_F2:
+				if Net.is_host():
+					combat.coming = not combat.coming
+					_hud.notice("More fighters will come" if combat.coming else "No more fighters will come")
 			KEY_F3:
 				_hud.toggle_debug()
 			KEY_ESCAPE:
@@ -431,7 +475,7 @@ func _update_hud(mine: CrewMember) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
 	elif mine.seated:
-		_hud.prompt("")
+		_hud.prompt("Your guns cannot point there" if combat.blocked else "")
 	elif near_seat(mine) != "":
 		var seat := near_seat(mine)
 		var label: String = hull.stations[seat].label
@@ -446,16 +490,37 @@ func _update_hud(mine: CrewMember) -> void:
 	if mine.station == "pilot":
 		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%\nW/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat" % [
 			roundi(s.speed * 2.237), _commas(roundi(s.altitude * 3.2808 / 10.0) * 10),
-			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)])
+			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + _engine_report())
 	elif mine.seated:
-		var turrets: Array = hull.stations[mine.station].get("turrets", [])
-		_hud.status("%s\n%sE leave seat" % [(hull.stations[mine.station].label as String).capitalize(), "Mouse aims the turret%s   " % ("s" if turrets.size() > 1 else "") if turrets else ""])
+		var help := "E leave seat"
+		if hull.stations[mine.station].has("turrets"):
+			help = "Hold a fighter in the middle of the sight   Left click fire   Right click look closer   E leave seat"
+		elif mine.station == "engineer":
+			help = "Your work brings damaged engines back   E leave seat"
+		var report := _engine_report() if mine.station == "engineer" else _score()
+		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), report, help])
 	else:
 		_hud.status("")
 	_hud.debug("%d fps   aboard: %d   flying: %s\nflown %.1f km   at %.1f, %.1f km\nfake lag %d ms, uneven %d ms, lost %d%%" % [
 		Engine.get_frames_per_second(), crew.size(), roster.get(pilot_id, "nobody (holding course)"),
 		flight.meters_flown / 1000.0, s.x / 1000.0, s.z / 1000.0,
 		roundi(Net.lag_ms), roundi(Net.jitter_ms), roundi(Net.loss_percent)])
+
+
+func _engine_report() -> String:
+	var out := ""
+	for i in 4:
+		if combat.engines[i] < 0.995:
+			var how := "out" if combat.engines[i] <= 0.0 else "%d%%" % ceili(combat.engines[i] * 100.0)
+			out += "    engine %d %s" % [combat.engine_number(i), how]
+	return out
+
+
+func _score() -> String:
+	var all := 0
+	for id: int in combat.kills:
+		all += combat.kills[id]
+	return "    fighters shot down: %d" % all if all else ""
 
 
 func _commas(value: int) -> String:

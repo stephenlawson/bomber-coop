@@ -1,0 +1,571 @@
+class_name Combat
+extends Node
+## Turrets, enemy fighters and battle damage.
+##
+## The host flies the fighters and decides what their bullets hit. Each gunner's
+## own PC decides what the gunner hits, using exactly what was on that screen, so
+## good shooting counts even on a slow connection.
+
+const SEND_EVERY := 1.0 / 30.0
+const GUN_SPEED := 880.0             # meters per second
+const TURRET_EVERY := 0.045          # two barrels taking turns
+const FIGHTER_EVERY := 0.055
+const GUN_RANGE := 1.25              # seconds a bullet stays dangerous
+const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this close to the middle
+const HIT_DAMAGE := 9.0
+const ENGINE_DAMAGE := 0.06
+const FIELDS := 13
+const MOST_HOLES := 48
+
+var game: Node
+var fighters: Dictionary = {}        # number -> Fighter
+var engines := PackedFloat32Array([1, 1, 1, 1])   # 1 is new, 0 is dead
+var kills: Dictionary = {}           # player id -> fighters shot down
+var hits_taken := 0
+var coming := true                   # whether more fighters will show up
+var shake := 0.0
+var rounds_fired := 0
+var rounds_hit := 0
+var spawned := 0
+var blocked := false                 # my trigger is down but no gun can fire there
+
+var _shots := Shots.new()
+var _smoke := Smoke.new()
+var _wait := 20.0
+var _count := 0
+var _buffer := SnapshotBuffer.new()
+var _send_timer := 0.0
+var _plane := Basis.IDENTITY         # how the bomber is turned in the world
+var _moving := Vector3.ZERO          # how fast it flies
+var _gun_timers: Dictionary = {}
+var _speakers: Dictionary = {}       # turret -> AudioStreamPlayer3D
+var _claims: Dictionary = {}         # fighter -> hits not yet reported
+var _claim_timer := 0.0
+var _stuck_for := 0.0
+var _phases: Dictionary = {}
+var _call_timer := 0.0
+var _smoke_timers := [0.0, 0.0, 0.0, 0.0]
+var _holes: Array[Node3D] = []
+var _hole_look: Array[Texture2D] = []
+var _was_dead := [false, false, false, false]
+
+
+func _ready() -> void:
+	game.outside.add_child(_shots)
+	game.outside.add_child(_smoke)
+	_wait = Args.number("first", 20.0)
+
+
+func reset() -> void:
+	for f: Fighter in fighters.values():
+		f.queue_free()
+	fighters.clear()
+	_shots.clear()
+	_smoke.clear()
+	_buffer.clear()
+	engines.fill(1.0)
+	kills = {}
+	hits_taken = 0
+	_wait = 20.0
+	_was_dead.fill(false)
+	for hole in _holes:
+		if is_instance_valid(hole):
+			hole.queue_free()
+	_holes.clear()
+
+
+func _reads_bomber() -> void:
+	var s: FlightState = game.flight.shown
+	_plane = s.basis()
+	_moving = -_plane.z * s.speed
+
+
+# --- the host's side -------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not game._aboard or not Net.is_host():
+		return
+	_reads_bomber()
+	_send_waves(delta)
+	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
+	for number: int in fighters.keys():
+		var f: Fighter = fighters[number]
+		f.fly(delta, _moving, nose, game.flight.shown.altitude)
+		if f.gone:
+			f.queue_free()
+			fighters.erase(number)
+	if game.seats.has("engineer"):
+		_mend(delta)
+	_send_timer += delta
+	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
+		_send_timer = 0.0
+		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken])
+		for f: Fighter in fighters.values():
+			data.append_array(PackedFloat32Array(f.pack()))
+		battle_update.rpc(data, Net.now())
+
+
+func _send_waves(delta: float) -> void:
+	if not coming or not fighters.is_empty() or game.hull.turrets.is_empty():
+		return
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = Args.number("pause", 25.0)
+	var gunners := 0
+	for station: String in game.seats:
+		if game.hull.stations[station].has("turrets"):
+			gunners += 1
+	var many := int(Args.number("fighters", clampi(2 + gunners, 2, 6)))
+	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
+	var from: Vector3 = nose * (Fighter.SLOTS.pick_random() as Vector3).normalized()
+	for i in many:
+		var f := _add_fighter(_count + 1)
+		_count += 1
+		spawned += 1
+		var where: Vector3 = from * (Args.number("distance", 2700.0) + i * 120.0) + nose * Vector3(i * 90.0 - many * 45.0, i % 2 * 60.0, 0.0)
+		f.start(where, Fighter.SLOTS.pick_random(), _moving, i * 2.5)
+
+
+## The flight engineer nurses the worst engine back to life.
+func _mend(delta: float) -> void:
+	var worst := 0
+	for i in 4:
+		if engines[i] < engines[worst]:
+			worst = i
+	engines[worst] = minf(1.0, engines[worst] + 0.012 * delta)
+
+
+func _add_fighter(number: int) -> Fighter:
+	var f := Fighter.new()
+	f.number = number
+	game.outside.add_child(f)
+	fighters[number] = f
+	return f
+
+
+## A gunner reports hits on a fighter.
+@rpc("any_peer", "call_local", "reliable")
+func strike(number: int, times: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if not Net.is_host() or not fighters.has(number) or not game.roster.has(sender):
+			return
+		var f: Fighter = fighters[number]
+		if f.phase == Fighter.DOWN:
+			return
+		f.health -= HIT_DAMAGE * clampi(times, 0, 12)
+		if f.health <= 0.0:
+			var blew_up := randf() < 0.3
+			f.shoot_down()
+			f.gone = blew_up
+			var total := kills.duplicate()
+			total[sender] = total.get(sender, 0) + 1
+			shot_down.rpc(number, sender, blew_up, total))
+
+
+func _take_hit(part: String, place: Vector3) -> void:
+	hits_taken += 1
+	if part.begins_with("engine"):
+		var i := int(part.trim_prefix("engine"))
+		var dead := 0
+		for k in 4:
+			if engines[k] <= 0.0:
+				dead += 1
+		# Two engines always keep running, or there would be nothing left to do.
+		engines[i] = maxf(engines[i] - ENGINE_DAMAGE, 0.12 if dead >= 2 and engines[i] > 0.0 else 0.0)
+	bomber_hit.rpc(place)
+
+
+# --- messages from the host ------------------------------------------------
+
+@rpc("authority", "unreliable")
+func battle_update(data: PackedFloat32Array, sent_at: float) -> void:
+	Net.receive(false, func() -> void:
+		if (data.size() - 5) % FIELDS != 0:
+			return
+		var state := {}
+		for i in range(5, data.size(), FIELDS):
+			state[int(data[i])] = data.slice(i, i + FIELDS)
+		_buffer.push(sent_at, state, Net.now())
+		engines = data.slice(0, 4)
+		hits_taken = int(data[4]))
+
+
+@rpc("authority", "call_local", "reliable")
+func shot_down(number: int, by: int, blew_up: bool, total: Dictionary) -> void:
+	var show := func() -> void:
+		kills = total
+		if game._hud:
+			game._hud.notice("%s shot down a fighter" % ("You" if by == Net.my_id() else game.roster.get(by, "Someone")))
+		if not fighters.has(number):
+			return
+		var f: Fighter = fighters[number]
+		_play_at(GunSound.boom(), _plane.inverse() * f.shown_at.limit_length(60.0), 6.0 - f.shown_at.length() * 0.012, 20.0)
+		_burst(f.shown_at, f.shown_speed, 26 if blew_up else 7, 7.0 if blew_up else 3.0)
+		f.visible = not blew_up
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+@rpc("authority", "call_local", "reliable")
+func bomber_hit(place: Vector3) -> void:
+	var show := func() -> void:
+		var mine: CrewMember = game.me()
+		var near := 1.0
+		if mine:
+			near = clampf(1.3 - mine.shown_position().distance_to(place) / 14.0, 0.15, 1.0)
+		shake = minf(shake + 0.35 * near, 1.0)
+		_add_hole(place)
+		var at := _plane * place
+		for i in 5:
+			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
+		_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
+		_play_at(GunSound.strike(randi() % 4), place, -3.0, 5.0)
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+# --- every frame, on every PC -----------------------------------------------
+
+func update(delta: float) -> void:
+	_reads_bomber()
+	_show_fighters()
+	var looks: Dictionary = {}
+	var points: Dictionary = {}
+	var triggers: Dictionary = {}     # station -> who sits there
+	for member: CrewMember in game.crew.values():
+		if not member.seated:
+			continue
+		looks[member.station] = Vector2(member.look_yaw, member.look_pitch)
+		var guns: Array = game.hull.stations[member.station].get("turrets", [])
+		if guns.is_empty():
+			continue
+		points[member.station] = aim_point(member)
+		triggers[member.station] = member
+	var mine: CrewMember = game.me()
+	var shooting: Dictionary = {}     # turret -> whether it is me
+	var stuck := mine != null and mine.firing
+	var aims: Dictionary = game.hull.who_aims(points.keys(), triggers.keys().filter(func(s: String) -> bool: return triggers[s].firing))
+	for turret: String in aims:
+		var member: CrewMember = triggers[aims[turret]]
+		if member.firing:
+			shooting[turret] = member.is_me
+			if member.is_me and game.hull.may_fire(turret):
+				stuck = false
+	# The turrets need a moment to swing round, so do not complain at once.
+	_stuck_for = _stuck_for + delta if stuck else 0.0
+	blocked = _stuck_for > 0.7
+	game.hull.update_stations(looks, points, aims, mine.station if mine else "", delta)
+	_fire_turrets(shooting, delta)
+	_fire_fighters(delta)
+	_shots.step(delta, _stopped)
+	_claim_timer -= delta
+	if _claim_timer <= 0.0 and not _claims.is_empty():
+		_claim_timer = 0.08
+		for number: int in _claims:
+			strike.rpc_id(1, number, _claims[number])
+		_claims.clear()
+	_make_smoke(delta)
+	_smoke.step(delta)
+	shake = move_toward(shake, 0.0, delta * 2.2)
+	for i in 4:
+		var dead := engines[i] <= 0.0
+		if dead and not _was_dead[i] and game._hud:
+			game._hud.notice("Engine %d is out" % engine_number(i))
+		_was_dead[i] = dead
+	game.hull.show_engines(engines)
+
+
+func draw_from(eye: Vector3) -> void:
+	_shots.draw_from(_plane * eye)
+
+
+func _show_fighters() -> void:
+	if Net.is_host():
+		for f: Fighter in fighters.values():
+			f.show_flown(Engine.get_physics_interpolation_fraction())
+	else:
+		var s := _buffer.sample(Net.frame_time)
+		if s.is_empty():
+			return
+		for number: int in fighters.keys():
+			if not s.b.has(number):
+				fighters[number].queue_free()
+				fighters.erase(number)
+		for number: int in s.b:
+			var is_new := not fighters.has(number)
+			var f: Fighter = _add_fighter(number) if is_new else fighters[number]
+			var health := f.health
+			var b: PackedFloat32Array = s.b[number]
+			f.show_between(s.a.get(number, b), b, s.weight, s.guess)
+			if is_new:
+				f.last_at = f.shown_at
+			elif f.health < health and Net.frame_time > f.strike_shown + 0.3:
+				_show_strike(f, f.shown_at + _scatter(1.0))
+	_call_timer -= get_process_delta_time()
+	for number: int in fighters:
+		var f: Fighter = fighters[number]
+		if f.phase == Fighter.RUN and _phases.get(number, -1) != Fighter.RUN and _call_timer <= 0.0 and game._hud:
+			_call_timer = 2.5
+			game._hud.notice("Fighter, " + bearing(_plane.inverse() * f.shown_at))
+		_phases[number] = f.phase
+
+
+## Where something is, the way a crew would call it out.
+static func bearing(at: Vector3) -> String:
+	var hour := posmod(roundi(atan2(at.x, -at.z) / TAU * 12.0), 12)
+	var tilt := atan2(at.y, Vector2(at.x, at.z).length())
+	return "%d o'clock %s" % [12 if hour == 0 else hour, "high" if tilt > 0.17 else ("low" if tilt < -0.17 else "level")]
+
+
+## Engines are numbered from the left wing tip, like the real ones.
+func engine_number(i: int) -> int:
+	var hubs: Array = game.hull.shape().engines
+	var out := 1
+	for hub: Array in hubs:
+		if hub[0] < hubs[i][0]:
+			out += 1
+	return out
+
+
+## What the turrets should point at, measured inside the plane. The real B-29
+## had a computer that aimed ahead of whatever the gunner kept in the sight, so
+## this one does too. Holding the fighter in the middle is still your job.
+func aim_point(member: CrewMember) -> Vector3:
+	var view := member.eye_transform()
+	var eye := _plane * view.origin
+	var look := -(_plane * view.basis.z)
+	var best: Fighter
+	var least := HELP_ANGLE
+	for f: Fighter in fighters.values():
+		var way := f.shown_at - eye
+		if f.phase != Fighter.DOWN and way.length() < 1300.0 and look.angle_to(way) < least:
+			least = look.angle_to(way)
+			best = f
+	if best == null:
+		return view.origin - view.basis.z * 450.0
+	var away := (best.shown_at - eye).length()
+	var off := look * away - (best.shown_at - eye)
+	var time := away / GUN_SPEED
+	for i in 2:
+		time = (best.shown_at + best.shown_speed * time).length() / GUN_SPEED
+	return _plane.inverse() * (best.shown_at + best.shown_speed * time + off)
+
+
+func _fire_turrets(shooting: Dictionary, delta: float) -> void:
+	for turret: String in game.hull.turrets:
+		var ready_to: bool = shooting.has(turret) and game.hull.may_fire(turret)
+		_speak(turret, ready_to)
+		if not ready_to:
+			_gun_timers[turret] = 0.0
+			continue
+		var left: float = _gun_timers.get(turret, 0.0) - delta
+		while left <= 0.0:
+			# A gun at a window has one barrel, a turret two.
+			left += TURRET_EVERY * (2.0 if game.hull.turrets[turret].get("hand", false) else 1.0)
+			rounds_fired += 1
+			var barrel: Transform3D = game.hull.barrel(turret, rounds_fired % 2)
+			game.hull.kick(turret, rounds_fired % 2)
+			var turn := _plane * barrel.basis
+			var way := (turn * Vector3(randfn(0.0, 0.0022), randfn(0.0, 0.0022), -1.0)).normalized()
+			var from := _plane * barrel.origin
+			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] else Shots.OURS, rounds_fired % 3 == 0, GUN_RANGE)
+			_smoke.puff(Smoke.FLASH, from + way * 0.25, Vector3.ZERO, 0.035, randf_range(0.7, 1.2), 0.5)
+		_gun_timers[turret] = left
+
+
+func _speak(turret: String, on: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_speakers.get(turret)):
+		var speaker := AudioStreamPlayer3D.new()
+		speaker.stream = GunSound.turret()
+		speaker.unit_size = 7.0
+		speaker.volume_db = -4.0
+		speaker.position = game.hull.turrets[turret].at
+		game.hull.add_child(speaker)
+		_speakers[turret] = speaker
+	var player: AudioStreamPlayer3D = _speakers[turret]
+	if on and not player.playing:
+		player.pitch_scale = randf_range(0.96, 1.04)
+		player.play()
+	elif not on and player.playing:
+		player.stop()
+
+
+func _play_at(stream: AudioStream, place: Vector3, loud: float, size: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var speaker := AudioStreamPlayer3D.new()
+	speaker.stream = stream
+	speaker.volume_db = loud
+	speaker.unit_size = size
+	speaker.pitch_scale = randf_range(0.88, 1.12)
+	speaker.position = place
+	game.hull.add_child(speaker)
+	speaker.finished.connect(speaker.queue_free)
+	speaker.play()
+
+
+func _fire_fighters(delta: float) -> void:
+	for f: Fighter in fighters.values():
+		if not f.firing:
+			f.gun_timer = 0.0
+			continue
+		f.gun_timer -= delta
+		while f.gun_timer <= 0.0:
+			f.gun_timer += FIGHTER_EVERY
+			var side: float = [-2.3, 2.3, -0.25, 0.25].pick_random()
+			var turn := Basis(f.shown_turn)
+			var from := f.shown_at + turn * Vector3(side, -0.2 if absf(side) > 1.0 else 0.6, -2.6)
+			var way := turn * Vector3(randfn(0.0, 0.0095), randfn(0.0, 0.0095), -1.0)
+			_shots.fire(from, f.shown_speed + way * Fighter.BULLET, Shots.THEIRS, randf() < 0.5, 1.1)
+			_smoke.puff(Smoke.FLASH, from, f.shown_speed, 0.035, 1.3, 0.8)
+
+
+func _stopped(from: Vector3, to: Vector3, kind: int) -> bool:
+	if kind == Shots.THEIRS:
+		if to.length_squared() > 1200.0 and from.length_squared() > 1200.0:
+			return false
+		var back := _plane.inverse()
+		var a := back * from
+		var b := back * to
+		for box: Dictionary in game.hull.hit_boxes:
+			var where: Variant = (box.box as AABB).intersects_segment(a, b)
+			if where != null:
+				if Net.is_host():
+					_take_hit(box.part, where)
+				return true
+		return false
+	for number: int in fighters:
+		var f: Fighter = fighters[number]
+		if f.visible and f.is_hit(from, to):
+			if kind == Shots.MINE:
+				rounds_hit += 1
+				_claims[number] = _claims.get(number, 0) + 1
+				f.strike_shown = Net.frame_time
+				_show_strike(f, f.shown_at + (to - f.shown_at).limit_length(1.5))
+			return true
+	return false
+
+
+# --- smoke and holes -------------------------------------------------------
+
+func _scatter(size: float) -> Vector3:
+	return Vector3(randfn(0.0, size), randfn(0.0, size), randfn(0.0, size))
+
+
+func _show_strike(f: Fighter, at: Vector3) -> void:
+	for i in 4:
+		_smoke.puff(Smoke.SPARK, at, f.shown_speed + _scatter(14.0), randf_range(0.10, 0.25), randf_range(1.2, 2.4), 0.3)
+	_smoke.puff(Smoke.GRAY, at, f.shown_speed.lerp(-_moving, 0.6), 0.7, 0.6, 2.8)
+
+
+func _burst(at: Vector3, speed: Vector3, many: int, size: float) -> void:
+	for i in many:
+		var drift := speed.lerp(-_moving, 0.5) + _scatter(size * 1.6)
+		_smoke.puff(Smoke.FIRE, at + _scatter(size * 0.12), drift, randf_range(0.5, 1.1), size * 0.35, size * randf_range(0.9, 1.5))
+		_smoke.puff(Smoke.BLACK, at + _scatter(size * 0.2), drift * 0.9, randf_range(2.0, 4.0), size * 0.4, size * randf_range(1.6, 2.6))
+
+
+func _make_smoke(delta: float) -> void:
+	var air := -_moving
+	for f: Fighter in fighters.values():
+		if f.health > 60.0 or not f.visible:
+			continue
+		f.puff_timer -= delta
+		if f.puff_timer > 0.0:
+			continue
+		var down := f.phase == Fighter.DOWN
+		f.puff_timer = 0.016 if down else 0.026
+		var from := f.shown_at + Basis(f.shown_turn) * Vector3(0.0, 0.1, -1.4)
+		if down:
+			_smoke.puff(Smoke.FIRE, from, f.shown_speed.lerp(air, 0.35) + _scatter(1.0), 0.30, 1.0, 2.2)
+		_smoke.puff(Smoke.BLACK if down or f.health < 35.0 else Smoke.GRAY, from, air + _scatter(0.8), 3.2 if down else 1.6, 1.6, 7.5 if down else 4.0)
+	var hubs: Array = game.hull.shape().engines
+	for i in 4:
+		if engines[i] > 0.6:
+			continue
+		_smoke_timers[i] -= delta
+		if _smoke_timers[i] > 0.0:
+			continue
+		_smoke_timers[i] = 0.022
+		var burning := engines[i] < 0.3
+		var from := _plane * Vector3(hubs[i][0] + randfn(0.0, 0.15), hubs[i][1] + 0.55, hubs[i][2] + 1.9)
+		if burning and engines[i] > 0.0:
+			_smoke.puff(Smoke.FIRE, from, air * 0.55 + _scatter(0.8), 0.12, 0.5, 1.1)
+		_smoke.puff(Smoke.BLACK if burning else Smoke.GRAY, from, air + _scatter(1.2), 1.5, 1.1, 5.0)
+
+
+## Bullet holes: dark on the outside, daylight shining in on the inside.
+func _add_hole(place: Vector3) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _hole_look.is_empty():
+		_hole_look = _draw_holes()
+	var turn := Basis(Vector3.RIGHT, PI) if place.y < 0.4 else Basis.IDENTITY
+	var spot := place
+	var body: bool = absf(place.x) < 1.6 and place.z > game.hull.shape().first
+	if body:
+		var row: Dictionary = game.hull.shape().rows[0]
+		var angle := atan2(place.x, place.y - float(row.y))
+		spot = game.hull.skin(place.z, angle)
+		var out := Vector3(sin(angle), cos(angle), 0.0)
+		turn = Basis(Vector3(cos(angle), -sin(angle), 0.0), out, Vector3.BACK)
+	var hole := Node3D.new()
+	hole.transform = Transform3D(turn * Basis(Vector3.UP, randf() * TAU), spot)
+	for inside: bool in [false, true]:
+		if inside and not body:
+			continue
+		var decal := Decal.new()
+		decal.size = Vector3(0.08, 0.35, 0.08) if inside else Vector3(0.24, 0.35 if body else 1.2, 0.24)
+		decal.texture_albedo = _hole_look[1 if inside else 0]
+		decal.cull_mask = 1 if inside else Hull.OUTSIDE_LAYER
+		decal.upper_fade = 0.01
+		decal.lower_fade = 0.01
+		if inside:
+			decal.texture_emission = _hole_look[2]
+			decal.emission_energy = 2.0
+		hole.add_child(decal)
+	game.hull.add_child(hole)
+	_holes.append(hole)
+	if _holes.size() > MOST_HOLES:
+		var old: Node3D = _holes.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+
+
+func _draw_holes() -> Array[Texture2D]:
+	var out: Array[Texture2D] = []
+	for inside: bool in [false, true]:
+		var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var p := Vector2(x - 31.5, y - 31.5) / 31.5
+				var a := p.angle()
+				var ragged := 1.0 + 0.16 * sin(a * 5.0 + 1.0) + 0.10 * sin(a * 9.0)
+				var r := p.length() / ragged
+				var color := Color(0.80, 0.88, 1.0, 1.0 - smoothstep(0.42, 0.60, r))
+				if not inside:
+					# A black hole, bright torn metal, then scorched paint.
+					color = Color(0.01, 0.01, 0.01, 1.0)
+					if r > 0.30:
+						color = Color(0.62, 0.62, 0.60, 1.0).lerp(Color(0.10, 0.09, 0.08, 0.75), smoothstep(0.38, 0.52, r))
+						color.a *= 1.0 - smoothstep(0.50, 0.85, r)
+				image.set_pixel(x, y, color)
+		image.generate_mipmaps()
+		out.append(ImageTexture.create_from_image(image))
+		if inside:
+			# Glow ignores see-through, so the glowing copy is black around the hole.
+			for y in 64:
+				for x in 64:
+					var c := image.get_pixel(x, y)
+					image.set_pixel(x, y, Color(c.r * c.a, c.g * c.a, c.b * c.a, c.a))
+			image.generate_mipmaps()
+			out.append(ImageTexture.create_from_image(image))
+	return out

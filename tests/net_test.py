@@ -21,8 +21,16 @@ SCENARIOS = {
     "bad, 3000 km out": BAD + ["--start-km=3000"],
     # Friends who start with the wrong plane must switch to the host's.
     "B-17, joiners set to B-29": ["--plane=b17"],
+    # Three gunners against a full wave.
+    "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
 }
+
+
+# "net_test.py fight 3" runs only scenarios with "fight" in the name, three of each.
+if len(sys.argv) > 1:
+    SCENARIOS = {f"{title}{' ' * k}": extra for title, extra in SCENARIOS.items() if sys.argv[1] in title
+                 for k in range(int(sys.argv[2]) if len(sys.argv) > 2 else 1)}
 
 
 def start(name, port, folder, extra, role):
@@ -33,6 +41,30 @@ def start(name, port, folder, extra, role):
            f"--warp={WARP}", *role, *extra]
     log = open(folder / (name + ".log"), "w")
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+
+
+def fight_problems(rows):
+    """Whether three gunners saw, and won, the same fight."""
+    out = []
+    host = rows[0][1]
+    for name, r in rows:
+        def need(ok, text):
+            if not ok:
+                out.append(f"{name}: {text}")
+        need(r["crew"] == 3, f"sees {r['crew']} crew, not 3")
+        need(r["fighters_seen"] >= 6, f"only saw {r['fighters_seen']} fighters")
+        need(r["fired"] > 20, f"only saw {r['fired']} rounds fired")
+        need(abs(r["fired"] - host["fired"]) <= 15 + host["fired"] * 0.15, f"saw {r['fired']} rounds fired, the host {host['fired']}")
+        need(abs(r["kills"] - host["kills"]) <= 1, f"counts {r['kills']} shot down, the host {host['kills']}")
+        need(abs(r["bomber_hits"] - host["bomber_hits"]) <= 12, f"counts {r['bomber_hits']} hits on the bomber, the host {host['bomber_hits']}")
+        need(r["fighter_slip_p99"] < 0.6, f"fighters slip, 99th percentile {r['fighter_slip_p99']:.2f} m")
+        need(r["fighter_slip_max"] < 4.0, f"worst fighter slip {r['fighter_slip_max']:.2f} m")
+        need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")
+    if host["kills"] < 1:
+        out.append("nobody shot anything down")
+    if not any(r["hit"] for _, r in rows[1:]):
+        out.append("no friend hit anything")
+    return out
 
 
 def problems(name, r, plane):
@@ -68,12 +100,17 @@ def main():
         folder.mkdir()
         port = 24600 + i
         running[title] = (folder, [
-            start("host", port, folder, extra, ["--host", "--bot=walker"])])
+            start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title else "--bot=walker"])])
     time.sleep(1.5)
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
         extra = [x for x in extra if not x.startswith("--plane")]
+        if "fight" in title:
+            # A friend gets the busiest seat, so their hits always get tested.
+            procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=top"]))
+            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=bombardier"]))
+            continue
         procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=walker"]))
     failed = False
@@ -97,7 +134,10 @@ def main():
                 continue
             r = json.loads(path.read_text())
             rows.append((name, r))
-            found += problems(name, r, plane)
+            if "fight" not in title:
+                found += problems(name, r, plane)
+        if "fight" in title and len(rows) == 3:
+            found += fight_problems(rows)
         must_fail = "must fail" in title
         good = bool(found) if must_fail else not found
         failed |= not good
@@ -106,6 +146,9 @@ def main():
             print(f"   {name:7} {r['flown_km']:5.1f} km  walk p50/p99/max {r['walk_speed_p50']:.2f}/{r['walk_speed_p99']:.2f}/{r['walk_speed_max']:.2f}"
                   f"  roll jerk {r['roll_jump_deg']:.3f}  heading jerk {r['heading_jump_deg']:.3f}"
                   f"  ground skip {r['ground_skip_m']:.2f} m  slow frames {r['long_frames']}/{r['frames']}")
+            if r["fighters_seen"]:
+                print(f"           fighters {r['fighters_seen']}  slip p99/max {r['fighter_slip_p99']:.2f}/{r['fighter_slip_max']:.2f} m"
+                      f"  fired {r['fired']}  own hits {r['hit']}  seated {r['seated']:.0f} s  trigger {r['trigger']:.1f} s  shot down {r['kills']}  bomber hit {r['bomber_hits']}")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
     print("\nReports:", base)

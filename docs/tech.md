@@ -64,6 +64,15 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 **A limit to plan around:** the ground is a flat pattern, so there is nothing to crash into or land on yet.
 
+## Shooting
+
+- The host flies the fighters and decides when the bomber is hit.
+- **Each gunner's own PC decides what they hit**, and tells the host. What you see is what counts, even with lag.
+- The guns aim ahead of a fighter for you once it is near the middle of the sight. The real B-29 had a computer that did this.
+- Every turret knows which directions point at its own plane or a gunner's dome, and rides over them (`keep_clear` in `scripts/hull.gd`).
+- A side gunner's eyes move with the gun, so the ring sight always lines up (`eye` in `scripts/hull_b29.gd`).
+- Bullets and fighters are measured from the bomber, not from the map, so distance flown does not matter.
+
 ## Hard problem 3: a believable world, cheaply
 
 From bombing altitude the ground is far away, so it can be simple: map-like textures, fields, rivers, clouds. Only the home airfield needs detail. This saves a huge amount of art.
@@ -96,8 +105,12 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Write simple bots for each seat early. They become the AI crew later.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies four three-player sessions at once and takes about 40 seconds. One has smoothing switched off on purpose and must fail, which proves the test can see jitter.
-- `godot --headless --path . -- --solo --keys` presses real keys to walk, sit and fly.
+- `python tests/net_test.py` flies six three-player sessions at once and takes about 40 seconds. One is a fight. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome.
+- `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
+- `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
+
+Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.
 
 ## Sources
 

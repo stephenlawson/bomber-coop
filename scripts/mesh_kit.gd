@@ -22,7 +22,7 @@ func _tool(key: String) -> SurfaceTool:
 	return _tools[key]
 
 
-func add(key: String, mesh: PrimitiveMesh, place: Transform3D) -> void:
+func add(key: String, mesh: Mesh, place: Transform3D) -> void:
 	_tool(key).append_from(mesh, 0, place)
 
 
@@ -49,6 +49,33 @@ func pill(key: String, from: Vector3, to: Vector3, radius: float) -> void:
 	m.radial_segments = 20
 	m.rings = 6
 	add(key, m, Transform3D(aim((to - from).normalized()), (from + to) * 0.5))
+
+
+## One smooth pipe through all the points. Closed joins the last to the first.
+func hose(key: String, points: PackedVector3Array, radius: float, sides := 12, closed := false) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := points.size()
+	var out := Vector3.ZERO
+	for i in count + (1 if closed else 0):
+		var before := points[posmod(i - 1, count)] if closed else points[maxi(i - 1, 0)]
+		var after := points[posmod(i + 1, count)] if closed else points[mini(i + 1, count - 1)]
+		var along := (after - before).normalized()
+		out = (out - along * out.dot(along)).normalized() if out != Vector3.ZERO else aim(along).x
+		var side := along.cross(out)
+		for k in sides + 1:
+			var a := k * TAU / sides
+			var n := out * cos(a) + side * sin(a)
+			st.set_normal(n)
+			st.set_uv(Vector2(k / float(sides), i * 0.1))
+			st.add_vertex(points[i % count] + n * radius)
+	var row := sides + 1
+	for i in count - (0 if closed else 1):
+		for k in sides:
+			var p := i * row + k
+			for v: int in [p, p + row, p + 1, p + 1, p + row, p + row + 1]:
+				st.add_index(v)
+	add(key, st.commit(), Transform3D.IDENTITY)
 
 
 func ball(key: String, center: Vector3, size: Vector3) -> void:

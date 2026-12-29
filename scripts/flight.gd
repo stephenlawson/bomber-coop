@@ -15,6 +15,8 @@ var flying := false
 var stick := Vector2.ZERO
 var throttle_change := 0.0
 var meters_flown := 0.0
+var engines := PackedFloat32Array()
+var engine_places := PackedFloat32Array()   # how far right each one sits
 
 var _previous := FlightState.new()
 var _current := FlightState.new()
@@ -67,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	if not flying:
 		return
 	_previous = _current.copy()
-	FlightModel.step(_current, stick, throttle_change, delta)
+	FlightModel.step(_current, stick, throttle_change, delta, engines, engine_places)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0

@@ -2,6 +2,7 @@ extends Node
 ## Takes screenshots from fixed spots, for checking the look by eye.
 ##   --shots=folder            every view below
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
+##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
 
 var game: Node
 const VIEWS_B29 := [
@@ -17,6 +18,12 @@ const VIEWS_B29 := [
 	["tunnel", Vector3(0.0, 0.80, -8.2), PI, 0.0, 0.0],
 	["gunners", Vector3(0.45, 0.64, 0.75), PI - 0.15, -0.15, 0.0],
 	["gunners_back", Vector3(0.0, 0.64, 4.2), 0.0, -0.10, 0.0],
+	["navigator", Vector3(-0.35, 0.70, -10.4), 0.45, -0.38, 0.0],
+	["bunk", Vector3(-0.45, 0.55, 2.3), PI + 0.75, -0.30, 0.0],
+	["gunner_seat", Vector3(0.35, 0.30, 0.75), PI + 0.55, -0.35, 0.0],
+	["bombs", Vector3(0.0, 0.1, -5.0), 0.25, -0.15, 0.0],
+	["blister", Vector3(-0.30, 0.25, 1.75), PI * 0.5, -0.05, 0.0],
+	["blister_out", Vector3(-3.2, 0.5, 0.9), -2.1, -0.10, 0.0],
 	["radar", Vector3(-0.35, 0.40, 3.9), 0.25, -0.20, 0.0],
 	["crew_gunners", Vector3(-0.1, 0.70, 3.0), 0.0, -0.15, 0.0],
 	["crew_front", Vector3(0.05, 0.94, -10.1), 0.0, -0.15, 0.0],
@@ -27,13 +34,18 @@ const VIEWS_B29 := [
 	["outside_nose", Vector3(5.0, 1.6, -20.0), 2.50, -0.08, 0.0],
 	["outside_blister", Vector3(-5.0, 1.6, 0.0), -1.95, -0.22, 0.0],
 	["nose_art", Vector3(6.0, 0.4, -14.5), 1.40, -0.08, 0.0],
+	["fight_near", Vector3(-30.0, 12.0, 28.0), 2.35, -0.10, 0.0],
+	["fight_behind", Vector3(0.0, 9.0, -32.0), PI, -0.12, 0.0],
+	["fight_top", Vector3(0.0, 1.29, 1.47), PI, 0.05, 0.0],
+	["fight_guns", Vector3(-9.0, 4.0, -2.0), 3.75, -0.12, 0.0],
+	["fight_holes", Vector3(0.35, 0.50, 0.75), PI - 0.1, 0.42, 0.0],
 	["outside_above", Vector3(3.5, 4.5, -17.5), 2.75, -0.62, 0.0],
 	["outside_below", Vector3(9.0, -6.5, -16.0), 2.45, 0.42, 0.0],
 ]
 # Airmen to look at: spot, facing, and how: walk, seat or crawl.
 const PEOPLE_B29 := [
 	[Vector3(-0.70, -1.02, -12.60), 0.0, "seat"], [Vector3(0.80, -0.75, -11.72), PI, "seat"], [Vector3(-0.1, -0.70, -11.9), PI, "walk"],
-	[Vector3(0.0, -0.13, 1.47), PI + 0.4, "seat"], [Vector3(-0.98, -1.12, 1.75), PI * 0.5, "seat"], [Vector3(0.98, -1.12, 1.75), -PI * 0.5, "seat"],
+	[Vector3(0.0, -0.13, 1.47), PI + 0.4, "seat"], [Vector3(-0.84, -1.12, 1.75), PI * 0.5, "seat"], [Vector3(0.84, -1.12, 1.75), -PI * 0.5, "seat"],
 	[Vector3(0.0, 0.37, -3.8), 0.0, "crawl"],
 ]
 const PEOPLE_B17 := [[Vector3(-0.1, -0.75, 1.4), PI + 0.35, "walk"], [Vector3(0.0, -0.75, -2.75), PI - 0.2, "walk"], [Vector3(-0.44, 0.05, -8.60), 0.0, "seat"]]
@@ -45,6 +57,8 @@ const VIEWS_B17 := [
 	["radio", Vector3(0.45, 0.88, -1.1), 0.65, -0.18, 0.0],
 	["waist", Vector3(0.0, 0.88, 3.8), 0.0, -0.10, 0.0],
 	["waist_window", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.0],
+	["waist_side", Vector3(0.0, 0.55, 1.75), -PI * 0.5, -0.12, 0.0],
+	["waist_out", Vector3(3.6, 0.7, 0.6), 1.95, -0.12, 0.0],
 	["waist_bank", Vector3(-0.35, 0.88, 2.4), -1.05, -0.25, 0.5],
 	["crew_waist", Vector3(0.20, 0.80, 3.8), 0.06, -0.14, 0.0],
 	["crew_close", Vector3(0.35, 0.75, -1.0), 0.20, -0.16, 0.0],
@@ -61,8 +75,12 @@ func _ready() -> void:
 	process_priority = 100
 	if Args.has("snap"):
 		await get_tree().create_timer(Args.number("at", 5.0)).timeout
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_jpg(Args.text("snap"), 0.88)
+		for i in int(Args.number("count", 1)):
+			while Args.has("when-firing") and game.me() and not game.me().firing:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg(Args.text("snap").replace("#", "%02d" % i), 0.88)
+			await get_tree().create_timer(Args.number("every", 0.5)).timeout
 		print("fps ", Engine.get_frames_per_second())
 		get_tree().quit()
 		return
@@ -87,7 +105,10 @@ func _run() -> void:
 		person.position = spot[0]
 		person.set_meta("pose", spot)
 		person.aiming = not b17 and spot[2] == "seat" and spot[0].z > 0.0
+		person.holding = person.aiming and absf(spot[0].x) > 0.5
 		people.append(person)
+	if only.contains("fight"):
+		_stage()
 	for view: Array in (VIEWS_B17 if b17 else VIEWS_B29):
 		if only != "" and not view[0] in only.split(","):
 			continue
@@ -107,3 +128,29 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+## Fighters that hang still beside the plane, and some damage, to look at.
+func _stage() -> void:
+	var c: Combat = game.combat
+	c.set_physics_process(false)
+	var spots := [
+		[Vector3(-52.0, 14.0, 52.0), Vector3(0.5, -0.1, -1.0), 100.0, Fighter.BREAK, 0.9], [Vector3(16.0, 20.0, 75.0), Vector3(-0.1, -0.15, -1.0), 50.0, Fighter.RUN, -0.3],
+		[Vector3(-30.0, -4.0, 130.0), Vector3(0.15, 0.0, -1.0), 100.0, Fighter.RUN, 0.2], [Vector3(-70.0, -10.0, 90.0), Vector3(-0.6, -0.6, -0.8), 0.0, Fighter.DOWN, 2.0],
+		[Vector3(-90.0, 8.0, -60.0), Vector3(0.7, 0.0, 0.6), 30.0, Fighter.BREAK, -1.0],
+	]
+	for i in spots.size():
+		var f := c._add_fighter(900 + i)
+		f.at = spots[i][0]
+		f._before = f.at
+		f.travel = (spots[i][1] as Vector3).normalized() * 150.0
+		f._bomber_speed = f.travel
+		f._turn = Quaternion(Basis.looking_at(f.travel, Vector3.UP) * Basis(Vector3.BACK, spots[i][4]))
+		f._before_turn = f._turn
+		f.health = spots[i][2]
+		f.phase = spots[i][3]
+		f.firing = f.phase == Fighter.RUN
+	c.engines = PackedFloat32Array([0.45, 1.0, 0.2, 0.0])
+	for i in 14:
+		var place := Vector3(randf_range(-1.0, 1.0), 0.6, randf_range(-1.0, 4.0)) if i < 9 else Vector3(randf_range(-9.0, -4.0), 0.4, randf_range(-5.0, -2.0))
+		c._add_hole(place)

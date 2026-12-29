@@ -8,7 +8,7 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 | [B17 Bomber "Midland Dime"](https://sketchfab.com/models/68660bbb4dd14d07b8fd0f3a7f80d7a9) | Alex K Greenberg 3D | The B-17's outside and hull |
 | [Russian pilot](https://sketchfab.com/3d-models/russian-pilot-ca8a397e1eab436590736cb7b84013fe) | Chernov-Egor | Airman's body |
 | [WW2 RAF Fighter Pilot Helmet](https://sketchfab.com/3d-models/ww2-raf-fighter-pilot-helmet-2daa28b2d55a4e86b7eab07f71d1316a) | christopherwatts | Airman's helmet, goggles and mask |
-| [M2 Browning](https://sketchfab.com/3d-models/m2-browning-7b83ca60e6c9451f9f23d2d0bc0e4710) | Charlie Tinley (Tnkii) | Waist guns |
+| [M2 Browning](https://sketchfab.com/3d-models/m2-browning-7b83ca60e6c9451f9f23d2d0bc0e4710) | Charlie Tinley (Tnkii) | Not used any more |
 | [AN-M64A1 Aerial bomb](https://sketchfab.com/3d-models/an-m64a1-aerial-bomb-general-purpose-d825d21edf754f8fa56190e7bd1947d4) | Hineline | Bombs |
 | [RBM. Radio station (USSR)](https://sketchfab.com/3d-models/rbm-radio-station-ussr-c932a023509848a0ad284abdc2b1e047) | Lyskilde (longtail) | Radio room |
 | [FREE Old war ammo case WW1-WW2](https://sketchfab.com/3d-models/free-old-war-ammo-case-ww1-ww2-d5d50decc3464768ad979bbee29e51af) | remidoes3d | Ammunition boxes |
@@ -18,6 +18,12 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 
 The outside of the B-29 is "Hawg Wild" by mgg8, from [Sketchfab](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c), released under CC0. No credit is required, but it is deserved. Propellers, landing gear, postwar markings and the painted nose were removed.
 
-The gunsights, top gunner's chair, engineer's panel, radar and radio stations and oxygen bottles were made with ChatGPT for this project.
+The enemy fighter is ["Mitsubishi A6M5 Zero 61-120"](https://sketchfab.com/3d-models/mitsubishi-a6m5-zero-61-120-d4c7c301d2754e9da0a37e9992886a2a), also by mgg8 and CC0. Its wheels and propeller blades were removed.
+
+Made with ChatGPT for this project:
+
+- **B-29:** gunsights, top gunner's chair, side gunners' seats, engineer's panel, radar and radio stations, navigator's table, bunks, bombs and oxygen bottles
+- **Both planes:** the window guns. The B-29's turrets use the same barrel
+- **B-17:** instrument panels, control columns, throttle stand, pilots' seats and radio desk
 
 Everything else in the game, including the rest of both interiors, was made for this project.

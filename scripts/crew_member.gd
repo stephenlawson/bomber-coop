@@ -22,6 +22,7 @@ var look_yaw := 0.0     # 0 faces the nose
 var look_pitch := 0.0
 var wish := Vector2.ZERO  # x right, y forward
 var hurrying := false
+var firing := false        # holding the trigger
 var fell_count := 0
 
 var _buffer := SnapshotBuffer.new()
@@ -65,8 +66,8 @@ func _fit_shape() -> void:
 
 
 ## Moves you somewhere new, with your view gliding there instead of jumping.
-func climb_to(where: Vector3) -> void:
-	var before := eye_transform().origin
+func climb_to(where: Vector3, from := Vector3.INF) -> void:
+	var before := from if from != Vector3.INF else eye_transform().origin
 	place(where)
 	crawling = hull.is_crawl(where)
 	_fit_shape()
@@ -84,11 +85,11 @@ func place(where: Vector3) -> void:
 
 
 func pack() -> PackedFloat32Array:
-	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch])
+	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, 1.0 if firing else 0.0])
 
 
 func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
-	if data.size() == 5:
+	if data.size() == 6:
 		_buffer.push(sent_at, data, Net.now())
 
 
@@ -97,16 +98,18 @@ func set_station(which: String) -> void:
 	if which == station:
 		return
 	var left := station
+	var eyes := eye_transform().origin
 	station = which
 	seated = which != ""
+	firing = false
 	if not is_me:
 		return
 	if seated:
-		climb_to(hull.stations[which].seat)
 		look_yaw = hull.stations[which].get("face", 0.0)
 		look_pitch = 0.0
+		climb_to(hull.stations[which].seat, eyes)
 	else:
-		climb_to(hull.stations[left].exit)
+		climb_to(hull.stations[left].exit, eyes)
 
 
 ## How far you can turn your head in this seat.
@@ -120,7 +123,13 @@ func limit_look() -> void:
 		down = seat.get("down", down)
 		if turns < PI:
 			var face: float = seat.get("face", 0.0)
-			look_yaw = face + clampf(angle_difference(face, look_yaw), -turns, turns)
+			var aside := clampf(angle_difference(face, look_yaw), -turns, turns)
+			if seat.get("round", false):
+				# Through a round window, so the corners are out of reach too.
+				var out := Vector2(aside / turns, look_pitch / (up if look_pitch > 0.0 else -down)).limit_length()
+				aside = out.x * turns
+				look_pitch = out.y * (up if look_pitch > 0.0 else -down)
+			look_yaw = face + aside
 	look_yaw = wrapf(look_yaw, -PI, PI)
 	look_pitch = clampf(look_pitch, down, up)
 
@@ -168,6 +177,7 @@ func update_shown(delta: float) -> void:
 				_shown += pace * minf(s.guess, 0.12)
 		look_yaw = lerp_angle(a[3], b[3], w)
 		look_pitch = lerpf(a[4], b[4], w)
+		firing = b[5] > 0.5
 	position = _shown
 	if _avatar:
 		var moved := _shown - _last_shown
@@ -175,6 +185,7 @@ func update_shown(delta: float) -> void:
 		if seated and not hull.stations[station].get("swivel", false):
 			body = hull.stations[station].get("face", 0.0)
 		_avatar.aiming = seated and hull.stations[station].has("turrets")
+		_avatar.holding = seated and hull.turrets.has(station + "_gun")
 		_avatar.animate(look_yaw, look_pitch, body, seated, hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
@@ -184,7 +195,9 @@ func shown_position() -> Vector3:
 
 
 func _eye_spot() -> Vector3:
-	return _shown + Vector3(0, Hull.EYE_SEATED if seated else (CRAWL_EYE if crawling else EYE), 0)
+	if seated:
+		return hull.eye(station, Vector2(look_yaw, look_pitch))
+	return _shown + Vector3(0, CRAWL_EYE if crawling else EYE, 0)
 
 
 func eye_transform() -> Transform3D:

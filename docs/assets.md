@@ -24,7 +24,8 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | Script | Makes |
 |---|---|
 | `tools/prepare_b29.py <downloads>` | B-29 outside and cockpit, fitted together |
-| `tools/prepare_props.py assets/incoming` | B-29 equipment made with ChatGPT |
+| `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT |
+| `tools/prepare_fighter.py <downloads>` | The Zero |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 
 For example:
@@ -35,9 +36,9 @@ python tools/prepare_models.py <folder with the downloads> [bomber] [airman] [pr
 
 They need Python with Pillow. The bomber scripts also measure the hull's shape and windows. `scripts/hull_b29.gd` and `scripts/hull_b17.gd` build the interiors from those measurements.
 
-Downloaded but not used yet. These are German, so they suit the B-17 over Europe. The B-29 flew against Japan and needs Japanese fighters, which have not been searched for yet: [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), both by manilov.ap, CC BY. The Fw 190 has a swastika on its tail, which has to be painted out first.
+Downloaded but not used. These are German, so they suit the B-17 over Europe: [Bf 109](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982) and [Fw 190](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316), both by manilov.ap, CC BY. The Fw 190 has a swastika on its tail, which has to be painted out first.
 
-Still missing: a tail gunner's position and US flight clothing. See [asset prompts](asset-prompts.md).
+Still missing: a room for the tail gunner (their seat and sight are made) and US flight clothing. See [asset prompts](asset-prompts.md).
 
 ## Bombers
 
@@ -62,6 +63,7 @@ Still missing: a tail gunner's position and US flight clothing. See [asset promp
 
 ## Fighters
 
+- **[A6M5 Zero, by mgg8](https://sketchfab.com/3d-models/mitsubishi-a6m5-zero-61-120-d4c7c301d2754e9da0a37e9992886a2a): CC0, 192k used. In the game**
 - [Bf 109, by manilov.ap](https://sketchfab.com/3d-models/bf109-109ef10964dc404089507fc33aad2982): CC BY, 30k faces
 - [Fw 190, by manilov.ap](https://sketchfab.com/3d-models/fw190-caee99786e61472181325e81051e5316): CC BY, 244k faces, needs simplifying
 - [P-51D, by mgg8](https://sketchfab.com/3d-models/p-51d-mustang-north-american-71c8215f3295450992867ce3df5ea008): CC0, 243k faces, made with AI help

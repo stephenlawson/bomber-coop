@@ -12,13 +12,24 @@ static var distance_scale := 1.0
 
 
 ## stick.x: roll right is positive. stick.y: nose up is positive.
-static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: float) -> void:
+## engines: health of each, from 0 to 1. pulls: how far each sits from the middle.
+static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: float,
+		engines := PackedFloat32Array(), pulls := PackedFloat32Array()) -> void:
+	var power := 1.0
+	var uneven := 0.0
+	for i in engines.size():
+		# An engine gives full power until it is badly hurt.
+		var lost := 1.0 - clampf(engines[i] / 0.35, 0.0, 1.0)
+		power -= lost / engines.size()
+		uneven += lost * pulls[i]
 	s.throttle = clampf(s.throttle + throttle_change * 0.25 * dt, 0.0, 1.0)
 
 	var want_bank_rate := stick.x * deg_to_rad(15.0)
 	if absf(stick.x) < 0.05:
 		# Hands off, the wings slowly come level.
 		want_bank_rate = clampf(-s.bank * 0.35, -deg_to_rad(4.0), deg_to_rad(4.0))
+	# The plane leans towards a dead engine until the pilot holds against it.
+	want_bank_rate += uneven * deg_to_rad(0.16) * s.throttle
 	var want_pitch_rate := stick.y * deg_to_rad(6.0)
 	if absf(stick.y) < 0.05:
 		want_pitch_rate = clampf(-s.pitch * 0.4, -deg_to_rad(2.5), deg_to_rad(2.5))
@@ -30,7 +41,7 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 	s.pitch_rate = lerpf(s.pitch_rate, want_pitch_rate, 1.0 - exp(-dt / 0.6))
 	advance(s, dt)
 
-	var level_speed := 48.0 + 44.0 * s.throttle
+	var level_speed := 48.0 + 44.0 * s.throttle * power
 	s.speed += ((level_speed - s.speed) / 14.0 - GRAVITY * sin(s.pitch) * 0.45) * dt
 	s.speed = clampf(s.speed, 42.0, 135.0)
 

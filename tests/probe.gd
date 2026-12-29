@@ -25,7 +25,13 @@ var _long_frames := 0
 var _frames := 0
 var _pilots: Dictionary = {}
 var _most_crew := 0
+var _together := {}      # the score while everyone was still aboard
+var _seated := 0.0
+var _aimed := 0.0         # seconds a target was near the middle of the sight
 var _last_time := 0.0
+var _fighters: Dictionary = {}      # number -> where it was
+var _fighter_slips: Array[float] = []
+var _fighters_seen: Dictionary = {}
 
 
 func _process(delta: float) -> void:
@@ -42,6 +48,12 @@ func _process(delta: float) -> void:
 		return
 	_frames += 1
 	_most_crew = maxi(_most_crew, game.crew.size())
+	if game.crew.size() == _most_crew:
+		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken}
+	if game.me() and game.me().seated:
+		_seated += delta
+		if game.me().firing:
+			_aimed += delta
 	# A hiccup in the test PC itself is not the game's fault, so note it.
 	if delta > 0.05 or elapsed > 0.05 or elapsed <= 0.0:
 		_long_frames += 1
@@ -50,6 +62,7 @@ func _process(delta: float) -> void:
 		_last_roll_rate = INF
 		_last_turn_rate = INF
 		_last_pos.clear()
+		_fighters.clear()
 		return
 	_pilots[game.pilot_id] = true
 	for id: int in game.crew:
@@ -69,6 +82,14 @@ func _process(delta: float) -> void:
 				_walk_speeds.append(step / elapsed)
 				_walked += step
 		_last_pos[id] = at
+	# How far each fighter is from where its own speed should have taken it.
+	var now_there := {}
+	for f: Fighter in game.combat.fighters.values():
+		_fighters_seen[f.number] = true
+		if _fighters.has(f.number):
+			_fighter_slips.append((f.shown_at - _fighters[f.number] - f.shown_speed * (delta if Net.is_host() else elapsed)).length())
+		now_there[f.number] = f.shown_at
+	_fighters = now_there
 	var s: FlightState = game.flight.shown
 	var dt: float = delta if game.flight.flying else elapsed
 	if _last_flight:
@@ -95,6 +116,9 @@ func _process(delta: float) -> void:
 func _write() -> void:
 	set_process(false)
 	_walk_speeds.sort()
+	_fighter_slips.sort()
+	var fn := _fighter_slips.size()
+	var c: Combat = game.combat
 	var n := _walk_speeds.size()
 	var report := {
 		"name": Args.text("name"), "plane": game.hull.title,
@@ -111,6 +135,10 @@ func _write() -> void:
 		"turn_rate_max": _turn, "roll_rate_max": _roll,
 		"roll_jump_deg": _roll_jump, "roll_jump_at": _roll_jump_at, "heading_jump_deg": _heading_jump,
 		"ground_skip_m": _ground_skip,
+		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
+		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
+		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
+		"bomber_hits": _together.get("bomber_hits", 0), "engines": Array(c.engines), "fired": c.rounds_fired, "hit": c.rounds_hit,
 	}
 	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))

@@ -33,7 +33,7 @@ static func material(title: String) -> Material:
 		m.set_shader_parameter("glass_map", texture("b29_cut"))
 		m.set_shader_parameter("cut_by_place", true)
 		out = m
-	elif title in ["b29_glass", "b29_dome"]:
+	elif title in ["b29_glass", "b29_dome", "zero_glass"]:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/dome.gdshader")
 		out = m
@@ -65,6 +65,9 @@ static func material(title: String) -> Material:
 		if title == "b29_nac_top":      # the file has no metal map for this one
 			m.metallic = 0.9
 			m.roughness = 0.3
+		if title.begins_with("zero_") and rough == null:
+			m.roughness = 0.52
+			m.metallic_specular = 0.45
 		if title in ["gear_leather", "gear_straps"]:
 			m.albedo_color = Color(0.62, 0.72, 0.66)    # worn brown, not red
 		if title.begins_with("browning"):

@@ -18,7 +18,8 @@ const SPAWN := Vector3(0.0, FLOOR + 0.05, -1.7)
 const PILOT_SEAT := Vector3(-0.44, DECK, -8.60)
 const COPILOT_SEAT := Vector3(0.44, DECK, -8.60)
 const SEAT_EXIT := Vector3(0.0, DECK + 0.05, -8.17)
-const WAIST_GUN := Vector3(0.84, 0.30, 1.78)
+const WINDOW := Vector4(1.77, 0.425, 0.86, 0.70)    # middle along, middle up, long, tall
+const WAIST_GUN := Vector3(0.70, 0.30, 1.78)
 
 
 func _init() -> void:
@@ -27,6 +28,9 @@ func _init() -> void:
 	spawn = SPAWN
 	lowest = FLOOR
 	path = [{"at": Vector3(0, FLOOR, 3.3)}, {"at": Vector3(0, DECK, -7.45)}]
+	hit_boxes = [{"part": "body", "box": AABB(Vector3(-1.1, -1.2, -11.8), Vector3(2.2, 2.4, 22.0))},
+		{"part": "wing", "box": AABB(Vector3(-17.0, -0.4, -7.5), Vector3(34.0, 0.6, 3.6))}]
+	_engine_boxes(Vector3(1.4, 1.4, 3.6))
 	stations = {"pilot": {"label": "pilot", "seat": PILOT_SEAT, "exit": SEAT_EXIT}}
 
 
@@ -149,36 +153,20 @@ func _add_cockpit() -> void:
 	# Main panel with live instruments.
 	var o := Vector3(0, 0.40, -3.55)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-14.0))
-	_kit.box("panel", o + Vector3(0, 0.60, -5.93), Vector3(1.96, 0.52, 0.05), tilt)
 	_kit.box("leather", o + Vector3(0, 0.885, -5.90), Vector3(1.50, 0.05, 0.24), tilt)
-	var layout := [
-		["speed", -0.70, 0.70], ["horizon", -0.44, 0.70], ["altitude", -0.18, 0.70],
-		["heading", -0.44, 0.50], ["climb", -0.18, 0.50], ["throttle", -0.70, 0.50],
-	]
-	for item: Array in layout:
-		_add_gauge(item[0], o + Vector3(item[1], item[2], -5.90 + (item[2] - 0.60) * -0.25), 0.098, tilt)
-	for row in 2:
-		for col in 5:
-			_add_gauge("", o + Vector3(0.10 + col * 0.175, 0.70 - row * 0.19, -5.90 + (0.10 - row * 0.19) * -0.25),
-				0.066, tilt, 0.25 + 0.09 * ((col * 3 + row * 5) % 6))
-	# Throttle stand between the seats.
-	_kit.box("panel", o + Vector3(0, 0.12, -5.62), Vector3(0.26, 0.54, 0.36))
-	for i in 4:
-		var x := -0.084 + i * 0.056
-		_kit.tube("alloy", o + Vector3(x, 0.38, -5.62), o + Vector3(x, 0.52, -5.68), 0.007)
-		_kit.ball("rubber", o + Vector3(x, 0.53, -5.685), Vector3(0.035, 0.035, 0.035))
-	_kit.box("panel", o + Vector3(0, -0.24, -5.62), Vector3(0.20, 0.30, 0.28))
+	# One panel for each pilot, with twelve round holes. The gauges sit inside.
+	var shows := ["speed", "horizon", "altitude", "climb", "throttle", "throttle", "", "heading", "", "", "", ""]
+	for side: float in [-1.0, 1.0]:
+		var panel := o + Vector3(0.475 * side, 0.34, -5.95)
+		_prop("instrument_panel", panel, tilt)
+		_kit.box("panel", panel + tilt * Vector3(0, 0.23, -0.055), Vector3(0.90, 0.44, 0.02), tilt)
+		for i in 12:
+			var spot := Vector3(-0.38 + (i % 6) * 0.152, 0.304 - (i / 6) * 0.152, -0.012)
+			_add_gauge(shows[i], panel + tilt * spot, 0.062, tilt, 0.25 + 0.09 * ((i * 5) % 7))
+	_prop("throttle_stand", o + Vector3(0, DECK - 0.40, -5.60), Basis.IDENTITY, 0.85)
 	for seat: Vector3 in [PILOT_SEAT, COPILOT_SEAT]:
-		_add_seat(_kit, seat)
-		_kit.tube("steel", seat + Vector3(0, 0.02, -0.66), seat + Vector3(0, 0.86, -0.56), 0.022)
-		# Control wheel: a ring cut open at the top.
-		var hub := seat + Vector3(0, 0.90, -0.53)
-		for i in range(2, 22):
-			var a0 := i * TAU / 24.0
-			var a1 := a0 + TAU / 24.0
-			_kit.tube("rubber", hub + Vector3(sin(a0) * 0.17, cos(a0) * 0.14, 0),
-				hub + Vector3(sin(a1) * 0.17, cos(a1) * 0.14, 0), 0.014, -1.0, 8)
-		_kit.tube("steel", hub + Vector3(-0.16, 0, 0), hub + Vector3(0.16, 0, 0), 0.012)
+		_prop("pilot_seat", seat, Basis(Vector3.UP, PI))
+		_prop("control_column", seat + Vector3(0, 0, -0.72), Basis.IDENTITY, 1.1)
 	for x: float in [-1.06, 1.06]:
 		_kit.box("panel", Vector3(x, 0.42, -8.65), Vector3(0.14, 0.26, 0.8))
 
@@ -199,13 +187,7 @@ func _add_bomb_bay() -> void:
 
 func _add_radio_room() -> void:
 	var o := Vector3(-0.09, 0, -2.9)
-	_kit.box("wood", o + Vector3(-0.80, -0.02, 0.45), Vector3(0.48, 0.035, 1.35))
-	_kit.tube("alloy", o + Vector3(-0.60, FLOOR, -0.05), o + Vector3(-0.60, -0.03, -0.05), 0.016)
-	_kit.tube("alloy", o + Vector3(-0.60, FLOOR, 0.98), o + Vector3(-0.60, -0.03, 0.98), 0.016)
-	_place("radio", o + Vector3(-0.88, 0.115, 0.05))
-	_place("radio", o + Vector3(-0.88, 0.350, 0.05))
-	_place("radio", o + Vector3(-0.88, 0.115, 0.50))
-	_kit.box("canvas", o + Vector3(-0.72, 0.004, 0.92), Vector3(0.21, 0.006, 0.29))
+	_prop("radio_desk", Vector3(-0.80, FLOOR, -2.42), Basis(Vector3.UP, PI * 0.5), 0.85)
 	_kit.pill("leather", o + Vector3(-0.60, -0.34, 1.10), o + Vector3(-0.60, -0.34, 1.22), 0.15)
 	_kit.tube("steel", o + Vector3(-0.60, FLOOR, 1.16), o + Vector3(-0.60, -0.38, 1.16), 0.03)
 
@@ -214,23 +196,51 @@ func _add_waist() -> void:
 	for side: float in [-1.0, 1.0]:
 		# A .50 caliber gun on a post at each window.
 		var pivot := Vector3(WAIST_GUN.x * side, WAIST_GUN.y, WAIST_GUN.z)
-		_kit.tube("steel", Vector3(0.80 * side, FLOOR, pivot.z), pivot + Vector3(0, -0.02, 0), 0.030, 0.022)
-		_kit.ball("steel", pivot, Vector3(0.09, 0.09, 0.09))
 		var out := Vector3(side, -0.03, 0.12).normalized()
-		_place("browning", pivot + Vector3(0, -0.075, 0) + out * 0.10, Basis.looking_at(out, Vector3.UP))
-		# Ammunition cases and the belt feeding the gun.
-		var case_at := Vector3(0.66 * side, FLOOR + 0.095, 0.85)
+		var foot := Vector3((_half_width(FLOOR, pivot.z) - 0.13) * side, FLOOR, pivot.z)
+		var gun := _add_waist_gun(pivot - Vector3(0, 0.50 - GUN_TILTS_AT, 0), foot)
+		gun[0].basis = Basis.looking_at(out, Vector3.UP)
+		_prop("waist_gun_belt", pivot - Vector3(0, 0.50, 0), Basis.looking_at(-out, Vector3.UP))
+		_add_window_frame(side)
+		# Spare ammunition.
+		var case_at := Vector3((minf(_half_width(FLOOR, 0.60), _half_width(FLOOR, 1.10)) - 0.15) * side, FLOOR + 0.095, 0.85)
 		_place("ammo_case", case_at)
 		_place("ammo_case", case_at + Vector3(0.01 * side, 0.19, 0.02), Basis(Vector3.UP, 0.12 * side))
-		var last := case_at + Vector3(0, 0.28, 0.20)
-		var first := last
-		for i in range(1, 19):
-			var t := i / 18.0
-			var next := first.lerp(pivot + Vector3(-0.09 * side, 0.07, -0.06), t)
-			next.y += sin(t * PI) * -0.13
-			_kit.bar("brass", last, next, 0.085, 0.012, Vector3(side, 0.4, 0))
-			last = next
-	_kit.material("brass", Materials.painted(Color(0.43, 0.37, 0.25), 0.1, 0.70, 0.45))
+
+
+## How wide the inside is at this height.
+func _half_width(y: float, z: float) -> float:
+	var out := 2.0
+	for degrees in range(60, 180):
+		var a := skin(z, deg_to_rad(degrees), 0.02)
+		if a.y <= y:
+			out = a.x
+			break
+	return out
+
+
+## A metal frame around a waist window, following the curve of the skin.
+func _add_window_frame(side: float) -> void:
+	var points := PackedVector3Array()
+	for i in 64:
+		var a := i * TAU / 64.0
+		# A rectangle with round corners.
+		var c := cos(a)
+		var s := sin(a)
+		var along := signf(c) * pow(absf(c), 0.28) * WINDOW.z * 0.5
+		var up := signf(s) * pow(absf(s), 0.28) * WINDOW.w * 0.5
+		var y := WINDOW.y + up
+		var angle := PI * 0.5
+		var p := Vector3.ZERO
+		for k in 5:
+			p = skin(1.25, angle * side, 0.02)
+			var row: Dictionary = shape().rows[int((1.25 - shape().first) / shape().step)]
+			angle = acos(clampf((y - row.y) / Vector2(p.x, p.y - row.y).length(), -1.0, 1.0))
+		# The body gets a little narrower towards the tail.
+		p.x = skin(WINDOW.x + along, angle * side, 0.02).x
+		p.z = WINDOW.x + along
+		points.append(p)
+	_kit.hose("frame", points, 0.024, 12, true)
 
 
 ## Pipes, cables and gear, all placed against the skin.
@@ -313,7 +323,7 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.96 * side, 0.5, bay), Vector3(1.04, 3.0, 2.4))         # bomb racks
 		_solid(body, Vector3(0.44 * side, 0.6, PILOT_SEAT.z), Vector3(0.46, 1.6, 0.62))
 		_solid(body, Vector3(0.66 * side, FLOOR + 0.19, 0.85), Vector3(0.27, 0.38, 0.50))
-	_solid(body, Vector3(-0.89, -0.10, -2.40), Vector3(0.48, 1.6, 1.4))               # radio desk
+	_solid(body, Vector3(-0.83, -0.10, -2.40), Vector3(0.60, 1.6, 1.4))               # radio desk
 	_solid(body, Vector3(0.78, FLOOR + 0.10, -1.35), Vector3(0.27, 0.20, 0.48))
 	_solid(body, Vector3(-0.55, FLOOR + 0.16, 3.45), Vector3(0.30, 0.32, 0.60))
 	_solid(body, Vector3(0, 0.8, FLOOR_BACK + 0.25), Vector3(2.6, 4.0, 0.5))

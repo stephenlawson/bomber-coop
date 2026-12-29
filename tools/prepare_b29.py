@@ -133,8 +133,9 @@ def outside(folder, shapes):
                 add(shapes, name, lift(p.triangles()))
             continue
         if p.material == "PaletteMaterial002":      # glass
-            if z > -14:
-                add(shapes, "b29_dome", p.triangles())
+            # The side windows are open, for the guns.
+            if z > -14 and abs(x) < 1.0:
+                add(shapes, "b29_dome", roomier(p.triangles()) if z > 0 else p.triangles())
             continue
         why = drop(p, hubs)
         if why:
@@ -143,8 +144,12 @@ def outside(folder, shapes):
         name = "b29_parts"
         for turret, (ty, tz) in TURRETS.items():
             if math.hypot(x, z - tz) < (1.75 if p.size[2] > 0.9 and p.size[0] < 0.1 else 0.72) and abs(y - ty) < 0.5 and abs(x) < 0.8:
-                gun = p.size[0] < 0.2
-                name = f"turret_{turret}_{'guns' if gun else 'dome'}"
+                name = "gun" if p.size[0] < 0.2 else f"turret_{turret}_dome"
+            elif math.hypot(x, z - tz) < 2.2 and abs(y - ty) < 0.5 and abs(x) < 0.4 and p.size[0] < 0.12 and p.size[2] > 0.3:
+                name = "gun"
+        if name == "gun" or z > 14.2 and abs(y - 0.58) < 0.04 and abs(x) < 0.13 and p.size[0] < 0.1:
+            left_out["plain gun barrels"] += 1      # the game has better ones, which move
+            continue
         add(shapes, name, lift(p.triangles()) if name == "b29_parts" else p.triangles())
     print("left out:", dict(left_out))
     for key, names in (("color", ("baseColorTexture",)), ("rough", ("metallicRoughnessTexture",)), ("normal", ("normalTexture",))):
@@ -171,6 +176,12 @@ def lift(triangles):
     return [[(up(a), n, uv) for a, n, uv in t] for t in triangles]
 
 
+def roomier(triangles):
+    """The top gunner's dome is too low for his sight, so it is made bigger."""
+    up = lambda p: (p[0] * 1.27, 1.17 + (p[1] - 1.20) * 1.75, TOP_BLISTER[0] + (p[2] - TOP_BLISTER[0]) * 1.20)
+    return [[(up(a), n, uv) for a, n, uv in t] for t in triangles]
+
+
 def drop(p, hubs):
     """Why a small part of the outside model is not wanted, or None."""
     (x, y, z), low, high = p.mid, p.low, p.high
@@ -185,6 +196,8 @@ def drop(p, hubs):
         return "postwar lettering"
     if p.red and max(p.size) > 0.3 and p.size[1] < 3:
         return "postwar red stripes"
+    if abs(abs(x) - 1.45) < 0.25 and abs(z - SIDE_BLISTER[1]) < 0.15 and abs(y - SIDE_BLISTER[0]) < 0.2 and max(p.size) < 1.1:
+        return "rims of the side windows"   # they poke through the wall
     if z < -9.5 and abs(x) < 1.0 and -1.1 < low[1] and high[1] < 1.0:
         return "inside the cabin"
     return None

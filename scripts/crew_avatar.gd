@@ -8,6 +8,7 @@ const SEAT_LIFT := -0.27
 
 var title := ""
 var aiming := false     # hands up on a gunsight
+var holding := false    # hands on a gun at the window, which is higher
 
 var _body: Node3D
 var _bones: Skeleton3D
@@ -87,6 +88,9 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			if aiming:
 				arm = 1.02
 				elbow = 0.62
+			if holding:
+				arm = 1.22
+				elbow = 0.72
 		if crawl:
 			hip = 0.55 + swing * 0.5 * _pace
 			knee = -1.0

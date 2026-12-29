@@ -15,3 +15,5 @@ dist/
 .DS_Store
 Thumbs.db
 *.blend1
+assets/incoming/*.zip
+__pycache__/

@@ -2,15 +2,19 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel, and take six crew seats: pilot, bombardier, engineer, and top, left and right gunner. Gunners aim the turrets, but there is no shooting, no enemies and no mission yet.
+**Status:** first prototype. The plane is a B-29. You can host, join, fly it, crawl through its tunnel, and take six crew seats: pilot, bombardier, engineer, and top, left and right gunner. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. There is no mission yet, and the bomber cannot be shot down.
 
 ![The bomber](docs/images/outside.jpg)
+
+![Fighters attacking](docs/images/fight.jpg)
+
+![A side gunner firing](docs/images/side_gun.jpg)
 
 ![Gunners' cabin](docs/images/gunners.jpg)
 
 ![Cockpit](docs/images/cockpit.jpg)
 
-The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). The rest of the interior is built in code to fit the hull.
+The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). Much of the equipment was made with ChatGPT, and the rest of the interior is built in code to fit the hull.
 
 ## Play it
 
@@ -35,9 +39,25 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
-In a gunner's seat, the mouse aims the turrets.
+**In a gunner's seat**
 
-**The B-17 is still here.** The host can fly it instead by starting with `--plane=b17`, and everyone who joins switches to it. Only its pilot's seat works so far.
+| Control | What it does |
+|---|---|
+| Mouse | Aims. Hold the fighter in the middle of the sight, and the guns lead it for you |
+| Left button | Fire |
+| Right button | Look closer |
+
+| Seat | Guns |
+|---|---|
+| Left and right gunner | The gun at the window. The belly turret and tail guns follow along |
+| Top gunner | Both top turrets, plus the tail guns |
+| Bombardier | Both front turrets |
+
+When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.
+
+The first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
+
+**The B-17 is still here.** The host can fly it instead by starting with `--plane=b17`, and everyone who joins switches to it. Only its pilot's seat works so far, so no fighters come for it.
 
 ```
 godot --path . -- --plane=b17

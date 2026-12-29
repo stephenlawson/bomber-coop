@@ -91,7 +91,93 @@ func _through_the_tunnel(me: CrewMember) -> void:
 	me.limit_look()
 	_check(is_equal_approx(me.look_pitch, 1.35), "the sight stops at its limit, %.2f" % me.look_pitch)
 	await _wait(0.2)
+	await _sweep(me)
 	await _tap(KEY_E)
 	_check(not me.seated and me.shown_position().y > HullB29.AFT - 0.05 and not game.hull.is_outside(me.shown_position()),
 		"E gets down again, at %s" % me.shown_position())
 	_check(me.fell_count == 0, "never fell out")
+	for side: String in ["left", "right"]:
+		game.ask_for_seat.rpc_id(1, side)
+		await _wait(0.4)
+		_check(me.station == side, "sits at the %s window, got '%s'" % [side, me.station])
+		_window_gun(me)
+		game.ask_for_seat.rpc_id(1, "")
+		await _wait(0.4)
+
+
+## Swings a window gun as far as it goes in every direction, and measures every
+## part of it against the wall and the edge of the window.
+func _window_gun(me: CrewMember) -> void:
+	var hull: HullB29 = game.hull
+	var seen := {}
+	var model: Node3D = (load("res://assets/models/prop_waist_gun_top.glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for v: Vector3 in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			seen[Vector3(-v.x, v.y - Hull.GUN_TILTS_AT, -v.z).snappedf(0.012)] = true
+	model.free()
+	# The ammunition box beside it.
+	for x: float in [-0.183, -0.082]:
+		for y: float in [-0.153, 0.008]:
+			for z: float in [-0.048, 0.02, 0.09, 0.148]:
+				seen[Vector3(x, y, z)] = true
+	var center: float = hull.shape().rows[0].y
+	var closest := 1.0
+	var where := Vector2.ZERO
+	var eye_out := false
+	for i in 24:
+		me.look_yaw = hull.stations[me.station].face + sin(i * TAU / 24.0) * 3.0
+		me.look_pitch = cos(i * TAU / 24.0) * 3.0
+		me.limit_look()
+		var turn := Basis.from_euler(Vector3(me.look_pitch, me.look_yaw, 0))
+		var at: Vector3 = hull.turrets[me.station + "_gun"].at
+		eye_out = eye_out or absf(me.eye_transform().origin.x) > 1.15
+		for v: Vector3 in seen:
+			var p := at + turn * v
+			var wall := hull.skin(p.z, atan2(p.x, p.y - center))
+			var far := Vector2(p.x, p.y - center).length()
+			var thick := far - Vector2(wall.x, wall.y - center).length()
+			# From the inside of the rim to just outside the skin.
+			if thick > -0.05 and thick < 0.02:
+				var gap := 0.387 - Vector2(p.z - HullB29.BLISTER.z, p.y - HullB29.BLISTER.y).length()
+				if gap < closest:
+					closest = gap
+					where = Vector2(me.look_yaw, me.look_pitch)
+	_check(closest > 0.0, "the %s gun never touches its window, %.0f mm to spare at %.2f, %.2f" % [me.station, closest * 1000.0, where.x, where.y])
+	_check(not eye_out, "the gunner stays inside")
+
+
+## Swings the guns all the way round, looking as low as the seat allows.
+func _sweep(me: CrewMember) -> void:
+	var hull: Hull = game.hull
+	var worst := ""
+	var through := ""
+	var left := 9.0
+	while left > 0.0:
+		me.look_yaw = wrapf(left * 0.8, -PI, PI)
+		me.look_pitch = -1.0
+		me.limit_look()
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+		for turret: String in hull.turrets:
+			if hull._hits_self(hull.turrets[turret].at, hull.barrel(turret, 0).basis):
+				worst = turret
+			var muzzle: Transform3D = hull.barrel(turret, 0)
+			for box in hull.keep_off:
+				if box.intersects_segment(hull.turrets[turret].at, muzzle.origin):
+					through = turret
+	_check(worst == "", "no gun ever points at its own plane %s" % worst)
+	_check(through == "", "no barrel goes through a gunner's dome %s" % through)
+	_check(me.look_pitch > -0.05, "the top sight cannot look down into the cabin, %.2f" % me.look_pitch)
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	Input.parse_input_event(button)
+	me.look_yaw = 1.2
+	me.look_pitch = 0.8
+	await _wait(1.6)
+	_check(me.firing and game.combat.rounds_fired > 5, "the left mouse button fires, %d rounds" % game.combat.rounds_fired)
+	button = button.duplicate()
+	button.pressed = false
+	Input.parse_input_event(button)
+	await _wait(0.2)
+	_check(not me.firing, "letting go stops")

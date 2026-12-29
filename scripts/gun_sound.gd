@@ -1,0 +1,110 @@
+class_name GunSound
+extends RefCounted
+## Gunfire, bullet strikes and a passing fighter, made in code.
+
+const RATE := 22050
+
+static var _made: Dictionary = {}
+
+
+## Two heavy machine guns heard through the skin of the plane.
+static func turret() -> AudioStreamWAV:
+	return _once("turret", func() -> AudioStreamWAV: return _burst(13.0, 13, 62.0, 0.16, 17))
+
+
+## A fighter's guns, lighter and further off.
+static func fighter_guns() -> AudioStreamWAV:
+	return _once("guns", func() -> AudioStreamWAV: return _burst(17.0, 17, 95.0, 0.30, 5))
+
+
+static func strike(which: int) -> AudioStreamWAV:
+	return _once("strike%d" % which, func() -> AudioStreamWAV:
+		# A crack, then the panel rings.
+		var random := RandomNumberGenerator.new()
+		random.seed = 40 + which
+		var tones: Array[float] = []
+		for k in 5:
+			tones.append(random.randf_range(240.0, 2600.0))
+		var out := PackedFloat32Array()
+		var low := 0.0
+		for i in int(RATE * 0.42):
+			var t := float(i) / RATE
+			var white := random.randf_range(-1.0, 1.0)
+			low += (white - low) * 0.25
+			var v := white * exp(-t * 160.0) * 0.8 + low * exp(-t * 30.0) * 0.9 + sin(TAU * 74.0 * t) * exp(-t * 22.0) * 0.6
+			for k in tones.size():
+				v += sin(TAU * tones[k] * t) * exp(-t * (14.0 + k * 9.0)) * 0.13
+			out.append(v)
+		return _wav(out, false))
+
+
+static func boom() -> AudioStreamWAV:
+	return _once("boom", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 9
+		var out := PackedFloat32Array()
+		var low := 0.0
+		var lower := 0.0
+		for i in int(RATE * 1.6):
+			var t := float(i) / RATE
+			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
+			lower += (low - lower) * 0.06
+			out.append((low * 1.2 * exp(-t * 7.0) + lower * 7.0 * exp(-t * 2.6)) * minf(1.0, t * 90.0))
+		return _wav(out, false))
+
+
+static func fighter_engine() -> AudioStreamWAV:
+	return _once("engine", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 3
+		var count := RATE * 2
+		var out := PackedFloat32Array()
+		for i in count:
+			var phase := TAU * 208.0 * i / count      # whole cycles, so it loops cleanly
+			var v := 0.0
+			for k in range(1, 9):
+				v += sin(phase * k + k * k * 0.7) / (0.6 + k * 0.55)
+			v *= 0.8 + 0.2 * sin(phase * 0.5)
+			out.append(v * 0.42)
+		return _wav(out, true))
+
+
+static func _once(title: String, make: Callable) -> AudioStreamWAV:
+	if not _made.has(title):
+		_made[title] = make.call()
+	return _made[title]
+
+
+static func _burst(per_second: float, shots: int, thump: float, bright: float, start: int) -> AudioStreamWAV:
+	var random := RandomNumberGenerator.new()
+	random.seed = start
+	var count := int(RATE * shots / per_second)
+	var out := PackedFloat32Array()
+	out.resize(count)
+	for s in shots:
+		# Uneven timing and strength, or it sounds like a machine.
+		var from := int((s + random.randf_range(-0.10, 0.10)) / per_second * RATE)
+		var loud := random.randf_range(0.8, 1.1)
+		var low := 0.0
+		for i in int(RATE * 0.22):
+			var t := float(i) / RATE
+			low += (random.randf_range(-1.0, 1.0) - low) * bright
+			var v := low * exp(-t * 34.0) * 1.5 + sin(TAU * thump * t * (1.0 - t)) * exp(-t * 26.0) * 0.95
+			var spot := posmod(from + i, count)
+			out[spot] += v * loud * minf(1.0, t * 700.0)
+	return _wav(out, true)
+
+
+static func _wav(samples: PackedFloat32Array, loops: bool) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(tanh(samples[i]) * 30000.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = data
+	if loops:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = samples.size()
+	return wav
