@@ -16,12 +16,12 @@ BARREL_ENDS = 1.32       # the tail's own barrels carry on from here
 def wanted(title, node, look, corners):
     low, high = min(p[1] for p in corners), max(p[1] for p in corners)
     if title == "ball_turret":
-        return node != "Suspension"        # it would come up through the cabin floor
+        if node == "Guns":                 # the bulge in the ball's side covers this part
+            return not any(-0.68 < p[2] < -0.36 and math.hypot(abs(p[0]) - 0.388, p[1] - 0.65) > 0.070 for p in corners)
+        return node not in ("Suspension", "Ball") and all(math.dist(p, (0, 0.65, 0)) < 0.63 for p in corners)
     if title == "top_turret":
-        # The column stands in the cockpit, and the gear ring was never outside.
-        gears = look in ("ink", "black", "steel", "rim") and high < 0.90 and min(math.hypot(p[0], p[2]) for p in corners) > 0.55
-        lid = node == "Crown" and low > 1.28 and all(math.hypot(p[0], p[2]) < 0.235 for p in corners)
-        return node != "Column" and low > 0.78 and not gears and not lid      # the gunner looks out through the top
+        # The column would stand in the cockpit, and build_b17_turrets.py makes the dome.
+        return node not in ("Column", "Crown") and low > 0.78
     if title == "B17-nose":
         return node != "Deck"              # the plane has a floor, cut to its own shape
     if title == "B17-tail" and node == "Armor":

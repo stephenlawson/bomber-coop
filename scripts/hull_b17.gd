@@ -36,11 +36,13 @@ const CHIN_GUNS := Vector3(0.0, -1.10, -10.52)
 const TAIL_GUNS := Vector3(0.0, -0.03, 11.11)
 const TOP_EYE := Vector3(0.0, 0.149, 0.30)       # from there to the gunner's eye
 const BALL_EYE := Vector3(0.0, 0.0, 0.10)
-const BOMBARDIER := Vector3(0.16, 0.42, -10.92)    # between the glass and the bombsight
+const BOMBARDIER := Vector3(0.07, 0.42, -10.92)    # between the glass and the bombsight
 const BAY := (COCKPIT_WALL + RADIO_WALL) * 0.5      # the middle of the bomb bay
 const BAY_LONG := 2.60
 const BAY_WIDE := 0.66         # how far round the belly each door reaches, in radians
 const NAVIGATOR := Vector3(0.05, -0.70, -10.0)
+const SIGHT_SOCKET := Vector3(-0.20, NOSE_FLOOR + 0.06, -11.28)     # the arm of the bombardier's sight
+const SIGHT_ARM: Array[float] = [0.60, 0.62]
 const HOLE := 0.60             # half the width of the top turret's opening in the roof
 
 var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
@@ -90,14 +92,6 @@ func _init() -> void:
 			"spot": WAIST_GUN * Vector3(side, 1, 1), "turrets": [station + "_gun"]}
 		turrets[station + "_gun"] = {"at": WAIST_GUN * Vector3(side, 1, 1), "rest": -PI * 0.5 * side, "up": true, "long": 1.02, "apart": 0.0,
 			"turns": 1.2, "tilts": 1.0, "hand": true, "loose": true}
-		# The bombardier and the navigator took turns at these.
-		var cheek := station + "_cheek"
-		var out := 0.52
-		stations[cheek] = {"label": station + " nose gunner", "seat": Vector3(0.36 * side, NOSE_FLOOR, -10.45), "exit": Vector3(0.0, NOSE_FLOOR + 0.03, -10.45),
-			"face": -out * side, "turns": 0.46, "up": 0.34, "down": -0.40, "round": true, "stand": true, "stops": true,
-			"spot": CHEEK_GUN * Vector3(side, 1, 1) + Vector3(-0.10 * side, 0.0, 0.35), "turrets": [cheek + "_gun"]}
-		turrets[cheek + "_gun"] = {"at": CHEEK_GUN * Vector3(side, 1, 1), "rest": -out * side, "up": true, "long": 0.77, "apart": 0.0, "back": 0.25,
-			"turns": 0.8, "tilts": 0.8, "hand": true}
 	hit_boxes = [
 		{"part": "body", "box": AABB(Vector3(-0.70, -0.30, -12.1), Vector3(1.40, 1.15, 0.7))},          # glass nose
 		{"part": "body", "box": AABB(Vector3(-1.05, -0.25, -11.4), Vector3(2.10, 1.50, 1.5))},
@@ -674,5 +668,16 @@ func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my
 	var look: Vector2 = looks.get("tail", Vector2(PI, 0.0))
 	_sights.tail.node.transform = Transform3D(Basis.from_euler(Vector3(look.y, look.x, 0)), TAIL_SIGHT)
 	_sights.tail.fork.rotation.y = look.x
+	# The arm under the bombardier's sight bends to wherever the sight is.
+	var sight: Dictionary = _sights.bombardier
+	var foot: Vector3 = sight.node.transform * (sight.foot as Vector3)
+	var span := foot - SIGHT_SOCKET
+	var long := clampf(span.length(), 0.1, SIGHT_ARM[0] + SIGHT_ARM[1] - 0.001)
+	var along := (long * long + SIGHT_ARM[0] * SIGHT_ARM[0] - SIGHT_ARM[1] * SIGHT_ARM[1]) / (2.0 * long)
+	var bend := Vector3(-1.0, 0.0, -0.4)
+	bend = (bend - span.normalized() * bend.dot(span.normalized())).normalized()
+	var elbow := SIGHT_SOCKET + span.normalized() * along + bend * sqrt(maxf(SIGHT_ARM[0] * SIGHT_ARM[0] - along * along, 0.0))
+	sight.arms[0].transform = Transform3D(MeshKit.aim((elbow - SIGHT_SOCKET).normalized()), SIGHT_SOCKET)
+	sight.arms[1].transform = Transform3D(MeshKit.aim((foot - elbow).normalized()), elbow)
 	# The tail guns' other half, inside with the gunner.
 	_pivots.tail.inside.basis = Basis.from_euler(Vector3(_aimed("tail").y, _aimed("tail").x, 0))

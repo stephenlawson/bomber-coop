@@ -462,8 +462,6 @@ func _all_the_guns() -> void:
 	await _tap(KEY_E)
 	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
 	await _work("bombardier", me)
-	await _work("left_cheek", me)
-	await _work("right_cheek", me)
 	me.look_yaw = PI
 	me.look_pitch = 0.0
 	var out: bool = await _until(KEY_W, func() -> bool: return not me.crawling, 6.0)
@@ -525,7 +523,7 @@ func _work(station: String, me: CrewMember) -> void:
 		turned = Vector2(maxf(turned.x, absf(angle_difference(before.x, now.x))), maxf(turned.y, absf(now.y - before.y)))
 		# The gunner's head, against the skin.
 		var eyes := me.eye_transform().origin
-		if station in ["tail", "bombardier", "left", "right", "left_cheek", "right_cheek"]:
+		if station in ["tail", "bombardier", "left", "right"]:
 			var middle := hull.middle(eyes.z)
 			var wall := hull.skin(eyes.z, atan2(eyes.x, eyes.y - middle))
 			if Vector2(eyes.x, eyes.y - middle).length() > Vector2(wall.x, wall.y - middle).length() - 0.10:

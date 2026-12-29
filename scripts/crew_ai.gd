@@ -198,8 +198,6 @@ func _worth(station: String) -> float:
 			return 0.50 + 1.5 * (1.0 - _worst_engine())
 		"navigator":
 			return 0.12
-		"left_cheek", "right_cheek":
-			return 0.65 if _in_front() else 0.05
 		"top":
 			return 1.0
 		"tail":

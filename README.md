@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in the B-29 or ten in the B-17. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ## Download
 
@@ -175,6 +175,8 @@ Bullets and flak splinters that come through the cabin can hit the crew. A wound
 
 ![The ball turret](docs/images/b17_ball.jpg)
 
+![The B-17's turrets and nose](docs/images/b17_turrets.jpg)
+
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 
 The host picks the plane on the start screen, and everyone who joins gets the same one. The B-17 flies the same mission. Its seats:
@@ -184,11 +186,12 @@ The host picks the plane on the start screen, and everyone who joins gets the sa
 | Pilot | Cockpit | Flies |
 | Bombardier | In the nose, through the hatch in the cockpit floor (E) | Chin turret, bomb doors, bombsight |
 | Navigator | In the nose | Chart |
-| Left and right nose gunner | In the nose, behind the glass | The gun in the cheek window |
 | Top gunner | Right behind the pilots | Top turret. Damaged engines mend while they hold their fire |
 | Ball turret gunner | In the floor behind the radio room | Ball turret |
 | Left and right waist gunner | At the side windows | The gun at the window |
 | Tail gunner | Crawl there from the back of the waist (E) | Tail guns |
+
+The two small guns in the nose windows are only there to be seen.
 
 ## Where things stand
 
