@@ -26,6 +26,8 @@ var _ground_skip := 0.0
 var _last_ground := -1.0
 var _long_frames := 0
 var _frames := 0
+var _let_through := 1.0
+var _fired_before := 0
 var _pilots: Dictionary = {}
 var _most_crew := 0
 var _together := {}      # the score while everyone was still aboard
@@ -48,8 +50,10 @@ func _process(delta: float) -> void:
 	var elapsed := Net.frame_time - _last_time
 	_last_time = Net.frame_time
 	if _settled < 2.0:
+		_fired_before = game.combat.rounds_fired   # the host is aboard first
 		return
 	_frames += 1
+	_let_through = minf(_let_through, Net.let_through())
 	_most_crew = maxi(_most_crew, game.crew.size())
 	if game.crew.size() == _most_crew:
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken}
@@ -131,7 +135,7 @@ func _write() -> void:
 	var n := _walk_speeds.size()
 	var report := {
 		"name": Args.text("name"), "plane": game.hull.title,
-		"frames": _frames, "long_frames": _long_frames,
+		"frames": _frames, "let_through": _let_through, "long_frames": _long_frames,
 		"flown_km": game.flight.meters_flown / 1000.0,
 		"at_km": Vector2(game.flight.shown.x, game.flight.shown.z).length() / 1000.0,
 		"crew": _most_crew, "pilots_seen": _pilots.keys(),
@@ -150,7 +154,7 @@ func _write() -> void:
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
-		"bomber_hits": _together.get("bomber_hits", 0), "engines": Array(c.engines), "fired": c.rounds_fired, "hit": c.rounds_hit,
+		"bomber_hits": _together.get("bomber_hits", 0), "engines": Array(c.engines), "fired": c.rounds_fired - _fired_before, "hit": c.rounds_hit,
 	}
 	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))

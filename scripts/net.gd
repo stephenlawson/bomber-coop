@@ -32,7 +32,12 @@ func _ready() -> void:
 	lag_ms = Args.number("lag")
 	jitter_ms = Args.number("jitter")
 	loss_percent = Args.number("loss")
-	multiplayer.connected_to_server.connect(func() -> void: started.emit())
+	multiplayer.connected_to_server.connect(func() -> void:
+		_steady(1)
+		started.emit())
+	multiplayer.peer_connected.connect(func(id: int) -> void:
+		if is_host():
+			_steady(id))
 	multiplayer.connection_failed.connect(func() -> void:
 		_drop()
 		failed.emit("Could not reach that address."))
@@ -40,6 +45,29 @@ func _ready() -> void:
 		_drop()
 		ended.emit("The host left, so the flight is over."))
 	multiplayer.peer_disconnected.connect(func(id: int) -> void: peer_left.emit(id))
+
+
+## The network library drops quick updates on purpose when replies take uneven
+## time, in a pattern that can block one kind (the fighters) for seconds. We
+## send little, at a fixed rate, so it must never do that.
+func _steady(id: int) -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer and peer.get_peer(id):
+		if Args.has("throttle"):        # tests bring the problem back with --throttle=32
+			peer.get_peer(id).throttle_configure(100, 0, int(Args.number("throttle")))
+		else:
+			peer.get_peer(id).throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
+
+
+## How much the library lets through, from 0 to 1, on the worst connection.
+func let_through() -> float:
+	var out := 1.0
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer:
+		for one: ENetPacketPeer in peer.host.get_peers():
+			if one.is_active():
+				out = minf(out, one.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE) / ENetPacketPeer.PACKET_THROTTLE_SCALE)
+	return out
 
 
 func _exit_tree() -> void:

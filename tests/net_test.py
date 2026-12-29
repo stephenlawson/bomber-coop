@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT to the Godot console exe.")
 SECONDS = 30
 MISSION_SECONDS = 56
+PORT = int(os.environ.get("NET_TEST_PORT", 24600))
 WARP = 20  # covers ground 20 times faster, handles the same
 
 BAD = ["--lag=100", "--jitter=40", "--loss=5"]
@@ -32,8 +33,9 @@ SCENARIOS = {
 
 
 # "net_test.py fight 3" runs only scenarios with "fight" in the name, three of each.
+# Anything after that goes to the game: "net_test.py fight 3 --throttle=32".
 if len(sys.argv) > 1:
-    SCENARIOS = {f"{title}{' ' * k}": extra for title, extra in SCENARIOS.items() if sys.argv[1] in title
+    SCENARIOS = {f"{title}{' ' * k}": extra + sys.argv[3:] for title, extra in SCENARIOS.items() if sys.argv[1] in title
                  for k in range(int(sys.argv[2]) if len(sys.argv) > 2 else 1)}
 
 
@@ -134,7 +136,7 @@ def main():
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder = base / str(i)
         folder.mkdir()
-        port = 24600 + i
+        port = PORT + i
         running[title] = (folder, [
             start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title else "--bot=walker"])])
     time.sleep(1.5)
@@ -143,16 +145,16 @@ def main():
         join = "--join=127.0.0.1"
         extra = [x for x in extra if not x.startswith("--plane")]
         if "mission" in title:
-            procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=mission"]))
-            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=bomber" if "bomb" in title else "--bot=walker"]))
             continue
         if "fight" in title:
             # A friend gets the busiest seat, so their hits always get tested.
-            procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=top"]))
-            procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=tail"]))
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=top"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=tail"]))
             continue
-        procs.append(start("pilot", 24600 + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
-        procs.append(start("walker", 24600 + i, folder, extra, [join, "--bot=walker"]))
+        procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
+        procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=walker"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
@@ -174,6 +176,8 @@ def main():
                 continue
             r = json.loads(path.read_text())
             rows.append((name, r))
+            if r["let_through"] < 1:
+                found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
             if "fight" not in title and "mission" not in title:
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
@@ -187,7 +191,7 @@ def main():
         for name, r in rows:
             print(f"   {name:7} {r['flown_km']:5.1f} km  walk p50/p99/max {r['walk_speed_p50']:.2f}/{r['walk_speed_p99']:.2f}/{r['walk_speed_max']:.2f}"
                   f"  roll jerk {r['roll_jump_deg']:.3f}  heading jerk {r['heading_jump_deg']:.3f}"
-                  f"  ground skip {r['ground_skip_m']:.2f} m  slow frames {r['long_frames']}/{r['frames']}")
+                  f"  ground skip {r['ground_skip_m']:.2f} m  slow frames {r['long_frames']}/{r['frames']}  let through {r['let_through']:.0%}")
             if r["fighters_seen"]:
                 print(f"           fighters {r['fighters_seen']}  slip p99/max {r['fighter_slip_p99']:.2f}/{r['fighter_slip_max']:.2f} m"
                       f"  fired {r['fired']}  own hits {r['hit']}  seated {r['seated']:.0f} s  trigger {r['trigger']:.1f} s  shot down {r['kills']}  bomber hit {r['bomber_hits']}")
