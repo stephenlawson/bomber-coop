@@ -44,7 +44,7 @@ var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here
 ## Places to sit. seat, exit, label, and optionally: face (which way the chair
 ## points), turns (how far you can look to each side), up and down (how far you
 ## can tilt your head), round (the limits are an oval, for a round window), swivel
-## (the chair turns with you), turrets, stand (seat is where your feet are), low (feet forward), hidden
+## (the chair turns with you), turrets, stand (seat is where your feet are), low (feet forward), tucked (feet back), hidden
 ## (nobody can see you in there), around, out and behind (for a sight on a stand: the
 ## hinge, how far the sight sits from there, and the eye behind it), stops (your gun cannot be swung at your own
 ## plane), spot (what to look at to sit there, in a crowded cabin).
@@ -84,6 +84,8 @@ var _on_target: Dictionary = {}
 var _bay_doors: Array[Array] = []    # pivot, which way it opens
 var _bay_looks: Array[ShaderMaterial] = []
 var _racks: Array[Node3D] = []
+var _narrow := PackedFloat32Array()    # the shortest way from the middle to the skin, ring by ring
+var _middles := PackedFloat32Array()
 var _kit := MeshKit.new()
 var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
 var _gauges: Dictionary = {}
@@ -126,6 +128,84 @@ func is_within(at: Vector3) -> bool:
 	var out := Vector2(at.x, at.y - middle(at.z))
 	var edge := skin(at.z, atan2(out.x, out.y))
 	return out.length() < Vector2(edge.x, edge.y - middle(at.z)).length()
+
+
+## Corners of tables, bunks and floor boards that would come out through the
+## curved skin are pushed back in along the way to the middle. There are many
+## points to look at, so all processor cores help.
+func _tuck_in(titles: Array[String], more: Array[Node3D] = []) -> void:
+	var parts: Array[MeshInstance3D] = []
+	var nodes := more.duplicate()
+	for title in titles:
+		if has_node(title):
+			nodes.append(get_node(title) as Node3D)
+	for node: Node3D in nodes:
+		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			parts.append(part)
+		if node is MeshInstance3D:
+			parts.append(node)
+	var jobs: Array[Dictionary] = []       # one for each surface
+	for part in parts:
+		for s in part.mesh.get_surface_count():
+			var arrays := part.mesh.surface_get_arrays(s)
+			if arrays.is_empty():
+				return                       # no screen, so no shapes either
+			jobs.append({"part": part, "arrays": arrays, "place": global_transform.affine_inverse() * part.global_transform, "moved": false})
+	if jobs.is_empty():
+		return
+	for row: Dictionary in shape().rows:
+		var least := INF
+		for r: float in row.r:
+			least = minf(least, r)
+		_middles.append(row.y)
+		_narrow.append(least - 0.05)      # the middle may be a bit higher or lower by the next row
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void: _push_in(jobs[i]), jobs.size()))
+	var at := 0
+	for part in parts:
+		var mine := jobs.slice(at, at + part.mesh.get_surface_count())
+		at += mine.size()
+		if not mine.any(func(job: Dictionary) -> bool: return job.moved):
+			continue
+		var mesh := ArrayMesh.new()
+		for s in mine.size():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mine[s].arrays)
+			mesh.surface_set_material(s, part.mesh.surface_get_material(s))
+		part.mesh = mesh
+
+
+func _push_in(job: Dictionary) -> void:
+	const INSIDE := 0.012
+	var place: Transform3D = job.place
+	var back := place.affine_inverse()
+	var points: PackedVector3Array = job.arrays[Mesh.ARRAY_VERTEX]
+	var seen := place * points
+	var first: float = shape().first
+	var step: float = shape().step
+	var last := _narrow.size() - 1
+	for i in seen.size():
+		var p := seen[i]
+		var row := clampi(int((p.z - first) / step), 0, last)
+		var high := p.y - _middles[row]
+		var near := _narrow[row]
+		if p.x * p.x + high * high < near * near:
+			continue                         # nowhere near the skin
+		var out := Vector2(p.x, p.y - middle(p.z))
+		var edge := skin(p.z, atan2(out.x, out.y), INSIDE)
+		var most := Vector2(edge.x, edge.y - middle(p.z)).length()
+		if out.length() > most and not _by_turret(p):
+			out *= most / out.length()
+			points[i] = back * Vector3(out.x, out.y + middle(p.z), p.z)
+			job.moved = true
+	job.arrays[Mesh.ARRAY_VERTEX] = points
+
+
+## Under a turret, where the skin is cut away or covered.
+func _by_turret(p: Vector3) -> bool:
+	for key: String in turrets:
+		var turret: Dictionary = turrets[key]
+		if turret.has("wide") and Vector2(p.x - turret.at.x, p.z - turret.at.z).length() < float(turret.wide) + 0.06 and absf(p.y - turret.at.y) < 0.6:
+			return true
+	return false
 
 
 func _open_to_the_sun() -> void:

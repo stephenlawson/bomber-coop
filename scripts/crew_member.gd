@@ -279,6 +279,7 @@ func update_shown(delta: float) -> void:
 		_avatar.aiming = seated and hull.stations[station].has("turrets")
 		_avatar.cramped = seated and hull.stations[station].get("cramped", false)
 		_avatar.low = seated and hull.stations[station].get("low", false)
+		_avatar.tucked = seated and hull.stations[station].get("tucked", false)
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
 		_avatar.standing = seated and hull.stations[station].get("stand", false)
 		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0

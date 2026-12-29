@@ -72,9 +72,9 @@ func _init() -> void:
 			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "own": true, "cramped": true, "turrets": ["tail"],
 			"around": TAIL_SIGHT - Vector3(0, SightingStation.RISE * 0.80, 0), "behind": Vector3(0, SightingStation.RISE * 0.80, 0.28)},
 		"left": {"label": "left gunner", "seat": Vector3(-0.84, -1.12, BLISTER.z), "exit": Vector3(-0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["left_gun", "lower_back", "lower_front", "tail"]},
+			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "tucked": true, "turrets": ["left_gun", "lower_back", "lower_front", "tail"]},
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "turrets": ["right_gun", "lower_back", "lower_front", "tail"]},
+			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "tucked": true, "turrets": ["right_gun", "lower_back", "lower_front", "tail"]},
 	}
 	# Who gets each turret follows the real plane. The nose gunner had first call on
 	# the two front ones, the side gunners on the rear belly, and only the top
@@ -147,6 +147,7 @@ func _ready() -> void:
 	_add_details()
 	_kit.finish(self)
 	_add_lights()
+	_tuck_in(["prop_crew_bunk", "prop_radar_station", "olive", "wood", "alloy", "b29_cockpit"])
 	_open_to_the_sun()
 
 

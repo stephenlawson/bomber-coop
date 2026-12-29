@@ -155,6 +155,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - `--foes=1.5` sends more fighters in tests, like the start screen's "many". `--damaged=left wing,right wing,tail,left fuel,right fuel,left leak,right leak` starts with a broken plane (all 0 to 1). `--no-marks` hides the fighter markers.
 - `--keys=turrets --ai` checks the B-29's turret sharing, and `--plane=b17 --keys=own` that the side guns can hit their own plane. `--bot=top --pick=2` holds one turret, and `--flak-near="x,y,z"` puts bursts in the `--shots` pictures.
 - `--solo --bot=stand --stand=x,y,z,turn,tilt --snap=file.jpg --at=3` shows what a player standing there sees, names included. `--bot=tail --face=turn,tilt` holds a gunner's view still.
+- `godot --path . -- --solo --fighters=0 --keys=inside [--plane=b17]` measures that no part of the cabin sticks out through the skin. Anything that would is pushed back in when the plane is built (`_tuck_in` in `scripts/hull.gd`).
 - `godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48]` measures the frame rate from three spots, with that many bullet holes.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 

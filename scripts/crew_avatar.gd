@@ -14,6 +14,7 @@ var holding := false    # hands on a gun at the window, which is higher
 var cramped := false    # legs stretched out, where the seat is close to the floor
 var standing := false   # at a gun, on their feet
 var low := false        # on a low seat, feet forward
+var tucked := false     # close to the wall, feet back under the seat
 var ducked := false     # curled up, taking cover
 var _duck := 0.0
 var stoop := 0.0        # how far they bend their knees to look along it
@@ -149,6 +150,9 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			if low:
 				hip = 1.75
 				knee = -1.50
+			if tucked:
+				hip = 1.45
+				knee = -2.35
 			if cramped:
 				hip = 2.38
 				knee = -1.16
@@ -188,7 +192,7 @@ func _slump() -> void:
 	for side: float in [-1.0, 1.0]:
 		var key := "l" if side < 0.0 else "r"
 		_turn("hip_" + key, Basis(Vector3.UP, -0.12 * side) * Basis(Vector3.RIGHT, 2.38 if cramped else 1.40))
-		_turn("knee_" + key, Basis(Vector3.RIGHT, -1.16))
+		_turn("knee_" + key, Basis(Vector3.RIGHT, -2.35 if tucked else -1.16))
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
 		_turn("shoulder_" + key, Basis(Vector3.RIGHT, 0.34 if side < 0.0 else 0.16) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, 0.55 if side < 0.0 else 0.12) * lower)

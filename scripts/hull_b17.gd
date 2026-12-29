@@ -180,6 +180,7 @@ func _ready() -> void:
 	guns.build()
 	_kit.finish(self)
 	_add_lights()
+	_tuck_in(["prop_radio_desk", "canvas", "alloy", "wood", "frame", "b17_deck"], _racks)      # the racks for the fins of the lowest bombs
 	_open_to_the_sun()
 
 
