@@ -1,4 +1,5 @@
 BOMBER CO-OP
+Version: VERSION
 
 START
   1. Unzip the whole folder first. Do not start the game from inside the zip.
@@ -19,7 +20,7 @@ HOST A FLIGHT
   2. Give your friends your address. Up to 6 people can play.
   If you quit, the flight ends for everyone.
 
-Everyone needs the same version. It is in the name of the zip.
+Everyone needs the same version. Yours is at the top of this file.
 
 KEYS
   Mouse look, W A S D walk or fly, E take or leave a seat, Tab briefing,

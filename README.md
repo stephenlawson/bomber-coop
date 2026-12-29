@@ -4,6 +4,16 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 **Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in the B-29 or ten in the B-17. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
+## Download
+
+### [Download the game for Windows](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip) (about 250 MB)
+
+1. Right-click the zip and pick **Extract All**.
+2. Open the folder and double-click **Bomber Co-op.exe**. Nothing needs to be installed.
+3. If Windows shows a blue warning, pick **More info**, then **Run anyway**.
+
+To play together, see [how to host and join](https://github.com/stephenlawson/bomber-coop/releases/latest). Do not use the green **Code** button for playing, it does not contain the exe. If the link says "404", sign in to GitHub first: while this repo is private, only invited accounts can download.
+
 ![The bomber](docs/images/outside.jpg)
 
 ![The airfield](docs/images/airfield.jpg)
@@ -34,15 +44,7 @@ The bomber, cockpit, airmen and bombs are free models by other artists, listed i
 
 ## Play it
 
-**Friends who only want to play** need none of the steps below. Send them the zip that this makes in `build/` (about 250 MB):
-
-```
-python tools/build.py
-```
-
-They unzip it and double-click `Bomber Co-op.exe`. `How to play.txt` in the same folder explains how to join. Everyone needs the same version, which is in the name of the zip, so send a new one after every update.
-
-**To play from this repo** you need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
+To play from this repo instead of the [download](#download), you need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
 
 1. Clone this repo.
 2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.

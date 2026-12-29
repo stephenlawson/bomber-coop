@@ -130,7 +130,7 @@ The goal is a free download from the Git repo. There are two audiences:
 
 Releases suit players better than "clone and run", because they skip installing Godot.
 
-**The zip:** `python tools/build.py` makes it in `build/`. The exe is Godot's own program under another name, with the game in a `.pck` file beside it. That avoids downloading the large export templates, and keeps Godot's signature valid. The cost is a bigger exe, since it still contains the Godot editor. Test arguments work on it as usual, after `--`.
+**The zip:** push a version tag (`git tag v0.2`, `git push origin v0.2`) and GitHub builds it, tries it and publishes it with instructions (`.github/workflows/release.yml`, `.github/release-notes.md`). `python tools/build.py` makes the same zip on this PC in `build/`. The exe is Godot's own program under another name, with the game in a `.pck` file beside it. That avoids downloading the large export templates, and keeps Godot's signature valid. The cost is a bigger exe, since it still contains the Godot editor. Test arguments work on it as usual, after `--`.
 
 **Where assets live:** in the repo, through Git LFS (large-file storage). The free plan covers 10 GiB stored and 10 GiB downloaded a month. Every clone uses up that download allowance, which is another reason to send players to Releases.
 

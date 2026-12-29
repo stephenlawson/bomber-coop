@@ -2,7 +2,8 @@
 
     python tools/build.py
 
-It ends up in build/. The exe is Godot's own signed program under another name.
+It ends up in build/. Pushing a version tag makes GitHub do the same and
+publish it on the Releases page, see .github/workflows/release.yml. The exe is Godot's own signed program under another name.
 It starts the .pck file with the same name beside it, which holds the game.
 """
 import datetime
@@ -25,8 +26,8 @@ def git(*words):
     return subprocess.run(["git", *words], cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
 
 
-version = f"{datetime.date.today()}-{git('rev-parse', '--short', 'HEAD')}"
-if git("status", "--porcelain"):
+version = os.environ.get("VERSION") or f"{datetime.date.today()}-{git('rev-parse', '--short', 'HEAD')}"
+if not os.environ.get("VERSION") and git("status", "--porcelain"):
     version += "-changed"
     print("There are changes that are not committed. They go into the build too.")
 
@@ -46,6 +47,8 @@ if not pack.exists():
 shutil.copy2(godot, folder / f"{NAME}.exe")
 for text in (HERE / "tools/package").iterdir():
     shutil.copy2(text, folder)
+guide = folder / "How to play.txt"
+guide.write_text(guide.read_text(encoding="utf-8").replace("VERSION", version, 1), encoding="utf-8")
 shutil.copy2(HERE / "CREDITS.md", folder / "Credits.txt")
 
 target = HERE / "build" / f"{NAME.replace(' ', '-')}-{version}.zip"
