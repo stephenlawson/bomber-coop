@@ -360,13 +360,13 @@ func _add_hardstand_clutter() -> void:
 		if i % 2 == 0:
 			kinds.jeep.append(K.at(255.0, 0, z + flip * 17.0, _rng.randf() * TAU))
 	# Round the tower, the hangars, the camp and the fuel dump.
-	for spot: Array in [["jeep", 309, -112, 0.1], ["jeep", 309, -116.5, 0.05], ["fuel", 345, -210, 1.5], ["cargo", 500, -186, 0.02], ["cargo", 500, -176, -0.03], ["open", 498, -70, PI],
-			["fuel", 366, -372, 1.57], ["fuel", 366, -378, 1.6], ["fuel", 380, -372, 1.55], ["jeep", 345, 76, 0.0], ["jeep", 345, 82, 0.05], ["cargo", 344, 140, 0.0], ["open", 344, 152, 0.02], ["cargo", 344, 163, 0.0],
+	for spot: Array in [["jeep", 309, -112, 0.1], ["jeep", 309, -116.5, 0.05], ["fuel", 344, -214, 1.5], ["cargo", 500, -186, 0.02], ["cargo", 500, -176, -0.03], ["open", 498, -70, PI],
+			["fuel", 366, -372, 1.57], ["fuel", 366, -378, 1.6], ["fuel", 381.5, -372, 1.55], ["jeep", 345, 76, 0.0], ["jeep", 345, 82, 0.05], ["cargo", 344, 140, 0.0], ["open", 344, 152, 0.02], ["cargo", 344, 163, 0.0],
 			["open", 362, 545, 1.5], ["cart", 372, 548, 1.6], ["cart", 380, 548, 1.6], ["cart", 388, 548, 1.55], ["cargo", 420, 540, 1.6], ["jeep", 470, 170, 1.0], ["cargo", 326.8, 300, PI], ["cargo", 333.2, -640, 0.0], ["jeep", 326.8, 620, PI], ["open", 700, 38.3, -PI * 0.5]]:
 		kinds[spot[0]].append(K.at(spot[1], 0, spot[2], spot[3]))
 	var prop := Scenery.prop()
 	var makes := {"jeep": Props.jeep(), "cargo": Props.cargo_truck(), "open": Props.cargo_truck(false), "fuel": Props.fuel_truck(), "cart": Props.bomb_cart(), "stand": Props.work_stand(), "power": Props.power_cart(), "drums": Props.drums(7, 5, 3), "crates": Props.crates(12)}
-	var sizes := {"jeep": [1.5, 3.3, 1.1], "cargo": [2.2, 6.4, 2.3], "open": [2.2, 6.4, 1.6], "fuel": [2.2, 6.4, 2.1], "cart": [1.6, 3.6, 1.0]}
+	var sizes := {"jeep": [1.5, 3.3, 1.1], "cargo": [2.2, 6.4, 2.3], "open": [2.2, 6.4, 1.6], "fuel": [2.3, 12.6, 2.6], "cart": [1.6, 3.6, 1.0]}
 	for key: String in makes:
 		Scenery.crowd(self, (makes[key] as SceneryKit).mesh(), prop, kinds[key], 2200.0, 1400.0)
 		if sizes.has(key):
@@ -438,13 +438,13 @@ func _add_people() -> void:
 			where[1].append(K.at(268.6, 0, z - 12.6, 2.4))
 			continue
 		var flip := 1.0 if i % 2 else -1.0
-		where[3].append(K.at(218.3, 2.43, z + flip * 4.6, -PI * 0.5 + 0.2))      # on the stand, at an engine
+		where[3].append(K.at(218.1, 3.02, z + flip * 4.6 + 0.4, -PI * 0.5 + 0.2))      # on the stand, at an engine
 		where[1].append(K.at(212.0, 0, z - 6.4, _rng.randf() * TAU))
 		where[2].append(K.at(233.0 + _rng.randf_range(-3.0, 3.0), 0, z + flip * 12.5, _rng.randf() * TAU))
 		if i % 2:
 			where[0].append(K.at(240.0, 0, z + flip * 11.2, 0.3))
 			where[0].append(K.at(241.2, 0, z + flip * 12.2, 3.6))
-	for spot: Array in [[0, 311, -113, 1.6], [1, 312, -115, -0.6], [2, 330, -130, 0.4], [0, 300, -118.6, PI * 0.5, 7.47], [2, 372, 74, 1.0], [2, 440, 60, -1.0], [1, 500, -100, 1.6], [0, 501, -101.5, 0.2], [2, 480, -120, 1.7], [0, 383, 551, 0.0], [1, 385, 552, 3.0]]:
+	for spot: Array in [[0, 311, -113, 1.6], [1, 312, -115, -0.6], [2, 330, -130, 0.4], [0, 300, -119.0, PI * 0.5, 8.83], [2, 372, 74, 1.0], [2, 440, 60, -1.0], [1, 500, -100, 1.6], [0, 501, -101.5, 0.2], [2, 480, -120, 1.7], [0, 383, 551, 0.0], [1, 385, 552, 3.0]]:
 		where[spot[0]].append(K.at(spot[1], spot[4] if spot.size() > 4 else 0.0, spot[2], spot[3]))
 	var body: Node3D = Models.make("airman")
 	var head: Node3D = Models.make("airman_head")

@@ -1,0 +1,58 @@
+class_name SceneryModels
+extends RefCounted
+## The airfield and harbor models made with ChatGPT, painted for prop.gdshader.
+## tools/prepare_scenery.py makes the files. The name of each piece's material
+## says which paint it gets.
+
+const K := preload("res://scripts/scenery_kit.gd")
+
+static var paints := {
+	"green": K.look(0.082, 0.088, 0.046), "edge": K.look(0.115, 0.120, 0.070), "rim": K.look(0.070, 0.072, 0.045),
+	"ivory": K.look(0.55, 0.54, 0.48), "glass": K.look(0.045, 0.055, 0.058, K.GLASS), "belt": K.look(0.170, 0.140, 0.085, K.CANVAS),
+	"steel": K.look(0.26, 0.26, 0.25, K.METAL), "cloth": K.look(0.150, 0.140, 0.082, K.CANVAS), "black": K.look(0.018, 0.018, 0.018),
+	"ink": K.look(0.028, 0.030, 0.030), "red": K.look(0.230, 0.030, 0.018), "rubber": K.look(0.022, 0.021, 0.020, K.RUBBER),
+	"wood": K.look(0.180, 0.140, 0.095, K.WOOD), "seam": K.look(0.130, 0.140, 0.125), "yellow": K.look(0.420, 0.250, 0.035),
+	"brass": K.look(0.300, 0.200, 0.070, K.METAL), "worn": K.look(0.190, 0.185, 0.170, K.METAL), "alloy": K.look(0.300, 0.305, 0.300, K.METAL),
+	"khaki": K.look(0.250, 0.215, 0.145, K.CANVAS), "copper": K.look(0.190, 0.080, 0.035, K.METAL), "brown": K.look(0.120, 0.062, 0.035),
+}
+
+## Where a piece needs another paint than its name suggests.
+const OTHERS := {
+	"quonset_hut": {"seam": "iron", "alloy": "iron"},
+	"control_tower": {"rim": "wood", "seam": "worn"},
+	"cargo_ship": {"red": "hull_red", "black": "hull", "ink": "hull", "seam": "deck", "ivory": "house", "wood": "hatch", "copper": "rust"},
+	"dock_crane": {"rim": "crane", "seam": "crane", "ink": "crane"},
+}
+
+static var _more := {
+	"iron": K.look(0.225, 0.235, 0.220, K.IRON), "hull_red": K.look(0.150, 0.040, 0.026), "hull": K.look(0.026, 0.027, 0.029),
+	"deck": K.look(0.115, 0.095, 0.075), "house": K.look(0.42, 0.41, 0.36), "hatch": K.look(0.170, 0.150, 0.115, K.CANVAS),
+	"rust": K.look(0.150, 0.066, 0.032), "crane": K.look(0.075, 0.085, 0.080),
+}
+
+
+static func kit(title: String) -> SceneryKit:
+	var out := SceneryKit.new()
+	var others: Dictionary = OTHERS.get(title, {})
+	var root := (load("res://assets/models/site_%s.glb" % title) as PackedScene).instantiate()
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var key := part.mesh.surface_get_material(0).resource_name
+		var paint: String = others.get(key, key)
+		out.paint = _more[paint] if _more.has(paint) else paints[paint]
+		var arrays := part.mesh.surface_get_arrays(0)
+		var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ways: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var some := PackedVector3Array()
+		var facing := PackedVector3Array()
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			some.append(corners[i])
+			facing.append(ways[i])
+		out.points.append_array(some)
+		out.normals.append_array(facing)
+		out._paint(some.size())
+	root.free()
+	if title == "dock_crane":        # its jib is wanted on the other side
+		var around := SceneryKit.new()
+		around.add(out, Transform3D(Basis(Vector3.UP, PI)))
+		return around
+	return out
