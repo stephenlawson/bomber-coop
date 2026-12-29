@@ -62,7 +62,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - One PC flies at a time: the pilot's, or the host's when the seat is empty (`scripts/flight.gd`).
 - Everyone else sees motion about 0.15 seconds late, so lost or uneven messages can be smoothed over (`scripts/snapshot_buffer.gd`).
 
-**A limit to plan around:** the ground is a flat pattern, so there is nothing to crash into or land on yet.
+**A limit to plan around:** the ground is flat, with no hills. You can land on the runway, on grass or on roads, and crash anywhere (`scripts/flight_model.gd`). `scripts/land.gd` decides what is land, sea, paving and target.
 
 ## Shooting
 
@@ -73,6 +73,15 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - A side gunner's eyes move with the gun, so the ring sight always lines up (`eye` in `scripts/hull_b29.gd`).
 - Bullets and fighters are measured from the bomber, not from the map, so distance flown does not matter.
 
+## The mission
+
+- `scripts/mission.gd` holds the steps: take off, fly out, bomb run, fly home, land, report. The host decides them and tells everyone. Late joiners get the whole state in one message.
+- The bombardier's PC works out when to let go, and the host works out where the bombs land and what they break.
+- A building breaks from a direct hit, and is damaged by bombs within 38 meters.
+- The bombsight holds one spot on the ground, however the plane leans (`scripts/bomb_sight.gd`). Its mark shows where bombs would land if dropped now.
+- Fighters stay away near the airfield, so nobody is attacked while taking off or landing.
+- The airfield, harbor and factory are in `scripts/scenery*.gd`. Everything is one paint shader with its colors in the mesh, so a whole truck is one draw call.
+
 ## Hard problem 3: a believable world, cheaply
 
 From bombing altitude the ground is far away, so it can be simple: map-like textures, fields, rivers, clouds. Only the home airfield needs detail. This saves a huge amount of art.
@@ -82,6 +91,8 @@ Real missions lasted many hours. Shrink the map and speed up the clock so a miss
 ## Flight model
 
 Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb weight and ice. A full simulation such as JSBSim is overkill, because only one player ever feels it.
+
+Built so far: stalls, wheels, brakes, dead engines pulling to one side, soft to wrecking landings, and belly landings. Not yet: bomb weight, flaps, wind, fuel and ice.
 
 ## How people get the game
 
@@ -105,9 +116,12 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Write simple bots for each seat early. They become the AI crew later.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies six three-player sessions at once and takes about 40 seconds. One is a fight. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies eight three-player sessions at once and takes about a minute. One is a fight, and two are parts of the mission. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
+- `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
+- `--start=x,z,height,heading` starts a mission in the air, and `--homeward` starts it after the bombs are gone.
+- `godot --path . -- --solo --mission --bot=mission --snap=<folder>/f#.jpg --count=8 --every=5` takes pictures of what a player sees. Add `--from="x,y,z,yaw,pitch,fov"` to see it from outside.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
 Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.

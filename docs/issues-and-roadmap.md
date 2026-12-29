@@ -55,6 +55,8 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 2. Prove the fun.** Art can improve alongside, but this does not wait for it. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
 *Pass: it is tense, people are really talking to each other, and they ask for another go.*
 
+**First mission built (28 December 2026), not yet played by a real crew.** Take off, find an engine works 21 miles away, bomb it, fly home, land, read the report. Only the navigator sees the plane's position, and only the bombardier can steer from the sight. Test pilots without a human finish it in about 17 minutes. Left out on purpose: wind, flaps, fuel, crew injuries and anti-aircraft fire. The target is in clear air under the clouds, so finding it is still easier than this step asks for.
+
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
