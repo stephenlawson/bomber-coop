@@ -499,13 +499,13 @@ func _add_crawlway() -> void:
 			while z < 9.7:
 				_kit.bar("frame", skin(z, a, 0.028), skin(z + 0.35, a, 0.028), 0.022, 0.025, Vector3(sin(a), cos(a), 0))
 				z += 0.35
-	# The control cables and pipes that run on to the tail.
+	# The control cables and pipes, as far as the wall of the tail gunner's room.
 	for run: Array in [[-24.0, "alloy", 0.004], [-20.0, "alloy", 0.004], [20.0, "alloy", 0.004], [24.0, "alloy", 0.004],
 			[70.0, "alloy", 0.014], [-70.0, "rubber", 0.012], [-75.0, "rubber", 0.009]]:
 		var a := deg_to_rad(run[0])
 		z = FLOOR_BACK
-		while z < 9.8:
-			_kit.tube(run[1], skin(z, a, 0.085), skin(z + 0.5, a, 0.085), run[2], -1.0, 8)
+		while z < TAIL_WALL:
+			_kit.tube(run[1], skin(z, a, 0.085), skin(minf(z + 0.5, TAIL_WALL), a, 0.085), run[2], -1.0, 8)
 			z += 0.5
 
 
