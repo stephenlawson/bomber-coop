@@ -1,6 +1,7 @@
 extends Node
 ## Measures how long pictures take, with a lot of bullet holes in the plane.
-##   godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48]
+##   godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48] [--blood]
+## --blood adds as much blood as there can be.
 ## Prints frames per second and the milliseconds on the graphics card for a few fixed views.
 
 const LONG := 1.5      # seconds for each view
@@ -31,9 +32,36 @@ static func shoot_up(to: Node, many: int) -> void:
 		to.combat._add_hole(hull.skin(z, angle, 0.05))
 
 
+## Drops all along the way through the plane, a shot at every seat and some pools.
+func _bleed() -> void:
+	var b: Blood = game.wounds.blood
+	var way: Array[Dictionary] = game.hull.walkway
+	for i in 280:
+		var part := i / 280.0 * (way.size() - 1)
+		b._note(Blood.DROP, (way[int(part)].at as Vector3).lerp(way[int(part) + 1].at, fmod(part, 1.0)), Vector3.ZERO, 0.02)
+	for seat: String in game.hull.stations:
+		b._note(Blood.SPATTER, game.hull.stations[seat].seat + Vector3(0, 1.0, 0), Vector3(0.6, -0.3, 0.5).normalized(), 1.0)
+		b._note(Blood.POOL, game.hull.stations[seat].seat, Vector3(1, 0, 0), 0.27)
+	b._send()
+	var worst := 0.0
+	var whole := 0.0
+	var many := b._todo.size()
+	while not b._todo.is_empty():
+		var began := Time.get_ticks_usec()
+		var left := b._todo.size()
+		b._process(0.0)
+		if b._todo.size() < left:
+			whole += (Time.get_ticks_usec() - began) / 1000.0
+			worst = maxf(worst, (Time.get_ticks_usec() - began) / 1000.0)
+		await get_tree().process_frame
+	print("blood %s  %d marks looked up in %.0f ms, at most %.1f ms in one go" % [game.hull.title, many, whole, worst])
+
+
 func _run() -> void:
 	await get_tree().create_timer(2.0).timeout
 	shoot_up(game, int(Args.number("holes", 48)))
+	if Args.has("blood"):
+		await _bleed()
 	game._hud.visible = false
 	game.camera_taken = true
 	var screen := get_viewport().get_viewport_rid()

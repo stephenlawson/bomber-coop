@@ -12,6 +12,9 @@ extends Node
 ##   --layers=2               only the outside of the plane, to find what pokes through it
 ##   --holes=48               that many bullet holes in the body
 ##   --hurt=health,bleeding,passed out   me, and --friend=... for a crewmate standing by
+##   --bleed="x,y,z x,y,z ..."   someone badly wounded walks that way first and stops at the end, or with --bleed-down passes out there
+##   --shoot="station,x,y,z ..."  hits whoever sits there with a shot that flies that way
+##   --blood-age=200          makes the blood that much older, in seconds. --blood-wait=20 lets pools grow
 ##   --from="x,y,z,yaw,pitch,fov"   takes the series from there instead
 
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
@@ -211,6 +214,7 @@ func _run() -> void:
 		_stage()
 	if Args.has("holes"):
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
+	await _bleed()
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
 	if Args.has("look"):
 		views.clear()
@@ -240,6 +244,36 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+func _bleed() -> void:
+	var stage: GDScript = load("res://tests/blood.gd")
+	var id := 200
+	for spec in Args.text("shoot").split(" ", false):
+		var n := spec.split(",")
+		var seat: Dictionary = game.hull.stations[n[0]]
+		stage.add_person(game, id, seat.seat, n[0])
+		await get_tree().create_timer(0.1).timeout
+		var way := Vector3(float(n[1]), float(n[2]), float(n[3])).normalized()
+		game.wounds._often = 3.0
+		game.wounds.pierce((seat.seat as Vector3) + Vector3(0, 1.0, 0) - way * 0.6, way, 45.0)
+		id += 1
+	if Args.has("bleed"):
+		var places: Array[Vector3] = stage.list(Args.text("bleed"))
+		var member: CrewMember = stage.add_person(game, id, places[0])
+		game.wounds.wound(id, 60.0)
+		game.wounds.of(id).bleed = 0.5
+		await stage.walk(game, member, places)
+		if Args.has("bleed-down"):
+			game.wounds.wound(id, 200.0)
+	await get_tree().create_timer(Args.number("blood-wait", 1.0)).timeout
+	if Args.has("blood-age"):
+		var parcel: Array = game.wounds.pack()
+		var data: PackedFloat32Array = parcel[5][1]
+		for i in range(8, data.size(), Blood.FIELDS):
+			data[i] += Args.number("blood-age")
+		game.wounds.blood.apply([parcel[5][0], data])
+		await get_tree().create_timer(1.0).timeout
 
 
 func _process(_delta: float) -> void:

@@ -22,13 +22,13 @@ SCENARIOS = {
     "bad connection": BAD,
     "bad, 3000 km out": BAD + ["--start-km=3000"],
     # Friends who start with the wrong plane must switch to the host's.
-    "B-17, joiners set to B-29": ["--plane=b17"],
+    "B-17, joiners set to B-29": ["--plane=b17", "--bloodied"],
     # Three gunners against a full wave.
     "a fight, bad connection": BAD + ["--scarred=40", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # The same with an AI crew in the other five seats.
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
-    "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds"],
+    "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds", "--bloodied"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -97,6 +97,21 @@ def medic_problems(rows):
                 out.append(f"{name}: {key} {w[key]}, the host {host[key]}")
     if host["hits"] < 2 or host["faints"] < 1 or host["treated"] < 2:
         out.append(f"too little happened: {host['hits']} wounds, {host['faints']} passed out, {host['treated']} treated")
+    return out
+
+
+def blood_problems(rows, least):
+    """Whether everyone has the same blood in the same places, also from before they joined."""
+    out = []
+    host = rows[0][1]["blood"]
+    for name, r in rows[1:]:
+        mine = r["blood"]
+        other = [k for k in mine if k in host and mine[k] != host[k]]
+        missing = [k for k in host if k not in mine and int(k) < max(map(int, mine), default=0)]
+        if other or missing:
+            out.append(f"{name}: {len(other)} marks of blood differ from the host's, {len(missing)} are missing")
+        if len(mine) < least:
+            out.append(f"{name}: only {len(mine)} marks of blood, expected {least}")
     return out
 
 
@@ -218,6 +233,9 @@ def main():
             found += fight_problems(rows, 8 if "AI crew" in title else 3, extra)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
+            found += blood_problems(rows, 63)      # 62 from before they joined
+        if "joiners" in title and len(rows) == 3:
+            found += blood_problems(rows, 62)
         if "mission" in title and len(rows) == 3:
             found += mission_problems(title, rows)
         must_fail = "must fail" in title
@@ -234,6 +252,8 @@ def main():
             if "medic" in title:
                 w = r["wounds"]
                 print(f"           wounds {w['times']}  passed out {w['faints']}  treated {w['treated']}  own time passed out {w['flown_down']:.0f} s")
+            if "--bloodied" in SCENARIOS[title]:
+                print(f"           blood in {len(r['blood'])} places")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
     print("\nReports:", base)

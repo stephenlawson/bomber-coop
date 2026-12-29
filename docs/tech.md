@@ -165,6 +165,16 @@ Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds un
 - `python tests/net_test.py medic 1` tests it between three PCs.
 - `--solo --mission --bot=mission --watch --crew=top,left,right,tail,engineer` flies a whole mission with a test crew (`ball` instead of `engineer` in the B-17). Expect about 3 wounds per mission.
 
+### Blood
+
+`scripts/blood.gd` belongs to the wounds. A shot spatters what is behind and below the person, anyone who bleeds leaves drops as they move, and a pool grows under those who stay put for 4 seconds. A bandage stops all of it. The marks stay, dry and turn brown until a new flight starts.
+
+- The host only sends places ("a drop here", "a shot this way from here"). Every PC looks up the surfaces itself, and the place alone settles the look, so all see the same. Late joiners get the list with the rest of the wounds, 9 kB when it is full.
+- All marks are one MultiMesh with 640 slots, and the oldest go first. Looking up surfaces uses the list `bullet_holes.gd` has made of the cabin, a little in each frame.
+- Nothing lands on glass, bomb bay doors, turrets, bombs or other things that move. The shader also leaves out whatever would reach past the skin.
+- `--keys=blood` tests it on either plane. With a window it also checks that every mark lies on something. `net_test.py medic` and `joiners` compare the places between PCs.
+- `--shots=<folder> --look=... --bleed="x,y,z x,y,z"` lets someone wounded walk there first, `--shoot="left,-0.7,-0.2,0.3"` hits whoever sits at the left window, `--blood-wait=20` lets pools grow and `--blood-age=400` shows old blood. `--speed --blood` measures it with every slot in use.
+
 ## Sources
 
 - [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
