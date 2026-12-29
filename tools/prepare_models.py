@@ -114,6 +114,7 @@ class Shape:
     """Triangles that share one material."""
     def __init__(self):
         self.points, self.normals, self.uvs, self.index = [], [], [], []
+        self.poses = {}          # name -> the same points and normals somewhere else, to blend to
 
     def add(self, points, normals, uvs, index, keep=None):
         base, used = len(self.points), {}
@@ -152,8 +153,13 @@ def write_glb(path, shapes, bones=None, weights=None):
         if weights:
             attributes["JOINTS_0"] = put([w[0] for w in weights[name]], "H", "VEC4")
             attributes["WEIGHTS_0"] = put([w[1] for w in weights[name]], "f", "VEC4")
+        poses = [{"POSITION": put([[b - a for a, b in zip(p, q)] for p, q in zip(s.points, t.points)], "f", "VEC3", True),
+                  "NORMAL": put([[b - a for a, b in zip(p, q)] for p, q in zip(s.normals, t.normals)], "f", "VEC3")} for t in s.poses.values()]
         doc["materials"].append({"name": name})
         doc["meshes"].append({"name": name, "primitives": [{"attributes": attributes, "indices": put(s.index, "I", "SCALAR"), "material": len(doc["materials"]) - 1}]})
+        if poses:
+            doc["meshes"][-1]["primitives"][0]["targets"] = poses
+            doc["meshes"][-1].update(weights=[0.0] * len(poses), extras={"targetNames": list(s.poses)})
         roots.append(len(doc["nodes"]))
         doc["nodes"].append({"name": name, "mesh": len(doc["meshes"]) - 1, **({"skin": 0} if weights else {})})
     if bones:

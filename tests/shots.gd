@@ -20,7 +20,9 @@ extends Node
 ##   --fire=-10,2.6           fires at these places along the plane, and --fire-size=0.8 for how big
 ##   "x,y,z,yaw,carry" in --people has an extinguisher, and "x,y,z,yaw,pistol" a drawn pistol
 ##   --dead                   I die after a second. --dead=out shows the plane from outside
-##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture
+##   --carry                  I hold the first extinguisher, with --bot=stand --stand=x,y,z,turn,tilt anywhere
+##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture.
+##                            --reload-at=0.5 stops halfway through it
 
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
 
@@ -130,6 +132,10 @@ func _ready() -> void:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: game.wounds.wound(1, 300.0))
 		if Args.text("dead") == "out":
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: game.spectator.watch(0))
+	if Args.has("carry"):
+		get_tree().create_timer(1.5).timeout.connect(func() -> void: game.fires.held[1] = 0)
+	if Args.has("spray"):
+		get_tree().physics_frame.connect(func() -> void: game.me().firing = game.fires.held.has(1))
 	if Args.has("pistol"):
 		_draw.call_deferred()
 	if Args.has("snap"):
@@ -218,6 +224,10 @@ func _run() -> void:
 		person.carrying = spot[2] == "carry"
 		person.armed = spot[2] == "pistol"
 		person.dressed = spot.size() > 3 and spot[3]
+		if not b17 and spot[2] == "seat":
+			for station: String in game.hull.stations:
+				if (game.hull.stations[station].seat as Vector3).distance_to(spot[0]) < 0.6:
+					person.set_meta("station", station)
 		people.append(person)
 	if b17:      # one in every seat
 		for station: String in game.hull.stations:
@@ -228,6 +238,7 @@ func _run() -> void:
 			person.title = station
 			game.add_child(person)
 			person.position = place.seat
+			person.set_meta("station", station)
 			person.standing = place.get("stand", false)
 			person.stoop = maxf(place.seat.y + CrewMember.EYE - game.hull.eye(station, Vector2(place.get("face", 0.0), 0.0)).y, 0.0) if person.standing else 0.0
 			person.aiming = place.has("turrets")
@@ -264,6 +275,7 @@ func _run() -> void:
 				var pose: Array = person.get_meta("pose")
 				person.visible = view[0].begins_with("crew") or Args.has("people")
 				person.animate(pose[1], -0.05, pose[1], pose[2] == "seat", pose[2].ends_with("crawl"), 1.6 if pose[2] == "walk" else 0.5, get_process_delta_time())
+				person.grasp(game.hull.grips(person.get_meta("station", "")))
 			camera.fov = view[5] if view.size() > 5 else 50.0 if (view[0].begins_with("outside") or view[0] == "nose_art") else 74.0
 			camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		if Args.has("flak-near"):

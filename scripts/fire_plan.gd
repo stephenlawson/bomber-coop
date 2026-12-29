@@ -86,6 +86,23 @@ func area_at(place: Vector3, crawls: bool) -> int:
 	return -1
 
 
+## The room around somebody who sprays here: its area, or the space between two of
+## them, such as the bomb bay, the tunnel and the B-17's nose. Without this nobody
+## would see any spray there.
+func room(place: Vector3, crawls: bool) -> Dictionary:
+	var i := area_at(place, crawls)
+	if i >= 0:
+		return areas[i]
+	var from := place.z - 4.0
+	var to := place.z + 4.0
+	for area in areas:
+		if area.to < place.z:
+			from = maxf(from, area.to - 0.2)
+		if area.from > place.z:
+			to = minf(to, area.from + 0.2)
+	return {"name": "", "from": from, "to": to, "roof": place.y + (0.35 if crawls else 0.75)}
+
+
 ## An area where nobody can stand up.
 func is_low(area: int) -> bool:
 	return areas[area].name == "the tail"

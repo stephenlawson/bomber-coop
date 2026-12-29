@@ -78,6 +78,7 @@ var holes: BulletHoles         # not on a PC without a screen
 
 var _clear: Dictionary = {}    # turret -> its keep-out outline
 var _pivots: Dictionary = {}   # turret -> {base, guns}
+var _grips: Dictionary = {}    # station -> where its hands go
 var _sights: Dictionary = {}   # station -> {node, arm, foot}
 var _aim: Dictionary = {}      # turret -> Vector2
 var _on_target: Dictionary = {}
@@ -660,6 +661,7 @@ func _add_waist_gun(at: Vector3, foot: Vector3) -> Array[Node3D]:
 		if part.mesh.surface_get_material(0).resource_name == "prop_wood":
 			part.material_override = _kit.look("leather")      # darker grips
 	gun.reparent(tilt, false)
+	swing.set_meta("model", gun)
 	return [swing, tilt]
 
 
@@ -674,6 +676,7 @@ func _add_window_gun(key: String, foot: Vector3) -> void:
 	for z: float in [-0.02, 0.12]:
 		kit.box("steel", Vector3(-0.132, -0.075, z), Vector3(0.100, 0.156, 0.012))
 	kit.finish(gun[1])
+	_add_grips(key.trim_suffix("_gun"), gun[1], gun[0].get_meta("model"), Vector3(0.108, 0.397, -0.251), "grip")
 	_pivots[key] = {"base": gun[0], "guns": gun[1], "barrels": [], "kick": [0.0, 0.0]}
 
 
@@ -686,6 +689,28 @@ func _pivot(key: String) -> Dictionary:
 		base.position = turrets[key].at
 		_pivots[key] = {"base": base, "guns": guns, "barrels": [], "kick": [0.0, 0.0]}
 	return _pivots[key]
+
+
+## Tells where the hands go on a gun or sight. node: the part they move with, which
+## points to -Z. model and spot: the grip on the right, in that model. post: which
+## hands fit round it, see POSTS in tools/prepare_pistol.py.
+func _add_grips(station: String, node: Node3D, model: Node3D, spot: Vector3, post: String) -> void:
+	var out: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		var at := model.transform * (spot * Vector3(side, 1, 1))
+		if signf(at.x) != side:       # the model faces the other way
+			at = model.transform * (spot * Vector3(-side, 1, 1))
+		out.append(Transform3D(Basis.IDENTITY, at))
+	_grips[station] = {"node": node, "at": out, "post": post}
+
+
+## What the hands of whoever sits here hold: post, left and right, or nothing.
+func grips(station: String) -> Dictionary:
+	var have: Dictionary = _grips.get(station, {})
+	if have.is_empty() or not is_instance_valid(have.node):
+		return {}
+	var node: Node3D = have.node
+	return {"post": have.post, "left": node.global_transform.orthonormalized() * (have.at[0] as Transform3D), "right": node.global_transform.orthonormalized() * (have.at[1] as Transform3D)}
 
 
 ## A glowing ring that swings with the gunner's eyes; the turrets follow it.
@@ -723,6 +748,11 @@ func _add_station(station: String, size: float) -> Node3D:
 	dots.set_shader_parameter("spread", quad.size * 0.5 / behind.z)
 	glass.material_override = dots
 	node.add_child(glass)
+	# A knob on either side, which the hands lie over.
+	var knobs: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		knobs.append(Transform3D(Basis(Vector3.BACK, PI * 0.5 * side), Vector3((0.128 * size + 0.026) * side, -SightingStation.RISE * size, 0)))
+	_grips[station] = {"node": node, "at": knobs, "post": "grip_thick" if size > 0.85 else "grip"}
 	_sights[station] = {"node": node, "yoke": yoke, "glass": glass, "reach": behind.z, "size": size, "dots": dots, "ring": 0.035}
 	return yoke
 

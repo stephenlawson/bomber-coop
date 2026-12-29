@@ -182,7 +182,8 @@ func _roof(x: float, z: float) -> float:
 func _add_top() -> void:
 	var pivot: Dictionary = _hull._pivot("top")
 	var low := TOP - Vector3(0, 0.79, 0) - HullB17.TOP_GUNS
-	_moving_model(pivot.base, "b17_top", low, 1.0, {})
+	var column := _moving_model(pivot.base, "b17_top", low, 1.0, {})
+	_hull._add_grips("top", pivot.base, column, Vector3(0.1387, 0.850, -0.0917), "grip")
 	_moving_model(pivot.base, "b17_top_shell", TOP - HullB17.TOP_GUNS, 1.0, {"green": "drab", "edge": "drab", "enamel": "shade", "glass": "glass"})
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_top_guns", low, 1.0, {}))
 	_hull._add_sight("top", 0.80, 0.44)
@@ -755,6 +756,7 @@ func _add_tail() -> void:
 	var back := Basis(Vector3.UP, PI)
 	var guns := _hull._prop("b17_tail_guns", back * (TAIL_ROOM - hinge), back, TAIL_SIZE)
 	guns.reparent(inside, false)
+	_hull._add_grips("tail", inside, guns, Vector3(0.137, 0.736, 0.606), "grip_thin")
 	_hull._pivots.tail.inside = inside
 
 

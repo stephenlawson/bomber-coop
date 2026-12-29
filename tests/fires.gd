@@ -137,6 +137,15 @@ func _run() -> void:
 	_trigger(false)
 	_check(gone > 4.0 and gone < 8.0, "a full blaze takes %.1f s" % gone)
 
+	# The spray needs a room to be seen in, also where nothing can burn.
+	var nowhere := []
+	for z in range(-12, 13):
+		for crawls: bool in [false, true]:
+			var spray := f.plan.room(Vector3(0, 0.4, z), crawls)
+			if z < spray.from - 0.15 or z > spray.to + 0.15 or spray.roof < 0.4:
+				nowhere.append([z, crawls])
+	_check(nowhere.is_empty(), "the spray shows in every part of the plane: %s" % [nowhere])
+
 	# Hanging it back, running dry, sitting down with it.
 	f.charge[1] = 0.02
 	_trigger(true)

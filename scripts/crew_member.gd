@@ -339,6 +339,12 @@ func shown_position() -> Vector3:
 	return _shown
 
 
+## Both hands on whatever this seat has to hold.
+func hold_gun() -> void:
+	if _avatar:
+		_avatar.grasp(hull.grips(station) if seated and not down else {})
+
+
 func _eye_spot() -> Vector3:
 	if seated:
 		var spot := hull.eye(station, Vector2(look_yaw, look_pitch))

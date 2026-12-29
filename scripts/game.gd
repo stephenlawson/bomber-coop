@@ -143,7 +143,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -576,6 +576,8 @@ func _process(delta: float) -> void:
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
 	combat.update(delta)
+	for member: CrewMember in crew.values():
+		member.hold_gun()          # after the guns have moved
 	wounds.update(delta)
 	fires.update(delta)
 	engine_fires.update(delta)

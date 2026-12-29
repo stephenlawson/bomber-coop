@@ -180,15 +180,13 @@ func _show_spray(delta: float) -> void:
 		var turn := Basis.from_euler(Vector3(member.look_pitch, member.look_yaw, 0))
 		var from: Vector3 = fires.eyes(id) + turn * (NOZZLE if member.is_me else OTHERS)
 		_hiss[id].position = from
-		var area := fires.plan.area_at(from, game.hull.is_crawl(member.shown_position()))
-		if area < 0:
-			continue
+		var room := fires.plan.room(from, game.hull.is_crawl(member.shown_position()))
 		# The nozzle is off to one side, so the spray slants in to where you look.
 		var goal := fires.eyes(id) - turn.z * 2.0
 		# The thin jet right at the nozzle.
 		var straight := (goal - from).normalized()
 		for i in 3:
-			_smoke.puff(CabinSmoke.SPRAY, from + straight * randf() * 0.18, straight * 1.5, 0.06, 0.025, 0.10, 0.2, fires.plan.areas[area])
+			_smoke.puff(CabinSmoke.SPRAY, from + straight * randf() * 0.18, straight * 1.5, 0.06, 0.025, 0.10, 0.2, room)
 		_due[id] = _due.get(id, 0.0) - delta
 		while _due[id] <= 0.0:
 			_due[id] += PUFFS
@@ -196,7 +194,7 @@ func _show_spray(delta: float) -> void:
 			var glow := 0.0
 			for spot: int in fires.burning:
 				glow = maxf(glow, fires.burning[spot] * 0.7)
-			_smoke.puff(CabinSmoke.SPRAY, from + way * randf() * 0.12, way * randf_range(5.6, 7.2), randf_range(0.7, 1.4), 0.030, randf_range(0.42, 0.75), glow, fires.plan.areas[area])
+			_smoke.puff(CabinSmoke.SPRAY, from + way * randf() * 0.12, way * randf_range(5.6, 7.2), randf_range(0.7, 1.4), 0.030, randf_range(0.42, 0.75), glow, room)
 	for id: int in _hiss.keys():
 		if not game.crew.has(id) or not fires.sprays(id):
 			_hiss[id].queue_free()

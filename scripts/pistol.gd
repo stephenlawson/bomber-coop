@@ -12,6 +12,9 @@ const HAMMER := Vector3(0.0, 0.0345, 0.0105)
 ## How it sits in the airman model's hand, before the arm moves.
 const HAND_TURN := Basis(Vector3(0.90357, 0.43674, -0.0283), Vector3(0.04389, -0.15026, -0.98742), Vector3(-0.44046, 0.87995, -0.15509))
 const HAND_AT := Vector3(0.62358, 0.98678, 0.12047)
+## The foot of the magazine, with Y along it.
+const FOOT := Vector3(0.0, -0.0706, -0.002)
+const MAG_LEAN := 0.29
 const IN_HAND := Transform3D(HAND_TURN, HAND_AT)
 
 static var _shine: Material
@@ -22,6 +25,8 @@ var _slide: Node3D
 var _hammer: Node3D
 var _trigger: Node3D
 var _magazine: Node3D
+var _left: Node3D              # the other hand, which brings a new magazine
+var _left_skin: MeshInstance3D
 var _flash := Node3D.new()
 var _light := OmniLight3D.new()
 var _shot := 1.0               # seconds since the last shot
@@ -38,6 +43,7 @@ func _init(close := false) -> void:
 			"trigger": _trigger = node
 			"magazine": _magazine = node
 	if close:
+		_add_left_hand()
 		for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_flash)
@@ -72,6 +78,14 @@ func _hinged(node: Node3D, at: Vector3) -> Node3D:
 	return hinge
 
 
+## The left hand can open: the file holds both poses of it.
+func _add_left_hand() -> void:
+	_left = Models.make("colt_left")
+	add_child(_left)
+	_left.visible = false
+	_left_skin = _left.find_child("*airman_skin*", true, false)
+
+
 static func _fire() -> Material:
 	if _shine == null:
 		var image := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
@@ -97,11 +111,41 @@ func fire() -> void:
 	_flash.scale = Vector3.ONE * randf_range(0.75, 1.15)
 
 
-## out: how far the magazine has slid out of the grip, 0 to 1. More hides it.
-func show_magazine(out: float) -> void:
-	_magazine.visible = out <= 1.0
-	# The grip leans, and the magazine with it.
-	_magazine.position = Vector3(0.0, -cos(0.31), sin(0.31)) * 0.125 * out
+## Changing magazines, r from 0 to 1. The thumb of the right hand lets the old one
+## drop, the left hand brings a full one, pushes it home and goes away again.
+func show_reload(r: float) -> void:
+	var down := Vector3(0.0, -cos(MAG_LEAN), sin(MAG_LEAN))
+	var home := Transform3D(Basis(Vector3.RIGHT, -MAG_LEAN), FOOT)
+	if r < 0.32:
+		var fall := clampf((r - 0.10) / 0.20, 0.0, 1.0)
+		_magazine.visible = fall < 1.0
+		_magazine.transform = Transform3D(Basis(Vector3.RIGHT, 0.5 * maxf(fall - 0.4, 0.0)), down * (0.05 * fall + 0.42 * fall * fall))
+	else:
+		# In below the grip first, then straight up into it.
+		var come := 1.0 - smoothstep(0.30, 0.47, r)
+		var up := 1.0 - smoothstep(0.47, 0.62, r)
+		_magazine.visible = true
+		_magazine.transform = Transform3D(Basis(Vector3.RIGHT, 0.35 * come) * Basis(Vector3.BACK, -0.25 * come), down * 0.128 * up + Vector3(-0.10, -0.16, 0.05) * come)
+	if _left == null:
+		return
+	_left.visible = r > 0.28 and r < 0.90
+	if not _left.visible:
+		return
+	var opens := smoothstep(0.50, 0.57, r)
+	var leaves := smoothstep(0.66, 0.90, r)
+	var hand := _magazine.transform * home
+	hand.origin += Vector3(-0.17, -0.22, 0.10) * leaves + down * 0.008 * smoothstep(0.63, 0.67, r)
+	hand.basis = Basis(Vector3.BACK, -0.5 * leaves) * hand.basis
+	_left.transform = hand
+	if _left_skin.get_blend_shape_count() > 0:
+		_left_skin.set_blend_shape_value(0, opens * (1.0 - 0.6 * leaves))
+
+
+func magazine_home() -> void:
+	_magazine.visible = true
+	_magazine.transform = Transform3D.IDENTITY
+	if _left:
+		_left.visible = false
 
 
 func _process(delta: float) -> void:

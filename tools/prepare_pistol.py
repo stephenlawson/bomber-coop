@@ -28,12 +28,12 @@ def which(low, high):
         return "hammer"
     if x < -60 and X < -30 and z > 140 and Z < 200 and Y < 6:
         return "trigger"
+    if X < -240:
+        return "slide"               # the plug below the barrel
     if y > -16 and Y < 16 and (z < 5 and x > -60 and X < 105 or Z < 251 and Z - z < 27 and X - x > 60):
         return "magazine"            # with the seven cartridges in it
     if Z > 250 and z > 205 and not (x < -320 and X > -100 and z > 239) and not (Y < -8 and x > 20):
         return "slide"
-    if X < -240:
-        return "slide"               # the plug below the barrel
     return "frame"
 
 
@@ -111,6 +111,8 @@ WRAP = {
 }
 
 
+# Round grips that the crew hold in both hands: radius in centimeters.
+POSTS = {"grip": 2.5, "grip_thin": 1.45, "grip_thick": 3.0}
 WRIST = (44, 66)                 # degrees down, and out to the side
 JOINT = np.array((0.027, 0.004, 0.080))
 
@@ -155,9 +157,10 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def closed(points, faces, hold):
+def closed(points, faces, hold, wrap=WRAP):
     """The open hand (centimeters, in its own axes) bent round the grip. hold turns
-    its axes into the pistol's and says where the middle knuckle goes."""
+    its axes into the pistol's and says where the middle knuckle goes. wrap says
+    where the joints go, or how thick the round post is that they close about."""
     basis, origin = hold
     into = lambda p: (np.array(p, float) - origin) @ basis.T
     moves = [(np.eye(3), np.zeros(3), np.zeros(3))]
@@ -166,7 +169,7 @@ def closed(points, faces, hold):
     lines = []
     for k, (title, line) in enumerate(FINGERS.items()):
         line = [np.array((*p, -0.15 if title == "thumb" else 0.1)) for p in line]
-        shift, *goals = WRAP[title]
+        shift, *goals = round_post(line, hold, wrap, title) if isinstance(wrap, float) else wrap[title]
         at, turn = line[0] + np.array(shift, float) @ basis.T, np.eye(3)
         for i in range(3):
             along = line[i + 1] - line[i]
@@ -175,7 +178,7 @@ def closed(points, faces, hold):
             turn = turning(np.cross(now, goal), angle) @ turn
             moves.append((turn, at, line[i]))
             at = at + turn @ along
-            print(f"   {title:7} joint {i + 1} at", (at @ basis + origin).round(2), "bent", round(np.degrees(angle)))
+            wrap is WRAP and print(f"   {title:7} joint {i + 1} at", (at @ basis + origin).round(2), "bent", round(np.degrees(angle)))
             a, b = line[i], line[i + 1]
             t = np.clip((points - a) @ (b - a) / ((b - a) @ (b - a)), -0.2 if i == 0 else 0, 1.6 if i == 2 else 1)
             away[:, k] = np.minimum(away[:, k], np.linalg.norm((points - a - t[:, None] * (b - a))[:, :2], axis=1))
@@ -209,6 +212,23 @@ def closed(points, faces, hold):
     return sum(weights[:, k:k + 1] * ((points - m[2]) @ m[0].T + m[1]) for k, m in enumerate(moves))
 
 
+def round_post(line, hold, thick, title):
+    """Goals for the joints of one finger, round an upright post of this radius."""
+    basis, origin = hold
+    if title == "thumb":            # up the inside, to the trigger between the grips
+        out = thick + 0.95
+        return (0, 0, 0), (-0.25 * out, 2.9, 0.95 * out), (-0.93 * out, 3.5, 0.35 * out), (-1.02 * out, 3.6, -0.35 * out - 1.0)
+    high = {"index": 1.75, "middle": -0.35, "ring": -2.35, "little": -4.1}[title]
+    out = thick + (0.80 if title == "little" else 0.90)
+    x, y, z = line[0] @ basis + origin
+    angle = np.arctan2(-z, x)
+    goals = [(0, (high - y) * 0.45, 0)]
+    for i in range(3):
+        angle += 2 * np.arcsin(min(np.linalg.norm(line[i + 1] - line[i]) / (2 * out), 0.95))
+        goals.append((np.cos(angle) * out, high, -np.sin(angle) * out))
+    return goals
+
+
 def facing(points, faces):
     """Normals of a bent surface."""
     _, same = np.unique(points.round(4), axis=0, return_inverse=True)
@@ -221,13 +241,77 @@ def facing(points, faces):
     return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 
 
+def post_hand(title, thick, open_hand, cuff):
+    """Both hands closed round the upright post of a machine gun's grip. The origin
+    is in the middle of the post and the gun points to -Z."""
+    p, faces, outward, whole = open_hand
+    lifted = turning(np.array((1.0, 0, 0)), np.radians(8))
+    basis = np.array(((0, 0, -1.0), (0, 1.0, 0), (1.0, 0, 0))) @ turning(np.array((0, 1.0, 0)), np.radians(-28)).T @ lifted.T
+    out = thick + 1.0
+    origin = np.array((np.cos(0.10) * out, 0.35, -np.sin(0.10) * out)) - np.array((*FINGERS["middle"][0], 0.1)) @ basis
+    bent = closed(p, faces, (basis, origin), thick) @ basis + origin
+    normals = facing(bent, faces) * outward
+    for side, sign in (("r", 1.0), ("l", -1.0)):
+        shape = Shape()
+        shape.points = (bent * (sign / 100, 0.01, 0.01)).tolist()
+        shape.normals = (normals * (sign, 1, 1)).tolist()
+        shape.uvs = whole.uvs
+        shape.index = (faces if side == "r" else faces[:, ::-1]).ravel().tolist()
+        write_glb(MODELS / f"{title}_{side}.glb", {"airman_skin": shape})
+    print(title, "cuff at", ((cuff @ basis + origin) / 100).round(4).tolist(), "along", (np.array((1.0, 0, 0)) @ basis).round(3).tolist())
+
+
+# The left hand under a magazine: along its fingers, and which way its back faces.
+# Here it is still a right one, seen in a mirror. Then the joints as in WRAP, but
+# measured from the middle of the magazine's foot: holding it, and letting go.
+UNDER = ((-0.55, 0.50, -0.67), (0.10, -1.0, -0.35))
+UNDER_KNUCKLE = (-1.7, -1.5, -0.9)
+HOLDS = {
+    "index": ((0, 0, 0), (-1.7, 2.4, -3.2), (-1.55, 4.6, -2.6), (-1.45, 6.6, -2.2)),
+    "middle": ((0, 0, 0), (-2.0, 2.8, -1.7), (-1.6, 5.3, -1.0), (-1.45, 7.5, -0.8)),
+    "ring": ((0, 0, 0), (-2.4, 2.2, 0.2), (-1.7, 4.4, 0.5), (-1.45, 6.4, 0.5)),
+    "little": ((0, 0, 0), (-2.6, 1.0, 1.6), (-1.9, 2.8, 1.7), (-1.5, 4.4, 1.6)),
+    "thumb": ((-0.3, 0.2, 0), (1.9, -0.9, -0.3), (1.35, 1.8, -0.5), (1.15, 4.4, -0.7)),
+}
+LETS_GO = {
+    "index": ((0, 0, 0), (-3.4, 1.8, -3.6), (-4.0, 3.9, -4.0), (-4.2, 5.8, -4.2)),
+    "middle": ((0, 0, 0), (-4.2, 1.9, -2.0), (-4.9, 4.2, -2.0), (-5.0, 6.4, -2.0)),
+    "ring": ((0, 0, 0), (-4.4, 1.2, 0.0), (-5.2, 3.3, 0.2), (-5.3, 5.2, 0.2)),
+    "little": ((0, 0, 0), (-4.2, 0.4, 1.6), (-5.0, 2.1, 1.8), (-5.2, 3.7, 1.8)),
+    "thumb": ((0, 0, 0), (3.2, -1.4, -0.8), (4.2, 1.2, -1.3), (4.6, 3.9, -1.7)),
+}
+
+
+def under_hand(open_hand, sleeve):
+    """The left hand that brings a new magazine, once holding it and once open."""
+    p, faces, outward, whole = open_hand
+    along = np.array(UNDER[0]) / np.linalg.norm(UNDER[0])
+    back = np.array(UNDER[1]) - along * (along @ np.array(UNDER[1]))
+    back /= np.linalg.norm(back)
+    basis = np.array((along, np.cross(back, along), back))
+    origin = np.array(UNDER_KNUCKLE) - np.array((*FINGERS["middle"][0], 0.1)) @ basis
+    shapes = {}
+    for wrap in (HOLDS, LETS_GO):
+        for look, (q, f, out_, shape_) in {"airman_skin": open_hand, "airman_suit": sleeve}.items():
+            bent = (closed(q, f, (basis, origin), wrap) if look == "airman_skin" else q) @ basis + origin
+            shape = Shape()
+            shape.points = (bent * (-0.01, 0.01, 0.01)).tolist()
+            shape.normals = (facing(bent, f) * out_ * (-1, 1, 1)).tolist()
+            shape.uvs, shape.index = shape_.uvs, f[:, ::-1].ravel().tolist()
+            if wrap is HOLDS:
+                shapes[look] = shape
+            elif look == "airman_skin":
+                shapes[look].poses["open"] = shape
+    write_glb(MODELS / "colt_left.glb", shapes)
+
+
 def hand():
     # Along the hand, towards the thumb, out of its back, in the pistol's axes.
     lifted = turning(np.array((1.0, 0, 0)), np.radians(UP))
     basis = np.array(((0, 0, -1.0), (0, 1.0, 0), (1.0, 0, 0))) @ turning(np.array((0, 1.0, 0)), np.radians(ACROSS)).T @ lifted.T
     middle = np.array((*FINGERS["middle"][0], 0.1))
     origin = np.array(KNUCKLE) - middle @ basis
-    shapes, arm = {}, {}
+    shapes, arm, open_hand = {}, {}, None
     for _node, look, points, normals, uvs, index in Glb(MODELS / "airman.glb").parts(lambda p, w: p):
         if look not in ("airman_skin", "airman_suit"):
             continue
@@ -239,7 +323,11 @@ def hand():
         n = np.array(out.normals) @ AXES.T
         outward = np.sign((facing(p, faces) * n).sum())
         if look == "airman_skin":
+            open_hand = p, faces, outward, out
             p = closed(p, faces, (basis, origin))
+        else:
+            sleeve = p, faces, outward, out
+            cuff = p[p[:, 0] > p[:, 0].max() - 0.8].mean(0)
         p = p @ basis + origin
         out.points, out.normals = (p / 100).tolist(), (facing(p, faces) * outward).tolist()
         if look == "airman_skin":
@@ -255,6 +343,10 @@ def hand():
         arm[look].uvs, arm[look].index = out.uvs, out.index
     write_glb(MODELS / "colt_hand.glb", shapes)
     write_glb(MODELS / "colt_arm.glb", arm)
+    print("cuff in the airman", (MIDDLE + AXES.T @ cuff / 100).round(4).tolist())
+    under_hand(open_hand, sleeve)
+    for title, thick in POSTS.items():
+        post_hand(title, thick, open_hand, cuff)
     # Where the pistol goes when the crew's own arm holds it, for pistol.gd.
     print("in the airman: basis", (AXES.T @ basis).round(5).tolist(), "origin", (MIDDLE - AXES.T @ basis @ origin / 100).round(5).tolist())
 

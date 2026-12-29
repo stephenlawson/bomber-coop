@@ -311,17 +311,15 @@ func _show_mine(mine: CrewMember, delta: float) -> void:
 	at += Vector3(0.04, -0.30, 0.10) * low
 	turn.x -= 0.9 * low
 	if _reload > 0.0:
-		var r := _reload / RELOAD
+		var r := _reload / RELOAD if not Args.has("reload-at") else Args.number("reload-at")      # for pictures
 		var tip := smoothstep(0.0, 0.18, r) * (1.0 - smoothstep(0.80, 1.0, r))
-		at += Vector3(-0.045, 0.045, 0.04) * tip
-		turn += Vector3(0.30, 0.35, -0.42) * tip
-		# The old magazine falls out, the new one comes up.
-		if r < 0.40:
-			_mine.show_magazine(smoothstep(0.10, 0.30, r) * 2.0)
-		else:
-			_mine.show_magazine(1.0 - smoothstep(0.42, 0.62, r))
+		at += Vector3(-0.055, 0.115, -0.02) * tip
+		turn += Vector3(0.36, 0.38, -0.46) * tip
+		# A bump when the magazine goes home.
+		at.y += 0.010 * smoothstep(0.58, 0.62, r) * (1.0 - smoothstep(0.62, 0.70, r))
+		_mine.show_reload(r)
 	else:
-		_mine.show_magazine(0.0)
+		_mine.magazine_home()
 	# Never through a wall.
 	var view := mine.eye_transform()
 	var ray := PhysicsRayQueryParameters3D.create(view.origin, view.origin - view.basis.z * 0.62, 1)

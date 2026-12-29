@@ -7,6 +7,12 @@ const ARM_DROP := 0.66      # the model stands with its arms out; this lowers th
 const SEAT_LIFT := -0.27
 const LEG := 0.43           # from the hip to the knee, and from there to the foot
 
+## The end of the sleeve on the model, and from the grip in each closed hand.
+## tools/prepare_pistol.py prints these.
+const CUFF := Vector3(0.5825, 1.0567, 0.1282)
+const CUFF_AT := {"grip": Vector3(-0.0073, -0.008, 0.076), "grip_thin": Vector3(-0.0177, -0.008, 0.0771), "grip_thick": Vector3(-0.0023, -0.008, 0.0755)}
+const REACH := 0.60         # from the shoulder to a grip
+
 var title := ""
 var aiming := false     # hands up on a gunsight
 var holding := false    # hands on a gun at the window, which is higher
@@ -31,6 +37,11 @@ var pistol: Pistol
 var _hands: MeshInstance3D
 var _both: Mesh
 static var _left_only: Mesh
+
+var _closed: Array[Node3D] = []       # their two hands round the grips of a gun
+var _post := ""
+var missed := 0.0                    # how far a sleeve ends from its hand, for the tests
+var elbows := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
 var _bandage: Node3D
 var _tool: Node3D
@@ -203,6 +214,106 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			inward = Basis(Vector3.UP, clampf(glance, -0.5, 1.1) - 0.23)
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
+
+
+# --- both hands on a gun -----------------------------------------------------
+
+## Puts the hands round the grips of a gun, wherever it points, and brings the arms
+## along. on: from Hull.grips(). To be called after animate() and after the gun moved.
+func grasp(on: Dictionary) -> void:
+	var holds := not on.is_empty() and not down and _duck <= 0.0 and visible
+	if holds and on.post != _post:
+		for hand in _closed:
+			hand.queue_free()
+		_closed.clear()
+		_post = on.post
+		for side: String in ["l", "r"]:
+			var hand := Models.make("%s_%s" % [_post, side])
+			add_child(hand)
+			hand.top_level = true
+			_closed.append(hand)
+	for hand in _closed:
+		hand.visible = holds
+	if _hands == null:
+		_hands = _body.find_child("airman_skin", true, false)
+	_hands.visible = not holds
+	missed = 0.0
+	if not holds:
+		return
+	_lean(on)
+	_reach(-1.0, on.left)
+	_reach(1.0, on.right)
+
+
+func _shoulder(side: float) -> Vector3:
+	var arm := _bones.find_bone("shoulder_l" if side < 0.0 else "shoulder_r")
+	var chest := _bones.get_bone_parent(arm)
+	return _bones.global_transform * _bones.get_bone_global_pose(chest) * _bones.get_bone_rest(arm).origin
+
+
+## Bends forward as far as it takes to get at a grip that is out of reach.
+func _lean(on: Dictionary) -> void:
+	var trunk := _bones.find_bone("trunk")
+	var start := _bones.get_bone_pose_rotation(trunk)
+	for i in 14:
+		var far := maxf(_shoulder(-1.0).distance_to(on.left.origin), _shoulder(1.0).distance_to(on.right.origin))
+		if far < REACH:
+			break
+		_bones.set_bone_pose_rotation(trunk, start * Quaternion(Vector3.RIGHT, -0.05 * (i + 1)))
+
+
+## One arm: turns the hand round the grip to where the arm comes from, and finds
+## where the elbow goes.
+func _reach(side: float, grip: Transform3D) -> void:
+	var name_ := "l" if side < 0.0 else "r"
+	var mirror := Vector3(side, 1, 1)
+	var arm := _bones.find_bone("shoulder_" + name_)
+	var fore := _bones.find_bone("elbow_" + name_)
+	var elbow_rest := _bones.get_bone_rest(fore).origin
+	var upper := elbow_rest
+	var lower := CUFF * mirror - _bones.get_bone_global_rest(fore).origin
+	var from := _shoulder(side)
+	# The elbow hangs down and out to the side.
+	var hang := _body.global_basis * Vector3(0.55 * side, -1.0, 0.25)
+	var turn := 0.0
+	var hand := grip
+	var elbow := from
+	var wrist := grip.origin
+	for i in 3:
+		hand = grip * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+		wrist = hand * (CUFF_AT[_post] * mirror)
+		var way := wrist - from
+		var far := clampf(way.length(), 0.10, upper.length() + lower.length() - 0.002)
+		way = way.normalized()
+		var along := (far * far + upper.length_squared() - lower.length_squared()) / (2.0 * far)
+		var out := (hang - way * hang.dot(way)).normalized()
+		elbow = from + way * along + out * sqrt(maxf(upper.length_squared() - along * along, 0.0))
+		# A round grip can be held from any side, so the wrist stays nearly straight.
+		var back := (elbow - wrist) * grip.basis
+		var now := Vector3(-0.469 * side, 0, 0.874)
+		turn = clampf(atan2(back.x, back.z) - atan2(now.x, now.z), -1.2, 1.2)
+	_closed[0 if side < 0.0 else 1].global_transform = hand
+	elbows[0 if side < 0.0 else 1] = elbow
+	missed = maxf(missed, (from + (wrist - from).limit_length(upper.length() + lower.length() - 0.002)).distance_to(wrist))
+	# From where the bones are at rest to where they must be. The elbow is a hinge.
+	var lowered := Basis(Vector3.BACK, -ARM_DROP * side)
+	var hinge_rest := lowered.inverse() * Vector3.RIGHT
+	var skeleton := _bones.global_basis.orthonormalized().inverse()
+	var a := (skeleton * (elbow - from)).normalized()
+	var b := (skeleton * (wrist - elbow)).normalized()
+	var hinge := a.cross(b)
+	hinge = hinge.normalized() if hinge.length() > 0.02 else skeleton * _body.global_basis.x.normalized()
+	var first := _frame(a, hinge) * _frame(upper, hinge_rest).inverse()
+	var second := _frame(b, hinge) * _frame(lower, hinge_rest).inverse()
+	var chest := _bones.get_bone_global_pose(_bones.get_bone_parent(arm)).basis.orthonormalized()
+	_bones.set_bone_pose_rotation(arm, (chest.inverse() * first).get_rotation_quaternion())
+	_bones.set_bone_pose_rotation(fore, (first.inverse() * second).get_rotation_quaternion())
+
+
+static func _frame(along: Vector3, hinge: Vector3) -> Basis:
+	var x := along.normalized()
+	var y := (hinge - x * hinge.dot(x)).normalized()
+	return Basis(x, y, x.cross(y))
 
 
 ## The pistol comes with a closed hand of its own, so the open one goes meanwhile.
