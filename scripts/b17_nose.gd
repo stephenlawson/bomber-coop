@@ -841,7 +841,13 @@ func _add_table() -> void:
 # --- the bombardier's corner --------------------------------------------------------------
 
 func _add_bombardier() -> void:
-	_repaint(_hull._prop("b17_nose", Vector3(0, FLOOR, B17Guns.NOSE_ROOM), Basis.IDENTITY, 0.95))
+	var corner := _hull._prop("b17_nose", Vector3(0, FLOOR, B17Guns.NOSE_ROOM), Basis.IDENTITY, 0.95)
+	_repaint(corner)
+	# The two grips of the yoke that steers the chin turret.
+	var holds: Array[Transform3D] = []
+	for x: float in [0.288, 0.516]:
+		holds.append(Transform3D(Basis.IDENTITY, corner.transform * Vector3(x, 0.721, -1.359)))
+	_hull._grips["bombardier"] = {"node": _hull, "at": holds, "post": "grip"}
 	# The control panel hangs on the left wall, facing the seat.
 	const SIZE := 0.86
 	var middle := Vector3(-0.480, 0.749, -0.742)        # of the model

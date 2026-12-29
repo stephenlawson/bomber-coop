@@ -30,5 +30,10 @@ KEYS
   C crew list, M fighter markers, Esc twice to quit.
   The bottom of the screen shows the keys for your seat.
 
+  1 draws your pistol, left click fires, right click aims, R reloads.
+  Hold H beside a wounded crewmate to treat them, or alone to bandage yourself.
+  Fire on board: press E at an extinguisher, then spray with the left button.
+  Engine fire: X in the flight engineer's seat, or the B-17's top turret.
+
 NEEDS
   64-bit Windows 10 or 11, and a graphics card that supports Vulkan.

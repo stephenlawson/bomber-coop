@@ -2,6 +2,17 @@
 
 **[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 250 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
+## New in v0.3
+
+- **The B-17's nose is new,** with staggered side guns, and so are its turrets and the tail gunner's sight.
+- **Fires on board.** Somebody has to leave their gun and fetch the extinguisher. Engines can burn too.
+- **Everybody carries a Colt M1911** (press 1). It can hurt fighters a little, and crewmates and your own plane a lot.
+- **The crew can die,** from hits, fire or bleeding. The dead watch the others or fly a camera round the plane.
+- **Real bullet holes** that let the sun in, blood trails, and rounds that kick up earth, dust and water where they land.
+- **The crew hold their guns** by the grips, and both hands reload the pistol.
+
+It does not work together with v0.2, so everyone needs the new download.
+
 ## Start
 
 1. Right-click the zip and pick **Extract All**. The game does not start from inside the zip.

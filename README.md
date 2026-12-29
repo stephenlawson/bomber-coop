@@ -232,6 +232,8 @@ Bullets and flak splinters can also start a fire in the cabin. Somebody has to l
 
 ![The B-17's turrets and nose](docs/images/b17_turrets.jpg)
 
+![The B-17's nose, from the hatch](docs/images/b17_nose.jpg)
+
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 
 The host picks the plane on the start screen, and everyone who joins gets the same one. The B-17 flies the same mission. Its seats:
