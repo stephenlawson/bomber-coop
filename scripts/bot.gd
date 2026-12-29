@@ -1,6 +1,6 @@
 class_name Bot
 extends Node
-## Plays the game by itself for tests. Later this grows into the AI crew.
+## Plays the game by itself for tests. The crew that players fly with is in crew_ai.gd.
 ##
 ## --bot=pilot    takes the controls and weaves about
 ## --bot=walker   paces up and down the plane
@@ -19,6 +19,7 @@ var _asked_at := -9.0
 var _dropped_at := -9.0
 var _left_tunnel := true
 var _hurt_for := 0.0
+var _pilot: AutoPilot
 
 
 func drive(mine: CrewMember, delta: float) -> void:
@@ -127,30 +128,12 @@ func _sit(mine: CrewMember, station: String, delta: float) -> void:
 
 ## The closest fighter this seat can see.
 func _pick_target(mine: CrewMember) -> Fighter:
-	var seat: Dictionary = mine.hull.stations[mine.station]
 	var best: Fighter
 	var least := 1000.0
-	# Only bother with what the guns can reach.
-	var up := false
-	var down := false
-	var aims := mine.hull.who_aims(game.seats.keys())
-	for turret: String in aims:
-		if aims[turret] == mine.station:
-			var both: bool = mine.hull.turrets[turret].has("turns")
-			up = up or both or mine.hull.turrets[turret].up
-			down = down or both or not mine.hull.turrets[turret].up
-	for f: Fighter in game.combat.fighters.values():
-		var way: Vector3 = game.flight.shown.basis().inverse() * f.shown_at
-		var turn := absf(angle_difference(seat.get("face", 0.0), atan2(-way.x, -way.z)))
-		var tilt := atan2(way.y, Vector2(way.x, way.z).length())
-		var high: float = seat.get("up", 1.45) if up else -0.02
-		var low: float = seat.get("down", -1.45) if down else 0.02
-		var turns: float = seat.get("turns", 2.3)
-		if seat.get("round", false) and Vector2(turn / turns, tilt / (high if tilt > 0.0 else low)).length() > 0.93:
-			continue
-		if f.phase != Fighter.DOWN and way.length() < least and turn < turns - 0.05 and tilt < high and tilt > low:
-			least = way.length()
-			best = f
+	for one in Gunner.in_reach(game, mine):
+		if one[1] < least:
+			least = one[1]
+			best = one[0]
 	return best
 
 
@@ -199,58 +182,9 @@ func _fly_mission(mine: CrewMember) -> void:
 		return
 	if not _take_seat(mine, "pilot"):
 		return
-	var f: Flight = game.flight
-	f.brake = 0.0
-	match m.step:
-		Mission.TAKE_OFF:
-			_steer(s, 0.0, 6.0 if s.speed > 48.0 else 0.0, 1.0)
-		Mission.OUTBOUND, Mission.BOMB_RUN:
-			if s.lever > 0.5 and s.altitude > 60.0:
-				f.move_lever()
-			var weave := 0.45 * sin(_time * 0.30) if Args.has("weave") and game.flak.in_reach(s) and Land.target_distance(s) > 3500.0 else 0.0
-			_steer(s, Land.heading_to(s, Land.TARGET) + weave, clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), 0.95 if s.altitude < 1100.0 else 0.75)
-			if m.step == Mission.BOMB_RUN and taken != 0:
-				f.stick.x = 0.0       # the bombardier has it
-		Mission.HOMEWARD, Mission.LANDING:
-			_come_home(s, f)
-		Mission.OVER:
-			f.stick = Vector2.ZERO
-			f.throttle_change = -1.0
-
-
-## Holds a heading (radians), a nose angle (degrees) and a throttle.
-func _steer(s: FlightState, heading: float, nose: float, throttle: float) -> void:
-	var f: Flight = game.flight
-	var off := angle_difference(s.heading, heading)
-	if s.ground == FlightState.FLYING:
-		var bank := clampf(off * 1.4, -0.42, 0.42)
-		f.stick.x = clampf((bank - s.bank) * 4.0 - s.bank_rate * 3.0, -1.0, 1.0)
-	else:
-		f.stick.x = clampf(off * 14.0, -1.0, 1.0)
-	f.stick.y = clampf((deg_to_rad(nose) - s.pitch) * 14.0 - s.pitch_rate * 6.0, -1.0, 1.0)
-	if s.ground != FlightState.FLYING:
-		f.stick.y = 1.0 if nose > 0.0 else 0.0
-	f.throttle_change = signf(throttle - s.throttle) if absf(throttle - s.throttle) > 0.02 else 0.0
-
-
-## Flies to a point north of the field, turns south and lands.
-func _come_home(s: FlightState, f: Flight) -> void:
-	if s.ground != FlightState.FLYING:
-		_steer(s, PI, 0.0, 0.0)
-		f.brake = 1.0
-		return
-	var ahead := -s.z - Land.RUNWAY_LONG * 0.5        # to the near end of the runway
-	if ahead > 5500.0:
-		_steer(s, Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((500.0 - s.altitude) * 0.03, -4.0, 4.0), 0.5)
-		return
-	if s.lever < 0.5:
-		f.move_lever()
-	var track := clampf(s.x * 0.004, -0.5, 0.5)       # east of the line means steer west
-	var height := maxf(ahead + 250.0, 0.0) * tan(deg_to_rad(3.2)) + FlightModel.wheels
-	var nose := clampf(-3.2 + (height - s.altitude) * 0.12, -7.0, 3.0)
-	if s.altitude < 14.0:
-		nose = 2.0                                    # ease back
-	_steer(s, PI + track, nose, clampf(0.32 + (53.0 - s.speed) * 0.08 + (height - s.altitude) * 0.01, 0.0, 1.0) if s.altitude > 14.0 else 0.0)
+	if _pilot == null:
+		_pilot = AutoPilot.new(game)
+	_pilot.fly(get_physics_process_delta_time(), Args.has("weave"), taken != 0)
 
 
 func _bomb(mine: CrewMember, _delta: float) -> void:

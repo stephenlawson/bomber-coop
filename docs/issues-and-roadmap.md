@@ -60,10 +60,12 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
-**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, engine damage and smoke, and an engineer who slowly restores engines. Crew can be wounded, treated by each other and pass out. Missing: fires on board, losing the bomber (two engines always survive), and AI crew for empty guns. How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
+**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, engine damage and smoke, and an engineer who slowly restores engines. Crew can be wounded, treated by each other and pass out. Missing: fires on board, and losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
 
-**Step 4. Fill the seats.** AI crew, seat swapping, rejoining. Wounds are built.
+**Step 4. Fill the seats.** AI crew, seat swapping, rejoining.
 *Pass: two people can finish a mission.*
+
+**Built (29 December 2026), not yet played by people.** An AI crew fills every seat without a player, treats wounds, takes over empty posts and hands over any seat. It can fly the whole mission by itself. Swapping from the crew list is instant, wherever you are, which is kinder than the walk suggested above. Rejoining works like joining: the friend picks any seat again.
 
 **Step 5. Make it look good.** Real interior, realistic materials and lighting, sound, weather.
 

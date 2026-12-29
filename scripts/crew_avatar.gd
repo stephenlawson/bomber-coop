@@ -14,6 +14,8 @@ var holding := false    # hands on a gun at the window, which is higher
 var cramped := false    # legs stretched out, where the seat is close to the floor
 var standing := false   # at a gun, on their feet
 var low := false        # on a low seat, feet forward
+var ducked := false     # curled up, taking cover
+var _duck := 0.0
 var stoop := 0.0        # how far they bend their knees to look along it
 
 var down := false       # passed out, flat on the back
@@ -116,13 +118,18 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_head.rotation = Vector3(1.0 + clampf(pitch, -0.6, 0.4), 0, 0)
 		_stride += delta * speed * 2.5
 	_bandage.visible = dressed
+	_duck = move_toward(_duck, 1.0 if ducked and not down and not crawl else 0.0, delta * 3.5)
+	if _duck > 0.0:
+		_head.rotation = _head.rotation.lerp(Vector3(-0.55, 0, 0), _duck)
+		if not seated and not standing:
+			_body.position.y = -0.62 * _duck
 	if down:
 		if seated:
 			_slump()
 		else:
 			_lie(crawl)
 		return
-	_turn("trunk", Basis(Vector3.RIGHT, 0.08 if seated else -0.05 * _pace))
+	_turn("trunk", Basis(Vector3.RIGHT, lerpf(0.08 if seated else -0.05 * _pace, -0.62, _duck)))
 	for side: float in [-1.0, 1.0]:
 		var key := "l" if side < 0.0 else "r"
 		var phase := _stride + (0.0 if side < 0.0 else PI)
@@ -153,6 +160,13 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			knee = -hip * 2.0
 			arm = 1.22 if holding else 1.02
 			elbow = 0.72 if holding else 0.62
+		if _duck > 0.0:
+			# Curled up with the hands over the head.
+			if not seated and not standing:
+				hip = lerpf(hip, acos(clampf(1.0 - 0.62 / (LEG * 2.0), 0.0, 1.0)), _duck)
+				knee = lerpf(knee, -2.0 * hip, _duck)
+			arm = lerpf(arm, 1.62, _duck)
+			elbow = lerpf(elbow, 2.45, _duck)
 		if crawl:
 			hip = 0.55 + swing * 0.5 * _pace
 			knee = -1.0
@@ -162,7 +176,7 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		_turn("knee_" + key, Basis(Vector3.RIGHT, knee))
 		# Lower the arm first, then swing it. The elbow bends in the lowered pose.
 		var lower := Basis(Vector3.BACK, -ARM_DROP * side)
-		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and (seated or standing) else Basis.IDENTITY
+		var inward := Basis(Vector3.UP, 0.42 * side) if aiming and (seated or standing) else Basis(Vector3.UP, 0.62 * side * _duck)
 		_turn("shoulder_" + key, inward * Basis(Vector3.RIGHT, arm) * lower)
 		_turn("elbow_" + key, lower.inverse() * Basis(Vector3.RIGHT, elbow) * lower)
 

@@ -8,6 +8,8 @@ var _notice := Label.new()
 var _task := Label.new()
 var _corner := Label.new()
 var _crew := Label.new()
+var _table := Label.new()
+var _table_back := PanelContainer.new()
 var _notice_left := 0.0
 var _signs := Control.new()
 var _marks := []           # [where, name, whether E means this one, how bright]
@@ -34,6 +36,19 @@ func _ready() -> void:
 	_style(_crew, 17, HORIZONTAL_ALIGNMENT_RIGHT)
 	_crew.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	_crew.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_style(_table, 17, HORIZONTAL_ALIGNMENT_LEFT)
+	remove_child(_table)
+	var shade := StyleBoxFlat.new()
+	shade.bg_color = Color(0.03, 0.035, 0.03, 0.72)
+	shade.set_content_margin_all(18)
+	_table_back.add_theme_stylebox_override("panel", shade)
+	_table_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_table_back.add_child(_table)
+	_table_back.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 28)
+	_table_back.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_table_back.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_table_back.visible = false
+	add_child(_table_back)
 	_debug.position = Vector2(28, 62)
 	_debug.visible = Args.has("debug")
 	_style(_notice, 20, HORIZONTAL_ALIGNMENT_CENTER)
@@ -104,6 +119,14 @@ func task(text: String) -> void:
 ## Crewmates who need help.
 func crew(text: String) -> void:
 	_crew.text = text
+
+
+## Who sits where. Nothing hides it.
+func table(text: String) -> void:
+	_table_back.visible = text != ""
+	if _table.text != text:
+		_table.text = text
+		_table_back.reset_size()
 
 
 ## A hint that stays clear of the chart.

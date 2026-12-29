@@ -14,7 +14,7 @@ const CRAWL_EYE := 0.40
 
 var id := 0
 var is_me := false
-var puppet := false        # moved by this PC for a test, and its shots count
+var puppet := false        # an AI crewmate moved by this PC, whose shots count here
 var hull: Hull
 var station := ""          # which seat, or empty when walking about
 var seated := false
@@ -24,6 +24,7 @@ var look_pitch := 0.0
 var wish := Vector2.ZERO  # x right, y forward
 var hurrying := false
 var firing := false        # holding the trigger
+var ducked := false        # keeps their head down
 var fell_count := 0
 var down := false          # passed out, on the floor
 var dressed := false       # wears a bandage
@@ -77,8 +78,8 @@ func climb_to(where: Vector3, from := Vector3.INF) -> void:
 	place(where)
 	crawling = hull.is_crawl(where)
 	_fit_shape()
-	_ease = 1.0
 	_ease_from = before - _eye_spot()
+	_ease = 1.0 if _ease_from.length() < 4.0 else 0.0      # further than that is a cut, not a glide
 
 
 func place(where: Vector3) -> void:
@@ -90,8 +91,15 @@ func place(where: Vector3) -> void:
 	_last_shown = where
 
 
+## One step of an AI crewmate, who walks where the aisle is and needs no pushing about.
+func glide(to: Vector3) -> void:
+	_previous = _current
+	_current = to
+	position = to
+
+
 func pack() -> PackedFloat32Array:
-	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, 1.0 if firing else 0.0])
+	return PackedFloat32Array([_current.x, _current.y, _current.z, look_yaw, look_pitch, (1.0 if firing else 0.0) + (2.0 if ducked else 0.0)])
 
 
 func receive_update(data: PackedFloat32Array, sent_at: float) -> void:
@@ -160,6 +168,14 @@ func set_station(which: String) -> void:
 	station = which
 	seated = which != ""
 	firing = false
+	ducked = false
+	if puppet:
+		look_pitch = 0.0
+		if seated:
+			look_yaw = hull.stations[which].get("face", 0.0)
+		_allowed = Vector2(look_yaw, 0.0)
+		place(hull.stations[which].seat if seated else hull.stations[left].exit)
+		crawling = hull.is_crawl(position)
 	if not is_me:
 		return
 	if seated:
@@ -228,8 +244,10 @@ func update_shown(delta: float) -> void:
 		_shown = _previous.lerp(_current, Engine.get_physics_interpolation_fraction())
 		_ease = move_toward(_ease, 0.0, delta * 1.8)
 		return
-	var s := _buffer.sample(Net.frame_time)
-	if not s.is_empty():
+	var s := _buffer.sample(Net.frame_time) if not puppet else {}
+	if puppet:
+		_shown = _previous.lerp(_current, Engine.get_physics_interpolation_fraction())
+	elif not s.is_empty():
 		var a: PackedFloat32Array = s.a
 		var b: PackedFloat32Array = s.b
 		var w: float = s.weight
@@ -245,9 +263,12 @@ func update_shown(delta: float) -> void:
 				_shown += pace * minf(s.guess, 0.12)
 		look_yaw = lerp_angle(a[3], b[3], w)
 		look_pitch = lerpf(a[4], b[4], w)
-		firing = b[5] > 0.5
-	position = _shown
+		firing = int(b[5]) % 2 == 1
+		ducked = int(b[5]) >= 2
+	if not puppet:
+		position = _shown
 	if _avatar:
+		_avatar.position = _shown - position
 		var moved := _shown - _last_shown
 		var body := look_yaw
 		if seated and not hull.stations[station].get("swivel", false):
@@ -260,6 +281,7 @@ func update_shown(delta: float) -> void:
 		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0
 		_avatar.visible = not (seated and hull.stations[station].get("hidden", false))
 		_avatar.down = down
+		_avatar.ducked = ducked
 		if not down:
 			_lay_at = Vector3.INF
 		elif not seated and _lay_at.distance_to(_shown) > 0.05 and moved.length() < 0.001 and not hull.is_crawl(_shown):

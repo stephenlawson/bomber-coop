@@ -25,6 +25,10 @@ const TURN_SPEED := 7.0        # how fast turrets turn, in radians per second. F
 var title := ""
 var shape_file := ""
 var spawn := Vector3.ZERO
+var crew_seats: Array[String] = []     # the seats of a full crew, most important first
+## The way through the plane from nose to tail, for the AI crew. "climb" means
+## getting there from the one before is a climb, not a walk.
+var walkway: Array[Dictionary] = []
 var lowest := 0.0              # the lowest floor aboard
 var menu_distance := 23.0
 var group := "BOMBARDMENT GROUP (VERY HEAVY)"

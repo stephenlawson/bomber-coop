@@ -25,11 +25,15 @@ SCENARIOS = {
     "B-17, joiners set to B-29": ["--plane=b17"],
     # Three gunners against a full wave.
     "a fight, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
+    # The same with an AI crew in the other five seats.
+    "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
     "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    # A friend flies, and the AI crew's bombardier steers and drops from the host's PC.
+    "mission, bomb run with an AI crew": BAD + ["--ai=1", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
     "mission, takeoff": BAD + ["--mission", "--fighters=0"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
@@ -55,7 +59,7 @@ def start(name, port, folder, extra, role):
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
 
 
-def fight_problems(rows):
+def fight_problems(rows, aboard=3):
     """Whether three gunners saw, and won, the same fight."""
     out = []
     host = rows[0][1]
@@ -63,7 +67,7 @@ def fight_problems(rows):
         def need(ok, text):
             if not ok:
                 out.append(f"{name}: {text}")
-        need(r["crew"] == 3, f"sees {r['crew']} crew, not 3")
+        need(r["crew"] == aboard, f"sees {r['crew']} crew, not {aboard}")
         need(r["fighters_seen"] >= 6, f"only saw {r['fighters_seen']} fighters")
         need(r["fired"] > 20, f"only saw {r['fired']} rounds fired")
         need(abs(r["fired"] - host["fired"]) <= 15 + host["fired"] * 0.15, f"saw {r['fired']} rounds fired, the host {host['fired']}")
@@ -97,6 +101,7 @@ def medic_problems(rows):
 
 def mission_problems(title, rows):
     """Whether everyone flew the same mission."""
+    aboard = 8 if "AI crew" in title else 3
     out = []
     host = rows[0][1]["mission"]
     for name, r in rows:
@@ -104,7 +109,7 @@ def mission_problems(title, rows):
             if not ok:
                 out.append(f"{name}: {text}")
         m = r["mission"]
-        need(r["crew"] == 3, f"sees {r['crew']} crew, not 3")
+        need(r["crew"] == aboard, f"sees {r['crew']} crew, not {aboard}")
         need(m["on"], "is not on a mission")
         for key in ["step", "bombs", "craters", "flat"]:
             need(m[key] == host[key], f"{key} is {m[key]}, the host has {host[key]}")
@@ -170,7 +175,7 @@ def main():
         extra = [x for x in extra if not x.startswith("--plane")]
         if "mission" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
-            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=left" if "AI crew" in title else "--bot=bomber" if "bomb" in title else "--bot=walker"]))
             continue
         if "medic" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=top"]))
@@ -209,7 +214,7 @@ def main():
             if not any(x in title for x in ("fight", "mission", "medic")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
-            found += fight_problems(rows)
+            found += fight_problems(rows, 8 if "AI crew" in title else 3)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
         if "mission" in title and len(rows) == 3:

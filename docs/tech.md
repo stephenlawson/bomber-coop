@@ -77,6 +77,15 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - A side gunner's eyes move with the gun, so the ring sight always lines up (`eye` in `scripts/hull_b29.gd`).
 - Bullets and fighters are measured from the bomber, not from the map, so distance flown does not matter.
 
+## The AI crew
+
+- `scripts/crew_ai.gd` runs on the host only. Twice a second it sorts out who does what: `_worth` says how much each seat matters right now, and the nearest person doing something less important takes an empty one.
+- AI crewmates are ordinary entries in the crew, with numbers below zero. So seats, wounds and drawing need nothing special, and other PCs get their places in one message, `ai_update`.
+- `scripts/gunner.gd` works a gun within the same limits as a player. All its mistakes hang on one number, `skill`.
+- `scripts/auto_pilot.gd` flies, for the AI crew and the test bots alike.
+- They walk along `walkway` in the hull files. It has no obstacles in it, so they need no path finding.
+- `--ai` adds an AI crew to any test (`--ai=0` to `2` for skill). `--solo --ai --mission --ai-watch` flies a whole mission and reports hits, wounds and empty seats. `--ai-watch=rules --fighters=0` checks seats, first aid and cover one by one. `--ai --keys=crew` takes seats from them with real keys.
+
 ## The mission
 
 - `scripts/mission.gd` holds the steps: take off, fly out, bomb run, fly home, land, report. The host decides them and tells everyone. Late joiners get the whole state in one message.
@@ -126,9 +135,9 @@ Releases suit players better than "clone and run", because they skip installing 
 ## Testing without needing five friends every time
 
 - Godot can launch several copies of the game at once on one PC.
-- Write simple bots for each seat early. They become the AI crew later.
+- Test bots for each seat are in `scripts/bot.gd`.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies eleven three-player sessions and checks that everyone sees the same. One is a fight, one tests first aid, and four are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies thirteen three-player sessions and checks that everyone sees the same. One is a fight, one tests first aid, and four are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.

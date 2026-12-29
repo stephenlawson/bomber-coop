@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 ## leaving a turret already moves along with the plane, so seen from here it
 ## simply flies straight.
 
-enum {OURS, MINE, THEIRS}      # MINE were fired by this player and can hit
+enum {OURS, MINE, THEIRS}      # MINE count on this PC: my own, and on the host the AI crew's
 const MOST := 420
 const STREAK := 0.016          # how many seconds of flight a tracer smears over
 const BURNS := 0.55            # tracers from the bomber go dark after this many seconds, so old ones do not clutter the view
@@ -17,6 +17,7 @@ var _left := PackedFloat32Array()
 var _flown := PackedFloat32Array()
 var _kind := PackedByteArray()
 var _glows := PackedByteArray()
+var _by := PackedInt32Array()      # who fired it
 
 
 func _ready() -> void:
@@ -36,13 +37,14 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func fire(from: Vector3, speed: Vector3, kind: int, glows: bool, life := 1.25) -> void:
+func fire(from: Vector3, speed: Vector3, kind: int, glows: bool, life := 1.25, by := 0) -> void:
 	_at.append(from)
 	_speed.append(speed)
 	_left.append(life)
 	_flown.append(0.0)
 	_kind.append(kind)
 	_glows.append(1 if glows else 0)
+	_by.append(by)
 
 
 func count() -> int:
@@ -50,18 +52,18 @@ func count() -> int:
 
 
 func clear() -> void:
-	for list: Variant in [_at, _speed, _left, _flown, _kind, _glows]:
+	for list: Variant in [_at, _speed, _left, _flown, _kind, _glows, _by]:
 		list.clear()
 
 
-## stopped(from, to, kind) says whether a bullet hit something on the way.
+## stopped(from, to, kind, by) says whether a bullet hit something on the way.
 func step(delta: float, stopped: Callable) -> void:
 	var keep := 0
 	for i in _at.size():
 		var from := _at[i]
 		var to := from + _speed[i] * delta
 		_left[i] -= delta
-		if _left[i] <= 0.0 or stopped.call(from, to, _kind[i]):
+		if _left[i] <= 0.0 or stopped.call(from, to, _kind[i], _by[i]):
 			continue
 		_at[keep] = to
 		_speed[keep] = _speed[i]
@@ -69,8 +71,9 @@ func step(delta: float, stopped: Callable) -> void:
 		_flown[keep] = _flown[i] + _speed[i].length() * delta
 		_kind[keep] = _kind[i]
 		_glows[keep] = _glows[i]
+		_by[keep] = _by[i]
 		keep += 1
-	for list: Variant in [_at, _speed, _left, _flown, _kind, _glows]:
+	for list: Variant in [_at, _speed, _left, _flown, _kind, _glows, _by]:
 		list.resize(keep)
 
 

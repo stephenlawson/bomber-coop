@@ -121,6 +121,13 @@ func _init() -> void:
 		{"near": HATCH, "to": Vector3(0.0, NOSE_FLOOR + 0.03, -10.38), "face": 0.0, "label": "Climb down to the nose", "name": "Hatch to the nose"},
 		{"near": back, "to": Vector3(0.0, _crawlway(4.62) + 0.03, 4.62), "face": PI, "spot": Vector3(0.0, FLOOR + 0.60, 4.10), "label": "Crawl to the tail", "name": "Crawlway to the tail"},
 	]
+	crew_seats = ["pilot", "top", "bombardier", "tail", "ball", "left", "right", "navigator"]
+	var up := Vector3(0, 0.02, 0)
+	walkway = [
+		{"at": Vector3(0.0, NOSE_FLOOR, -10.74) + up}, {"at": Vector3(0.0, NOSE_FLOOR, -10.20) + up}, {"at": HATCH + up, "climb": true},
+		{"at": Vector3(0.0, DECK, RAMP_FRONT) + up}, {"at": Vector3(0.0, FLOOR, RAMP_BACK) + up}, {"at": back + up},
+		{"at": Vector3(0.0, _crawlway(4.62), 4.62) + up, "climb": true}, {"at": Vector3(0.0, _crawlway(9.6), 9.6) + up},
+	]
 	path = [
 		{"at": back, "use": true}, {"at": Vector3(0, 0, 9.6), "turn": true}, {"at": back}, {"at": HATCH, "use": true},
 		{"at": Vector3(0, 0, -10.8), "turn": true}, {"at": HATCH},

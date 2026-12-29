@@ -131,6 +131,8 @@ func pierce(from: Vector3, way: Vector3, harm: float) -> void:
 		var spine := _spine(game.crew[id])
 		var near := Geometry3D.get_closest_points_between_segments(from, to, spine[0], spine[1])
 		var off := near[0].distance_to(near[1])
+		if game.crew[id].ducked and randf() < 0.45:
+			continue          # curled up small, so it goes past
 		if off < least:
 			least = off
 			best = id

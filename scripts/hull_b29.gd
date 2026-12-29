@@ -102,6 +102,14 @@ func _init() -> void:
 		{"near": back, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, AFT_WALL - 0.30), "face": 0.0, "spot": Vector3(0.0, TUNNEL, AFT_WALL), "label": "Climb into the tunnel to the cockpit", "name": "Tunnel to the cockpit"},
 		{"near": tail_door, "to": Vector3(0.0, _crawlway(BACK_WALL + 0.45) + 0.02, BACK_WALL + 0.45), "face": PI, "spot": Vector3(0.0, AFT + 0.80, BACK_WALL), "label": "Crawl to the tail", "name": "Crawlway to the tail"},
 	]
+	crew_seats = ["pilot", "top", "bombardier", "tail", "left", "right", "engineer", "navigator"]
+	var up := Vector3(0, 0.02, 0)
+	walkway = [
+		{"at": Vector3(0.0, FLOOR + 0.03, -13.05)}, {"at": front}, {"at": Vector3(0.0, TUNNEL_FLOOR, FRONT_WALL + 0.30) + up, "climb": true},
+		{"at": Vector3(0.0, TUNNEL_FLOOR, AFT_WALL - 0.30) + up}, {"at": back, "climb": true}, {"at": Vector3(0.45, AFT, 1.15)},
+		{"at": Vector3(0.42, AFT, 2.2)}, {"at": tail_door}, {"at": Vector3(0.0, _crawlway(BACK_WALL + 0.45), BACK_WALL + 0.45) + up, "climb": true},
+		{"at": Vector3(0.0, _crawlway(13.0), 13.0) + up},
+	]
 	path = [
 		{"at": Vector3(0.0, FLOOR, -12.3)}, {"at": front, "use": true}, {"at": Vector3(0.0, TUNNEL, AFT_WALL + 0.9)},
 		{"at": Vector3(0.45, AFT, 1.15)}, {"at": Vector3(0.42, AFT, 2.2)}, {"at": tail_door, "use": true},

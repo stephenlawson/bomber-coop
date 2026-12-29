@@ -2,6 +2,7 @@ extends Node
 ## Presses real keys to check a person can walk to the seat, fly and get up.
 ##   godot --headless --path . -- --solo --keys [--plane=b17]
 ##   ... --keys=seats --plane=b17    walks to every gun in the B-17 and works it
+##   ... --ai --keys=crew             takes seats from the AI crew, at the seat and from the list
 ##   ... --keys=tracers --fighters=0 swings every gun while firing, and measures the tracers
 
 var game: Node
@@ -55,12 +56,53 @@ func _until(code: Key, done: Callable, limit: float) -> bool:
 	return done.call()
 
 
+## Taking over from the AI crew.
+func _swap_seats() -> void:
+	await _wait(0.5)
+	var me: CrewMember = game.me()
+	var pilot: int = game.pilot_id
+	var stations: Array = game.hull.stations.keys()
+	await _tap(KEY_6)
+	_check(not me.seated, "numbers do nothing while the list is closed")
+	await _tap(KEY_C)
+	_check(game._list_open and game._crew_table().contains("(AI)"), "C opens the crew list")
+	await _tap(KEY_1)
+	_check(me.station == "pilot" and game.pilot_id == 1 and not game._list_open, "1 takes the controls and closes it")
+	_check(not game.crew[pilot].seated, "the AI pilot gets up")
+	_hold(KEY_D, true)
+	await _wait(2.0)
+	_hold(KEY_D, false)
+	_check(game.flight.shown.bank > deg_to_rad(8.0), "and I fly, banked %.0f degrees" % rad_to_deg(game.flight.shown.bank))
+	await _tap(KEY_C)
+	var number := stations.find("tail")
+	var tail: int = game.seats["tail"]
+	await _tap((KEY_1 + number) as Key)
+	_check(me.station == "tail" and game.pilot_id == tail, "%d changes places with the tail gunner, who flies now" % (number + 1))
+	await _wait(6.0)
+	_check(absf(game.flight.shown.bank) < 0.1, "and brings the plane level, %.0f degrees" % rad_to_deg(game.flight.shown.bank))
+	await _tap(KEY_E)
+	_check(not me.seated, "E gets up")
+	var left: int = game.seats.get("left", 0)
+	me.climb_to(game.hull.stations.left.exit)
+	await _wait(0.4)
+	_look_at(me, game.hull.stations.left.get("spot", game.hull.stations.left.seat + Vector3(0, 0.8, 0)))
+	await _wait(0.1)
+	_check(str(game.choice(me).get("label", "")).begins_with("Take over as left"), "beside the left gunner it offers: %s" % game.choice(me).get("label", "nothing"))
+	await _tap(KEY_E)
+	_check(left < 0 and me.station == "left" and game.crew[left].station != "left", "E takes the gun from them")
+	print("KEYS ", "FAIL" if _bad else "PASS")
+	get_tree().quit(1 if _bad else 0)
+
+
 func _run() -> void:
 	if Args.text("keys") == "mission":
 		await _mission()
 		return
 	if Args.text("keys") == "seats":
 		await _all_the_guns()
+		return
+	if Args.text("keys") == "crew":
+		await _swap_seats()
 		return
 	if Args.text("keys") == "tracers":
 		await _tracers()

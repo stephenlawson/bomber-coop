@@ -45,7 +45,7 @@ var _fighters_seen: Dictionary = {}
 
 func _process(delta: float) -> void:
 	_time += delta
-	if game.crew.size() >= int(Args.number("expect", 1)):
+	if game.crew.keys().filter(func(id: int) -> bool: return id > 0).size() >= int(Args.number("expect", 1)):
 		_settled += delta
 	if _time > Args.number("duration", 20.0):
 		_write()

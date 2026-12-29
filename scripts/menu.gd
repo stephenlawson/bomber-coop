@@ -14,6 +14,8 @@ var _address := LineEdit.new()
 var _message := Label.new()
 var _kind := OptionButton.new()
 var _plane := OptionButton.new()
+var _ai := OptionButton.new()
+var _foes := OptionButton.new()
 var _buttons: Array[Button] = []
 
 
@@ -47,6 +49,17 @@ func _ready() -> void:
 	_plane.custom_minimum_size.y = 42
 	_plane.item_selected.connect(func(which: int) -> void: plane_picked.emit(PLANES[which]))
 	box.add_child(_plane)
+	for text: String in ["AI crew: green", "AI crew: trained", "AI crew: veteran", "No AI crew, players only"]:
+		_ai.add_item(text)
+	_ai.select(1)
+	_ai.custom_minimum_size.y = 42
+	_ai.tooltip_text = "The AI takes every seat without a player. Press E at a seat, or C anywhere, to take over from them."
+	box.add_child(_ai)
+	for text: String in ["Enemy fighters: few", "Enemy fighters: normal", "Enemy fighters: many"]:
+		_foes.add_item(text)
+	_foes.select(1)
+	_foes.custom_minimum_size.y = 42
+	box.add_child(_foes)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
@@ -55,7 +68,7 @@ func _ready() -> void:
 	box.add_child(_address)
 	box.add_child(_button("Join a flight", _join))
 	box.add_child(_gap(10))
-	box.add_child(_button("Fly alone", func() -> void: solo_pressed.emit(_player())))
+	box.add_child(_button("Fly without other players", func() -> void: solo_pressed.emit(_player())))
 	box.add_child(_button("Quit", func() -> void: get_tree().quit()))
 	_message.add_theme_color_override("font_color", Color(0.93, 0.70, 0.42))
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -73,6 +86,16 @@ func _join() -> void:
 ## Shows which plane is behind the menu. Friends who join get the host's.
 func show_plane(which: String) -> void:
 	_plane.select(PLANES.find(which))
+
+
+## 0 to 2, or -1 for none.
+func ai_skill() -> int:
+	return _ai.selected if _ai.selected < 3 else -1
+
+
+## How many fighters come, compared with normal.
+func fighters() -> float:
+	return [0.6, 1.0, 1.5][_foes.selected]
 
 
 func wants_mission() -> bool:

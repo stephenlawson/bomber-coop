@@ -7,7 +7,7 @@ extends Node
 const SEND_EVERY := 1.0 / 30.0
 const SEAT_REACH := 1.1
 const PASSAGE_REACH := 0.80
-const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E"
+const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E.   C lists the crew"
 
 var flight := Flight.new()
 var hull: Hull
@@ -17,9 +17,10 @@ var mission := Mission.new()
 var flak := Flak.new()
 var wounds := Wounds.new()
 var sight := BombSight.new()
+var ai := CrewAI.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
-var seats: Dictionary = {}      # station -> id
+var seats: Dictionary = {}      # station -> id, below zero for the AI crew
 var pilot_id := 0               # 0 means nobody, so the host's PC holds course
 var bot: Bot
 var camera_taken := false       # set by the screenshot test
@@ -31,6 +32,7 @@ var _papers := CanvasLayer.new()    # the chart and the typed sheets
 var _chart: Chart
 var _report: Report
 var _report_open := false
+var _list_open := Args.has("crew-list")         # the crew list, with who sits where
 var _wants_mission := false
 var _was_station := ""
 var _ground_before := FlightState.FLYING
@@ -46,7 +48,7 @@ func _ready() -> void:
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not.
-	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report"]:
+	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch"]:
 		if Args.has(test):
 			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
@@ -69,6 +71,11 @@ func _ready() -> void:
 	combat.game = self
 	combat.coming = Args.number("fighters", 1.0) > 0.0
 	add_child(combat)
+	ai.name = "CrewAI"
+	ai.game = self
+	add_child(ai)
+	ai.on = Args.has("ai") or not (_under_test() or Args.has("report") or Args.has("no-ai") or Args.has("watch"))
+	ai.skill = clampi(int(Args.number("ai", 1.0)), 0, 2) if Args.text("ai") != "" else 1
 	_camera.near = 0.05
 	_camera.far = 160000.0
 	_camera.fov = 74.0
@@ -76,7 +83,7 @@ func _ready() -> void:
 	flight.begin(_in_the_air())
 	# Tests start in the air unless they ask for the mission.
 	_wants_mission = Args.has("mission") or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
-		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report"))
+		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report") or Args.has("ai-watch"))
 
 	Net.started.connect(_on_started)
 	Net.failed.connect(_on_failed)
@@ -105,6 +112,10 @@ func _ready() -> void:
 		var watch: Node = load("res://tests/mission.gd").new()
 		watch.game = self
 		add_child(watch)
+	if Args.has("ai-watch"):
+		var ai_test: Node = load("res://tests/ai_crew.gd").new()
+		ai_test.game = self
+		add_child(ai_test)
 	if Args.has("battle"):
 		var battle: Node = load("res://tests/battle.gd").new()
 		battle.game = self
@@ -136,7 +147,7 @@ func _open_menu(message := "") -> void:
 	_menu.say(message)
 	_menu.host_pressed.connect(func(player: String) -> void:
 		_my_name = player
-		_wants_mission = _menu.wants_mission()
+		_read_menu()
 		Net.host())
 	_menu.plane_picked.connect(_use_plane)
 	_menu.show_plane(hull.title)
@@ -146,8 +157,15 @@ func _open_menu(message := "") -> void:
 		Net.join(address))
 	_menu.solo_pressed.connect(func(player: String) -> void:
 		_my_name = player
-		_wants_mission = _menu.wants_mission()
+		_read_menu()
 		_on_started())
+
+
+func _read_menu() -> void:
+	_wants_mission = _menu.wants_mission()
+	ai.on = _menu.ai_skill() >= 0
+	ai.skill = maxi(_menu.ai_skill(), 0)
+	combat.numbers = _menu.fighters()
 
 
 static func _in_the_air() -> FlightState:
@@ -165,6 +183,7 @@ func _on_started() -> void:
 		_board()
 		_apply_seats({}, 1)
 		_apply_roster(roster)
+		ai.begin()
 	else:
 		hello.rpc_id(1, _my_name)
 
@@ -224,6 +243,8 @@ func _on_ended(reason: String) -> void:
 	_chart = null
 	_report = null
 	_report_open = false
+	_list_open = false
+	ai.clear()
 	sight.set_open(false)
 	combat.reset()
 	mission.begin(false)
@@ -238,9 +259,11 @@ func _on_ended(reason: String) -> void:
 func _on_peer_left(id: int) -> void:
 	if not Net.is_host() or not roster.has(id):
 		return
+	var left: Variant = seats.find_key(id)
 	roster.erase(id)
 	roster_changed.rpc(roster)
 	_give_seat(id, "")
+	ai.rebalance(left if left != null else "")
 
 
 @rpc("any_peer", "reliable")
@@ -251,7 +274,8 @@ func hello(player: String) -> void:
 			return
 		roster[sender] = player.strip_edges().left(16)
 		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack())
-		roster_changed.rpc(roster))
+		roster_changed.rpc(roster)
+		ai.rebalance())
 
 
 @rpc("authority", "reliable")
@@ -279,7 +303,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 	roster = new_roster
 	for id: int in crew.keys():
 		if not roster.has(id):
-			if _hud:
+			if _hud and id > 0:
 				_hud.notice("Someone left the plane")
 			crew[id].queue_free()
 			crew.erase(id)
@@ -290,7 +314,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 			member.setup(id, roster[id], id == Net.my_id(), hull)
 			add_child(member)
 			crew[id] = member
-			if _hud and id != Net.my_id():
+			if _hud and id > 0 and id != Net.my_id():
 				_hud.notice("%s is aboard" % roster[id])
 	_refresh_seats()
 	wounds.show_all()
@@ -305,8 +329,45 @@ func ask_for_seat(station: String) -> void:
 	Net.receive(true, func() -> void:
 		if not Net.is_host() or not roster.has(sender) or wounds.down(sender):
 			return
-		if station == "" or (hull.stations.has(station) and (not seats.has(station) or wounds.down(seats[station]))):
+		if station == "" or can_take(station):
 			_give_seat(sender, station))
+
+
+## Seats are free for a player when nobody is in them, or only the AI, or somebody who passed out.
+func can_take(station: String) -> bool:
+	return hull.stations.has(station) and (not seats.has(station) or CrewAI.is_ai(seats[station]) or wounds.down(seats[station]))
+
+
+## Changes places with an AI crewmate at once, wherever they are. They get my old seat.
+@rpc("any_peer", "call_local", "reliable")
+func ask_to_trade(station: String) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if not Net.is_host() or not roster.has(sender) or wounds.down(sender) or not can_take(station):
+			return
+		var now := seats.duplicate()
+		var mine: Variant = seats.find_key(sender)
+		var other: int = seats.get(station, 0)
+		if mine == station:
+			return
+		if mine != null:
+			now.erase(mine)
+			if other < 0 and not wounds.down(other):
+				now[mine] = other
+		now[station] = sender
+		set_seats(now))
+
+
+## Something one of the crew says, for everyone to read.
+@rpc("authority", "call_local", "reliable")
+func crew_says(text: String) -> void:
+	var show_it := func() -> void:
+		if _hud:
+			_hud.notice(text)
+	if Net.is_host():
+		show_it.call()
+	else:
+		Net.receive(true, show_it)
 
 
 ## Taking the seat of someone who has passed out moves them to the floor.
@@ -317,10 +378,18 @@ func _give_seat(id: int, station: String) -> void:
 			now.erase(key)
 	if station != "":
 		now[station] = id
+	set_seats(now)
+
+
+func leave_seat(id: int) -> void:
+	_give_seat(id, "")
+
+
+func set_seats(now: Dictionary) -> void:
 	if now == seats:
 		return
-	# The number goes up only when someone else takes over the flying.
-	var changed: bool = now.get("pilot", 0) != pilot_id
+	# The number goes up only when another PC takes over the flying.
+	var changed := _flyer(now.get("pilot", 0)) != flying_id()
 	seats_changed.rpc(now, flight.epoch + (1 if changed else 0))
 
 
@@ -334,6 +403,9 @@ func seats_changed(taken: Dictionary, epoch: int) -> void:
 
 func _apply_seats(taken: Dictionary, epoch: int) -> void:
 	seats = taken
+	if pilot_id != seats.get("pilot", 0):
+		flight.stick = Vector2.ZERO
+		flight.throttle_change = 0.0
 	pilot_id = seats.get("pilot", 0)
 	if epoch != flight.epoch:
 		flight.set_control(flying_id() == Net.my_id(), epoch)
@@ -367,7 +439,12 @@ func _use_plane(which: String) -> void:
 
 ## Whose PC is moving the plane right now.
 func flying_id() -> int:
-	return pilot_id if pilot_id != 0 else 1
+	return _flyer(pilot_id)
+
+
+## The host's PC flies for an empty seat and for the AI.
+static func _flyer(pilot: int) -> int:
+	return pilot if pilot > 0 else 1
 
 
 # --- updates ---------------------------------------------------------------
@@ -390,6 +467,15 @@ func crew_update(data: PackedFloat32Array, sent_at: float) -> void:
 	Net.receive(false, func() -> void:
 		if crew.has(sender):
 			crew[sender].receive_update(data, sent_at))
+
+
+## Where the AI crew is, all in one message from the host.
+@rpc("authority", "unreliable")
+func ai_update(data: PackedFloat32Array, sent_at: float) -> void:
+	Net.receive(false, func() -> void:
+		for i in range(0, data.size() - CrewAI.FIELDS + 1, CrewAI.FIELDS):
+			if crew.has(int(data[i])):
+				crew[int(data[i])].receive_update(data.slice(i + 1, i + CrewAI.FIELDS), sent_at))
 
 
 func me() -> CrewMember:
@@ -523,9 +609,11 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
 		var name_: String = (place.label as String).capitalize()
 		if seats.has(station):
-			name_ += ": " + str(roster.get(seats[station], "taken"))
-		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < SEAT_REACH,
-			"label": "Take the controls" if station == "pilot" else "Sit as %s" % place.label if not place.get("stand", false) else "Take the %s's place" % place.label})
+			name_ += ": " + _who(seats[station])
+		var label: String = "Take the controls" if station == "pilot" else "Sit as %s" % place.label if not place.get("stand", false) else "Take the %s's place" % place.label
+		if seats.has(station) and CrewAI.is_ai(seats[station]):
+			label = "Take over as %s from %s" % [place.label, roster.get(seats[station], "the AI")]
+		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < SEAT_REACH, "label": label})
 	if not mine.crawling:
 		for passage in hull.passages:
 			var away := Vector2(at.x - passage.near.x, at.z - passage.near.z).length()
@@ -533,6 +621,31 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	for choice in out:
 		choice.off = _off_center(mine, choice.spot)
 	return out
+
+
+## A name, and whether it is one of the AI crew.
+func _who(id: int) -> String:
+	return str(roster.get(id, "someone")) + (" (AI)" if CrewAI.is_ai(id) else "")
+
+
+## Who is where, with the key that swaps you in.
+func _crew_table() -> String:
+	var out := "CREW\n"
+	var number := 0
+	for station: String in hull.stations:
+		number += 1
+		var who := "empty"
+		if seats.has(station):
+			who = "you" if seats[station] == Net.my_id() else _who(seats[station])
+			if wounds.down(seats[station]):
+				who += ", unconscious"
+			elif wounds.of(seats[station]).bleed > 0.0:
+				who += ", bleeding"
+		out += "%d   %s:  %s\n" % [number % 10, (hull.stations[station].label as String).capitalize(), who]
+	for id: int in crew:
+		if seats.find_key(id) == null and id != Net.my_id():
+			out += "     On their feet:  %s\n" % _who(id)
+	return out + "\nPress a number to change places.  C closes this"
 
 
 ## The one within reach that you look at most directly, or nothing.
@@ -598,7 +711,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mine := me()
 	if mine == null or bot:
 		return
-	if wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G]):
+	if wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C]):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
 		sight.move(event.screen_relative)
@@ -612,7 +725,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sight.open:
 		_drop()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if _list_open and event.physical_keycode >= KEY_0 and event.physical_keycode <= KEY_9:
+			var at: int = posmod(event.physical_keycode - KEY_1, 10)
+			if at < hull.stations.size():
+				_trade(hull.stations.keys()[at])
+			return
 		match event.physical_keycode:
+			KEY_C:
+				_list_open = not _list_open
 			KEY_E:
 				var what := choice(mine)
 				if mine.seated:
@@ -656,10 +776,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _under_test() -> bool:
-	for test: String in ["bot", "shots", "snap", "motion", "keys", "battle"]:
+	for test: String in ["bot", "shots", "snap", "motion", "keys", "battle", "ai-watch"]:
 		if Args.has(test):
 			return true
 	return false
+
+
+func _trade(station: String) -> void:
+	if seats.get(station, 0) == Net.my_id():
+		return
+	if can_take(station):
+		_list_open = false
+		ask_to_trade.rpc_id(1, station)
+	elif _hud:
+		_hud.notice("%s has that seat" % _who(seats[station]))
 
 
 func _drop() -> void:
@@ -738,6 +868,7 @@ func _update_hud(mine: CrewMember) -> void:
 	var chart_open := _chart != null and _chart.visible
 	_hud.corner("F fold the chart away\nE leave seat" if chart_open and not _report_open else "")
 	_hud.crew(wounds.crew_list())
+	_hud.table(_crew_table() if _list_open and not _report_open else "")
 	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
 		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
@@ -756,7 +887,7 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.prompt("Your guns cannot point there" if combat.blocked else "")
 	else:
 		var what := choice(mine)
-		if what.has("seat") and seats.has(what.seat):
+		if what.has("seat") and not can_take(what.seat):
 			_hud.prompt("%s is the %s" % [roster.get(seats[what.seat], "Someone"), hull.stations[what.seat].label])
 		else:
 			_hud.prompt("E   " + what.label if not what.is_empty() else "")

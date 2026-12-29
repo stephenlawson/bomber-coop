@@ -34,6 +34,7 @@ var falling: Array[Dictionary] = []
 var _scenery: Scenery
 var _bomb: PackedScene
 var _nudge := 0.0
+var nudged := INF              # seconds since the bombardier last steered
 var _nudge_left := 0.0
 var _busy := 0.0
 
@@ -85,6 +86,7 @@ func begin(mission: bool) -> void:
 	seconds = 0.0
 	touch = 0.0
 	_nudge = 0.0
+	nudged = INF
 	_busy = 0.0
 	for bomb in falling:
 		if bomb.node:
@@ -138,6 +140,7 @@ func changed(data: Array) -> void:
 
 func _physics_process(delta: float) -> void:
 	_nudge_left -= delta
+	nudged += delta
 	if not on or not game._aboard or not Net.is_host():
 		return
 	var s: FlightState = game.flight.shown
@@ -210,7 +213,9 @@ func _result(s: FlightState) -> Dictionary:
 	var at_home := Land.home_distance(s) < 5000.0
 	var flat := destroyed()
 	var hurt := 0
+	var harmed := 0.0            # one flattened building, or two half wrecked ones, count as 1
 	for h in harm:
+		harmed += h
 		if h > 0.0 and h < 0.99:
 			hurt += 1
 	var shot := 0
@@ -230,7 +235,7 @@ func _result(s: FlightState) -> Dictionary:
 	var bombing := "The target was not hit."
 	if flat >= 5:
 		bombing = "The engine works is out of action."
-	elif flat >= 2:
+	elif harmed >= 1.7:
 		bombing = "The engine works is badly damaged."
 	elif flat + hurt > 0:
 		bombing = "The engine works is damaged but still running."
@@ -251,7 +256,7 @@ func _result(s: FlightState) -> Dictionary:
 			["Crew", game.wounds.report()],
 		],
 		"verdict": bombing + " " + ending,
-		"won": not lost and at_home and flat >= 2,
+		"won": not lost and at_home and harmed >= 1.7,
 	}
 
 
@@ -264,6 +269,7 @@ func again(epoch: int) -> void:
 		game.flight.begin(start_state())
 		game.flight.epoch = epoch
 		game.mission_moved()
+		game.ai.restart()
 	if Net.is_host():
 		show.call()
 	else:
@@ -281,9 +287,14 @@ func _is_bombardier(id: int) -> bool:
 func ask_doors(open: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
-		if Net.is_host() and on and _is_bombardier(sender) and game.flight.shown.ground == FlightState.FLYING:
-			doors_open = open
-			_share())
+		if Net.is_host() and _is_bombardier(sender):
+			set_doors(open))
+
+
+func set_doors(open: bool) -> void:
+	if on and open != doors_open and (game.flight.shown.ground == FlightState.FLYING or not open):
+		doors_open = open
+		_share()
 
 
 ## Drops a stick of bombs from exactly where the bombardier saw the plane.
@@ -291,14 +302,19 @@ func ask_doors(open: bool) -> void:
 func ask_release(state: PackedFloat64Array) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
-		if not Net.is_host() or not on or not _is_bombardier(sender) or state.size() != FlightState.SIZE:
-			return
-		if bombs <= 0 or not doors_open or doors < 0.95 or _busy > 0.0:
-			return
-		var many := mini(stick, bombs)
-		_busy = many * EVERY + 0.3
-		bombs -= many
-		away.rpc(state, load_size - bombs - many, many, randi()))
+		if Net.is_host() and _is_bombardier(sender) and state.size() == FlightState.SIZE:
+			release(state))
+
+
+## Whether the bombs really went.
+func release(state: PackedFloat64Array) -> bool:
+	if not on or bombs <= 0 or not doors_open or doors < 0.95 or _busy > 0.0:
+		return false
+	var many := mini(stick, bombs)
+	_busy = many * EVERY + 0.3
+	bombs -= many
+	away.rpc(state, load_size - bombs - many, many, randi())
+	return true
 
 
 @rpc("authority", "call_local", "reliable")
@@ -342,7 +358,8 @@ static func impact(s: FlightState) -> PackedFloat64Array:
 func nudge(way: float) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(false, func() -> void:
-		if _is_bombardier(sender):
+		if _is_bombardier(sender) or sender == 1 and game.seats.get("bombardier", 0) < 0:      # the host speaks for the AI crew
+			nudged = 0.0 if way != 0.0 else nudged
 			_nudge = clampf(way, -1.0, 1.0)
 			_nudge_left = 0.4)
 
@@ -456,6 +473,7 @@ func briefing() -> Array:
 		"",
 		"Flak: Four batteries around the works. Weave on the way in, then hold steady to bomb.",
 		"First aid: Hold H beside a wounded crewmate.",
+		"Crew list: C shows who sits where, and lets you change places.",
 	]
 
 

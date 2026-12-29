@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in the B-29 or ten in the B-17. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in the B-29 or ten in the B-17. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ![The bomber](docs/images/outside.jpg)
 
@@ -40,7 +40,7 @@ You need [Godot 4.8](https://godotengine.org/download) (the standard version, no
 2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.
 3. One person picks **Host a flight**. The others type the host's address and pick **Join a flight**.
 
-To try it alone, double-click `play.cmd` twice, host in one window, and join `127.0.0.1` in the other.
+**Alone:** pick **Fly without other players**. The AI crew takes the other seats, see below.
 
 **Playing over the internet:** the easiest free way is [Tailscale](https://tailscale.com/). Everyone installs it, the host shares their PC, and friends join using the host's Tailscale address. Without it, the host must forward UDP port 24545 on their router. Windows may ask the host to allow Godot through the firewall.
 
@@ -55,13 +55,14 @@ To try it alone, double-click `play.cmd` twice, host in one window, and join `12
 | Space | | Wheel brakes |
 | H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
 | Tab | Show the briefing | Same |
+| C | Crew list: who sits where. Press a number to change places with them | Same |
 | E | Take the seat, or go through the doorway, that you look at. Names appear on everything close by, and the bright one with the E is the one you get | Leave the seat |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
 ## The first mission
 
-The host picks the mission or free flight on the start screen. It takes about 18 minutes, and one person can do it alone by changing seats, because the plane flies level when nobody holds the controls.
+The host picks the mission or free flight on the start screen. It takes about 18 minutes, alone or with friends.
 
 1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
@@ -98,7 +99,27 @@ The navigator gets a chart with the plane's real position and the heading to ste
 
 When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.
 
-In free flight, the first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
+In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets seven or eight at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
+
+## The AI crew
+
+![AI gunners at the side guns of the B-17](docs/images/ai_crew.jpg)
+
+Every seat without a player goes to an AI crewmate, alone and with friends. The host picks how good they are on the start screen, or turns them off.
+
+| Crew | Rounds that hit | Fighters they shoot down |
+|---|---|---|
+| Green | About 4% | A quarter |
+| Trained | About 7% | Half |
+| Veteran | About 11% | Three quarters |
+
+- **Taking a seat from them:** press E at the seat, or C and a number from anywhere. They look for another job. From the list, they get your old seat.
+- **Takeoff:** the AI pilot waits until every player has sat down, or 75 seconds at most.
+- **Gunners** need a moment to notice a fighter, swing after it, aim a little off, and guess how far to aim ahead.
+- **First aid:** the nearest one who can be spared goes to help whoever is hurt, you included. With nobody near, they bandage themselves.
+- **Empty posts:** when the pilot passes out, somebody moves them aside and flies. Other posts are filled by whoever has the least to do.
+- **Cover:** those without guns keep their heads down under fire, and are hit less often.
+- **When a friend joins,** one of them leaves. When a friend leaves, one takes the seat at once.
 
 ## Getting hurt
 
@@ -138,7 +159,7 @@ The host picks the plane on the start screen, and everyone who joins gets the sa
 | Question | Current answer |
 |---|---|
 | Engine | Godot 4.8 (free, MIT licensed). See [tech](docs/tech.md) |
-| Players | Aim for 4, playable with 2 to 6, AI fills empty seats |
+| Players | Aim for 4, playable with 2 to 6, AI fills empty seats (built) |
 | Networking | One player hosts, friends join. No paid servers |
 | Getting the game | Free download from this repo. Not planned for sale or Steam |
 | Tone | Serious (decided) |
