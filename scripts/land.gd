@@ -105,6 +105,94 @@ const WORKS := [
 const BATTERIES := [Vector2(-760.0, -560.0), Vector2(720.0, -640.0), Vector2(-900.0, 370.0), Vector2(860.0, 430.0)]
 
 
+## Buildings at home that stop a bullet. The hangars: middle x and z, how far turned.
+const HANGARS := [[536.0, -162.0, PI * 0.5], [536.0, -92.0, PI * 0.5], [392.0, -222.0, PI]]
+const TOWER := [299.0, -122.0, 5.0, 5.0, 10.0]                        # middle x and z, width, length, height
+const TALLEST := 24.0
+
+enum {EARTH = 10, SAND, BUILDING}
+const BEACH := 32.0
+
+
+## Where something that flies from a to b first meets the map: at, what (EARTH,
+## SAND, WATER, BUILDING or a kind of pavement) and out, away from the surface.
+## built: whether the buildings are there, which they are only on a mission.
+static func first_hit(a: Vector3, b: Vector3, built := true) -> Dictionary:
+	var out := {}
+	var least := INF
+	if b.y <= 0.0 and a.y > b.y:
+		var at := a.lerp(b, clampf(a.y / (a.y - b.y), 0.0, 1.0))
+		at.y = 0.0
+		out = {"at": at, "out": Vector3.UP}
+		least = a.distance_to(at)
+	var by_target := Vector2(a.x, a.z).distance_to(TARGET) < 1600.0
+	if built and (by_target or Vector2(a.x, a.z).length() < 1600.0):
+		for w: Array in (WORKS if by_target else [TOWER]):
+			var box := AABB(Vector3(TARGET.x + w[0] - w[2] * 0.5, 0.0, TARGET.y + w[1] - w[4] * 0.5), Vector3(w[2], w[3], w[4])) if by_target \
+				else AABB(Vector3(w[0] - w[2] * 0.5, 0.0, w[1] - w[3] * 0.5), Vector3(w[2], w[4], w[3]))
+			if box.has_point(a):
+				continue
+			var met: Variant = box.intersects_segment(a, b)
+			if met != null and a.distance_to(met) < least:
+				var at: Vector3 = met
+				least = a.distance_to(at)
+				var off := (at - box.get_center()) / (box.size * 0.5)
+				var way := Vector3.UP
+				if absf(off.y) < maxf(absf(off.x), absf(off.z)) - 0.0005:
+					way = Vector3(signf(off.x), 0, 0) if absf(off.x) > absf(off.z) else Vector3(0, 0, signf(off.z))
+				out = {"at": at, "out": way, "what": BUILDING}
+		if not by_target:
+			for h: Array in HANGARS:
+				var turn := Basis(Vector3.UP, h[2])
+				var middle := Vector3(h[0], 0.0, h[1])
+				var met := _hangar_hit((a - middle) * turn, (b - middle) * turn)
+				if not met.is_empty() and a.distance_to(turn * met.at + middle) < least:
+					out = {"at": turn * met.at + middle, "out": turn * met.out, "what": BUILDING}
+					least = a.distance_to(out.at)
+	if not out.is_empty() and not out.has("what"):
+		out.what = _surface(out.at.x, out.at.z)
+	return out
+
+
+## A hangar has a round roof, and in front an open door that bullets fly through.
+static func _hangar_hit(a: Vector3, b: Vector3) -> Dictionary:
+	const HALF := Vector2(29.8, 22.5)
+	if AABB(Vector3(-HALF.x, 0.0, -HALF.y), Vector3(HALF.x * 2.0, 13.7, HALF.y * 2.0)).intersects_segment(a, b) == null:
+		return {}
+	var within := func(p: Vector3) -> bool:
+		return absf(p.x) < HALF.x and absf(p.z) < HALF.y and p.y < 13.6 - 4.2 * (p.x / 30.0) ** 2
+	if within.call(a):
+		return {}
+	var steps := ceili(a.distance_to(b) / 0.6)
+	for i in range(1, steps + 1):
+		var p := a.lerp(b, float(i) / steps)
+		if not within.call(p):
+			continue
+		var before := a.lerp(b, float(i - 1) / steps)
+		if before.z <= -HALF.y and absf(p.x) < 18.0 and p.y < 8.4:
+			return {}
+		if absf(before.z) >= HALF.y:
+			return {"at": before, "out": Vector3(0, 0, signf(p.z))}
+		if absf(before.x) >= HALF.x:
+			return {"at": before, "out": Vector3(signf(p.x), 0, 0)}
+		return {"at": before, "out": Vector3(p.x * 0.0093, 1.0, 0.0).normalized()}
+	return {}
+
+
+static func _surface(x: float, z: float) -> int:
+	if on_runway(x, z):
+		return ASPHALT
+	for s: Array in strips():
+		if s[4] <= CONCRETE and absf(x - s[0]) < s[2] and absf(z - s[1]) < s[3]:
+			return s[4]
+	if not is_land(x, z):
+		return WATER
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		if not is_land(x + way.x * BEACH, z + way.y * BEACH):
+			return SAND
+	return EARTH
+
+
 static func home_distance(s: FlightState) -> float:
 	return sqrt(s.x * s.x + s.z * s.z)
 

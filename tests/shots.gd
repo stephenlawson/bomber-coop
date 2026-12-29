@@ -316,7 +316,34 @@ func _bleed() -> void:
 		await get_tree().create_timer(1.0).timeout
 
 
+## --strafe="x,z,altitude,right,ahead,spread": the plane hangs still over this spot and
+## a gun fires at the ground that far to the right and ahead of it.
+var _strafe_wait := 0.0
+
+
+func _strafe(delta: float) -> void:
+	var n := Args.text("strafe").split_floats(",")
+	game.flight.set_physics_process(false)
+	for s: FlightState in [game.flight._current, game.flight._previous, game.flight.shown]:
+		s.x = n[0]
+		s.z = n[1]
+		s.altitude = n[2]
+		s.heading = 0.0
+		s.pitch = 0.0
+		s.bank = 0.0
+		s.speed = 0.0
+		s.sink = 0.0
+		s.ground = FlightState.FLYING
+	_strafe_wait -= delta
+	while _strafe_wait < 0.0:
+		_strafe_wait += 0.045
+		var goal := Vector3(n[3] + randfn(0.0, n[5]), -n[2], -n[4] + randfn(0.0, n[5] * 2.5))
+		game.combat._shots.fire(goal.normalized() * 6.0, goal.normalized() * 880.0, Shots.OURS, randf() < 0.4, 2.0)
+
+
 func _process(_delta: float) -> void:
+	if Args.has("strafe"):
+		_strafe(_delta)
 	if Args.has("from"):
 		var at := Args.text("from").split_floats(",")
 		game.camera_taken = true

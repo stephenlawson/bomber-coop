@@ -10,6 +10,7 @@ const SEND_EVERY := 1.0 / 30.0
 const GUN_SPEED := 880.0             # meters per second
 const TURRET_EVERY := 0.045          # two barrels taking turns
 const FIGHTER_EVERY := 0.055
+const GUN_REACH := 1.9               # and at most when it is only on its way to the ground
 const GUN_RANGE := 1.25              # seconds a bullet stays dangerous
 const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this close to the middle
 const MOST_LEAD := deg_to_rad(1.2)   # how much a gun held by hand may shoot aside of its own barrel
@@ -47,6 +48,8 @@ var blocked := false                 # my trigger is down but no gun can fire th
 
 var _shots := Shots.new()
 var _smoke := Smoke.new()
+var _ground := GroundHits.new()
+var _bounced: Array[Array] = []      # rounds that glanced off something hard: from, speed
 var _wait := 20.0
 var _count := 0
 var _buffer := SnapshotBuffer.new()
@@ -77,6 +80,7 @@ var _was_dead := [false, false, false, false]
 func _ready() -> void:
 	game.outside.add_child(_shots)
 	game.outside.add_child(_smoke)
+	game.outside.add_child(_ground)
 	# For tests: left wing, right wing, tail, fuel left and right, leaks left and right.
 	if Args.has("damaged"):
 		damage.unpack(PackedFloat32Array(Array(Args.text("damaged").split_floats(","))))
@@ -90,6 +94,7 @@ func reset() -> void:
 	fighters.clear()
 	_shots.clear()
 	_smoke.clear()
+	_ground.clear()
 	_buffer.clear()
 	engines.fill(1.0)
 	damage.reset()
@@ -483,6 +488,10 @@ func update(delta: float) -> void:
 	_fire_turrets(shooting, delta)
 	_fire_fighters(delta)
 	_shots.step(delta, _stopped)
+	for round_: Array in _bounced:
+		_shots.fire(round_[0], round_[1], Shots.OURS, true, 0.55)
+	_bounced.clear()
+	_ground.step(delta, game.flight.shown)
 	_claim_timer -= delta
 	if _claim_timer <= 0.0 and not _claims.is_empty():
 		_claim_timer = 0.08
@@ -667,6 +676,9 @@ func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 						shoot_self.rpc_id(1, struck.part, struck.at)
 					elif shooting[turret] != 0:
 						_shot_self(shooting[turret], struck.part, struck.at)
+			if lasts == GUN_RANGE and way.y < 0.0:
+				# Long enough to reach the ground, so that you see where they land.
+				lasts = maxf(lasts, minf(-game.flight.shown.altitude / (way.y * GUN_SPEED) + 0.05, GUN_REACH))
 			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] != 0 else Shots.OURS, single or _bursts.get(turret, 0) % 2 == 0, lasts, shooting[turret])
 			_count_round(shooting[turret], 0)
 			_bursts[turret] = _bursts.get(turret, 0) + 1
@@ -737,7 +749,7 @@ func _fire_fighters(delta: float) -> void:
 func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 	if kind == Shots.THEIRS:
 		if to.length_squared() > 1200.0 and from.length_squared() > 1200.0:
-			return false
+			return _hits_ground(from, to, kind)
 		var back := _plane.inverse()
 		var a := back * from
 		var b := back * to
@@ -752,7 +764,7 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 					if box.part == "body" and randf() * _still_here() < WOUNDING:
 						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))
 				return true
-		return false
+		return _hits_ground(from, to, kind)
 	for number: int in fighters:
 		var f: Fighter = fighters[number]
 		if f.visible and f.is_hit(from, to):
@@ -768,7 +780,17 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 				f.strike_shown = Net.frame_time
 				_show_strike(f, f.shown_at + (to - f.shown_at).limit_length(1.5))
 			return true
-	return false
+	return _hits_ground(from, to, kind)
+
+
+func _hits_ground(from: Vector3, to: Vector3, kind: int) -> bool:
+	var s: FlightState = game.flight.shown
+	var on := _ground.strike(s, from, to, kind == Shots.SIDEARM, game.mission.on)
+	if on == Vector3.INF:
+		return false
+	if on != Vector3.ZERO and _ground.multimesh:
+		_bounced.append([Vector3(_ground.last.x - s.x, _ground.last.up - s.altitude + 0.05, _ground.last.z - s.z), on.normalized() * randf_range(180.0, 420.0)])
+	return true
 
 
 # --- smoke and holes -------------------------------------------------------

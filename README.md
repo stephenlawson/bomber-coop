@@ -116,6 +116,10 @@ The real B-29 shared its turrets out much like this. When two gunners could use 
 
 **Finding fighters:** a frame marks each one in view, and an arrow points to the others, with the distance. Red ones are attacking. M, or the start screen, turns the marks off for a harder game. It only changes your own screen.
 
+**Rounds that miss come down somewhere.** Low over the ground you see them hit: earth from grass, dust and sparks from the runway, splashes from the sea, and now and then one glances off.
+
+![Rounds hitting a hangar at the home airfield](docs/images/impacts.jpg)
+
 In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
 
 ## Damage and fuel
@@ -196,7 +200,7 @@ Everybody carries a Colt M1911 with 7 rounds in it and two spare magazines, 21 r
 | 1 | Draw it, or put it away |
 | Left click | Fire, one round for each click |
 | Right click | Aim |
-| R | Put in a full magazine. What is left in the old one is kept |
+| R | Put in a full magazine with your left hand. What is left in the old one is kept |
 
 - **It needs your hands,** so not at a gun, with an extinguisher, or while treating somebody. The pilot, navigator and engineer can draw it in their seats.
 - **Crewmates:** two or three rounds knock somebody out, and one in the head kills. Everyone is told who did it.

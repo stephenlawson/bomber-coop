@@ -71,6 +71,8 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - **Each gunner's own PC decides what they hit**, and tells the host. What you see is what counts, even with lag.
 - The turrets aim ahead of a fighter for you once it is near the middle of the sight. The real B-29 had a computer that did this. Guns aimed by eye (`by_eye` in `scripts/hull.gd`) only get a nudge of up to 1.2 degrees, so the tracers always leave where the barrel points.
 - The first round of every burst is a tracer. Ours go dark after 0.55 seconds, so old ones don't hang about while you swing the gun. `--keys=tracers` measures all of this.
+- Bullets that reach the ground, the sea or a building are found by `Land.first_hit`, on the same map the ground is drawn from. `scripts/ground_hits.gd` shows what they kick up, depending on what they hit. Each PC does that for the rounds it sees, so nothing about it is sent. A round from the bomber flies up to 1.9 seconds when it is on its way down. `--keys=impacts --mission` tests it, and `--strafe` in `tests/shots.gd` takes pictures of it.
+- `hull.grips(station)` says where the grips of a gun or sight are. `grasp` in `scripts/crew_avatar.gd` puts the hands there and bends the arms to fit. `--keys=hands` (needs a window) checks every seat over the whole range of its gun.
 - The B-29's sights (`scripts/sighting_station.gd`) follow photographs of the real pedestal sight: the base stays put, the yoke turns, the sight tilts, and the gunner's head moves round behind it. The ring of dots closes round the fighter's wings.
 - E picks the seat or passage you look at most directly, out of those within reach (`choices` in `scripts/game.gd`).
 - Wear on the wings and tail, fuel and leaks are in `scripts/damage.gd`. The host works them out and sends them with every battle update. How hard each hit is stands at the top of `scripts/combat.gd`, and what torn wings do to the handling is in `FlightModel.step`.
@@ -189,9 +191,9 @@ Below zero, health still falls while somebody bleeds, and at -40 they are dead (
 `scripts/sidearm.gd` has the rules, `scripts/pistol.gd` the moving parts.
 
 - The shooter's PC follows the round: a person first, then the skin, then our own wings and engines (`own_hit`), and otherwise on as a slow bullet that can graze a fighter. It reports all of that in one message. The host checks where the shooter stands and that nobody fires more than 21 rounds, does the harm and tells everyone.
-- `tools/prepare_pistol.py` splits the model into frame, slide, hammer, trigger and magazine. It also bends the airman's open right hand round the grip, joint by joint. There are two: `colt_hand` for the airmen, and `colt_arm` with a bent wrist and a sleeve for the player's own view.
+- `tools/prepare_pistol.py` splits the model into frame, slide, hammer, trigger and magazine. It also bends the airman's open right hand round the grip, joint by joint. There are two: `colt_hand` for the airmen, and `colt_arm` with a bent wrist and a sleeve for the player's own view. The left hand that brings the new magazine (`colt_left`) and the closed hands on the guns (`grip_…`) come from there too.
 - `--keys=pistol` tests it on either plane, and `python tests/net_test.py pistol` between four PCs, one of which joins late.
-- `--snap=file.jpg --at=5 --pistol [--zoom]` takes a picture of it. `--pistol=fire`, `reload` or `empty` does that first.
+- `--snap=file.jpg --at=5 --pistol [--zoom]` takes a picture of it. `--pistol=fire`, `reload` or `empty` does that first, and `--reload-at=0.5` holds the reload halfway.
 
 ## Fires
 
