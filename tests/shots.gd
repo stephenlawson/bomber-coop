@@ -4,6 +4,8 @@ extends Node
 ##   --look="x,y,z,yaw,pitch,fov x,y,..."   views from anywhere, in meters and
 ##                             degrees (yaw 0 looks forward, 90 left), saved as look0, look1...
 ##   --place=x,z,height,heading,pitch,gear   holds the plane there; height 0 is on its wheels
+##   --guns=turn,tilt          points every B-29 turret that way, in degrees from its rest,
+##                             as far as its keep-out limits allow
 ##   --snap=file.jpg --at=12   what this player sees after 12 seconds
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
 
@@ -154,6 +156,25 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+func _process(_delta: float) -> void:
+	if not Args.has("guns") or not game.hull is HullB29:
+		return
+	var hull: HullB29 = game.hull
+	var n := Args.text("guns").split_floats(",")
+	for key: String in ["upper_front", "lower_front", "upper_back", "lower_back", "tail"]:
+		var turret: Dictionary = hull.turrets[key]
+		var turn: float = deg_to_rad(n[0]) * (0.4 if key == "tail" else 1.0)
+		var tilt := deg_to_rad(n[1])
+		if key == "tail":
+			tilt = clampf(tilt, -turret.tilts, turret.tilts)
+		elif turret.up:
+			tilt = maxf(tilt, hull.clearance(key, turret.rest + turn))
+		else:
+			tilt = -maxf(tilt, hull.clearance(key, turret.rest + turn))
+		hull._pivots[key].base.rotation.y = turret.rest + turn
+		hull._pivots[key].guns.rotation.x = tilt
 
 
 ## Keeps the plane at the place asked for.

@@ -147,8 +147,9 @@ def outside(folder, shapes):
             continue
         if 13.6 < p.low[2] and 0.70 < p.low[1] and p.high[1] < 1.1:      # the tail gunner's painted windows
             continue
-        if p.low[2] > 14.7 and 0.4 < p.low[1] and p.high[1] < 0.70:     # the gun housing, out of his view
-            p.__init__(p.material, [((a[0], a[1] - 0.09, a[2]), b, c) for a, b, c in p.corners])
+        if p.low[2] > 14.3 and 0.3 < p.low[1] and p.high[1] < 0.70 and abs(x) < 0.13:
+            left_out["tail guns and their housing"] += 1      # built in the game, where they move
+            continue
         why = drop(p, hubs)
         if why == "landing gear" and gear(p):
             name = gear(p)
@@ -163,11 +164,11 @@ def outside(folder, shapes):
         name = "b29_parts"
         for turret, (ty, tz) in TURRETS.items():
             if math.hypot(x, z - tz) < (1.75 if p.size[2] > 0.9 and p.size[0] < 0.1 else 0.72) and abs(y - ty) < 0.5 and abs(x) < 0.8:
-                name = "gun" if p.size[0] < 0.2 else f"turret_{turret}_dome"
+                name = "gun" if p.size[0] < 0.2 else "dome"
             elif math.hypot(x, z - tz) < 2.2 and abs(y - ty) < 0.5 and abs(x) < 0.4 and p.size[0] < 0.12 and p.size[2] > 0.3:
                 name = "gun"
-        if name == "gun" or z > 14.2 and abs(y - 0.58) < 0.04 and abs(x) < 0.13 and p.size[0] < 0.1:
-            left_out["plain gun barrels"] += 1      # the game has better ones, which move
+        if name in ("gun", "dome"):
+            left_out["turrets"] += 1      # hull_b29.gd builds better ones, which move
             continue
         add(shapes, name, lift(p.triangles()) if name == "b29_parts" else p.triangles())
     print("left out:", dict(left_out))
@@ -507,7 +508,7 @@ def main():
         table.append({"y": round(tail_center(z), 4), "r": radius, "glass": flags})
     (MODELS / "b29_shape.json").write_text(json.dumps({"first": FIRST, "step": STEP, "engines": hubs, "tail_windows": outlines, "rows": table}, separators=(",", ":")))
     shapes = {n: weld(s) for n, s in shapes.items()}
-    write_glb(MODELS / "b29.glb", {n: s for n, s in shapes.items() if n.startswith(("b29_", "turret_", "gear_")) and n != "b29_glass"})
+    write_glb(MODELS / "b29.glb", {n: s for n, s in shapes.items() if n.startswith(("b29_", "gear_")) and n != "b29_glass"})
     write_glb(MODELS / "b29_cockpit.glb", {n: s for n, s in shapes.items() if n.startswith("cockpit_") or n == "b29_glass"})
     for n, s in shapes.items():
         lo, hi = ([round(f(p[k] for p in s.points), 2) for k in range(3)] for f in (min, max))
