@@ -57,6 +57,7 @@ You need [Godot 4.8](https://godotengine.org/download) (the standard version, no
 | Tab | Show the briefing | Same |
 | C | Crew list: who sits where. Press a number to change places with them | Same |
 | E | Take the seat, or go through the doorway, that you look at. Names appear on everything close by, and the bright one with the E is the one you get | Leave the seat |
+| M | Mark the fighters on your screen, or stop marking them | Same |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
@@ -66,7 +67,7 @@ The host picks the mission or free flight on the start screen. It takes about 18
 
 1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
-3. **Get through the flak.** Four batteries open fire about 4 miles out. They aim at where you will be, so weave and change height to throw them off. Bursts close by tear holes and damage engines.
+3. **Get through the flak.** Four batteries open fire about 4 miles out. They aim at where you will be, so weave and change height to throw them off. Bursts close by tear up the wings and tail, hole the tanks and stop engines.
 4. **Bomb it.** Fly steady from about 2 miles out. The bombardier opens the doors, takes the sight and lines up the plane.
 5. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph, then hold Space.
 
@@ -98,9 +99,31 @@ The navigator gets a chart with the plane's real position and the heading to ste
 | Left and right gunner | The gun at the window, and the rear belly turret | Front belly turret, and the tail guns if nobody sits there |
 | Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin | |
 
-The real B-29 shared its turrets out much like this. When two gunners could use the same one, it goes to whoever is shooting, and the line at the bottom left says which ones are yours. Turrets stop before they point at your own plane. **The B-17's side guns do not:** nothing but your own care keeps them off your wings, engines and tail, and a few seconds of fire can cost you an engine. An engineer in their seat slowly nurses the worst engine back to health.
+The real B-29 shared its turrets out much like this. When two gunners could use the same one, it goes to whoever is shooting, and the line at the bottom left says which ones are yours. Turrets stop before they point at your own plane. **The B-17's side guns do not:** nothing but your own care keeps them off your wings, engines and tail, and a few seconds of fire can cost you an engine.
 
-In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets seven or eight at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
+**Finding fighters:** a frame marks each one in view, and an arrow points to the others, with the distance. Red ones are attacking. M, or the start screen, turns the marks off for a harder game. It only changes your own screen.
+
+In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
+
+## Damage and fuel
+
+![Fuel streaming from a holed wing](docs/images/leak.jpg)
+
+Damage adds up over the whole mission, and nothing on the wings or tail gets repaired in the air.
+
+| Hit | What it does |
+|---|---|
+| Engine | Loses power, then stops for good. Any of them can stop |
+| Wing | That side drops, the plane answers slower, flies slower and stalls sooner |
+| Tail | The nose gets heavy and answers slower |
+| Fuel tank, in each wing | Leaks. Small holes seal themselves, big ones do not |
+
+- **The pilot's bottom line** shows engines, wings, tail and fuel. So does the engineer's, or the top gunner's in the B-17.
+- **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
+- **Fuel:** a whole mission uses a little more than half. When one tank is dry, all engines drink from the other. When both are dry, they stop.
+- **How hard it is:** in tests with a trained AI crew and normal fighters, all ten planes came home, half of them with an engine gone. With many fighters, half of the missions failed.
+
+In free flight there is no fuel to watch, and two engines always keep running.
 
 ## The AI crew
 

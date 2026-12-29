@@ -55,12 +55,12 @@ Each step has a test. If it fails, fix it or rethink before moving on.
 **Step 2. Prove the fun.** Art can improve alongside, but this does not wait for it. Pilot, navigator and bombardier only. No enemies. Find a target in cloud and hit it, using split information.
 *Pass: it is tense, people are really talking to each other, and they ask for another go.*
 
-**First mission built (28 December 2026), not yet played by a real crew.** Take off, find an engine works 21 miles away, bomb it, fly home, land, read the report. Only the navigator sees the plane's position, and only the bombardier can steer from the sight. Test pilots without a human finish it in about 17 minutes. Left out on purpose: wind, flaps and fuel. The target is in clear air under the clouds, so finding it is still easier than this step asks for.
+**First mission built (28 December 2026), not yet played by a real crew.** Take off, find an engine works 21 miles away, bomb it, fly home, land, read the report. Only the navigator sees the plane's position, and only the bombardier can steer from the sight. Test pilots without a human finish it in about 17 minutes. Left out on purpose: wind and flaps. The target is in clear air under the clouds, so finding it is still easier than this step asks for.
 
 **Step 3. Add danger.** Guns, simple fighters, flak, damage with a location, engineer role.
 *Pass: a 30-minute mission where nobody was bored for more than a minute or two.*
 
-**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, engine damage and smoke, and an engineer who slowly restores engines. Crew can be wounded, treated by each other and pass out. Missing: fires on board, and losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
+**Partly built (28 December 2026), ahead of step 2.** Guns, Zeros that attack in waves, flak over the target, damage to engines, wings, tail and fuel tanks that adds up, and an engineer who slows it down. A plane can now be lost to it. Crew can be wounded, treated by each other and pass out. Missing: fires on board, and losing the bomber (two engines always survive). How hard the fights and the flak are was tuned with bots only, so expect to change it after playing with people.
 
 **Step 4. Fill the seats.** AI crew, seat swapping, rejoining.
 *Pass: two people can finish a mission.*

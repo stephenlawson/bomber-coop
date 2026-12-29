@@ -9,6 +9,8 @@ const SEAT_REACH := 1.1
 const PASSAGE_REACH := 0.80
 const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E.   C lists the crew"
 
+const SETTINGS := "user://settings.cfg"
+
 var flight := Flight.new()
 var hull: Hull
 var outside := OutsideWorld.new()
@@ -25,6 +27,7 @@ var pilot_id := 0               # 0 means nobody, so the host's PC holds course
 var bot: Bot
 var camera_taken := false       # set by the screenshot test
 
+var marks_fighters := true           # frames and arrows that show where they are
 var _camera := Camera3D.new()
 var _menu: Menu
 var _hud: Hud
@@ -45,6 +48,7 @@ var _aboard := false
 
 func _ready() -> void:
 	GunSound.prepare()
+	_load_settings()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not.
@@ -150,6 +154,10 @@ func _open_menu(message := "") -> void:
 		_read_menu()
 		Net.host())
 	_menu.plane_picked.connect(_use_plane)
+	_menu.show_marks(marks_fighters)
+	_menu.marks_picked.connect(func(yes: bool) -> void:
+		marks_fighters = yes
+		_keep_settings())
 	_menu.show_plane(hull.title)
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
@@ -527,11 +535,11 @@ func _process(delta: float) -> void:
 		member.update_shown(delta)
 	combat.update(delta)
 	wounds.update(delta)
-	flight.engines = combat.engines
-	flight.torn = Vector3(combat.torn[0], combat.torn[1], combat.torn[2])
+	flight.engines = combat.running()
+	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
 	_check_ground()
 	if _sound:
-		_sound.follow(flight.shown, combat.engines)
+		_sound.follow(flight.shown, combat.running())
 	var mine := me()
 	if camera_taken:
 		combat.draw_from(_camera.position)
@@ -765,6 +773,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						_hud.notice(HOW_TO_MOVE)
 				elif mission.on and mission.step == Mission.OVER and Net.is_host():
 					mission.again.rpc(flight.epoch + 1)
+			KEY_M:
+				marks_fighters = not marks_fighters
+				_hud.notice("Fighters are marked" if marks_fighters else "Fighters are not marked. Keep your eyes open")
+				_keep_settings()
 			KEY_F2:
 				if Net.is_host():
 					combat.coming = not combat.coming
@@ -776,6 +788,22 @@ func _unhandled_input(event: InputEvent) -> void:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				else:
 					get_tree().quit()
+
+
+## What a player likes to keep from one evening to the next.
+func _keep_settings() -> void:
+	if not _under_test():
+		var file := ConfigFile.new()
+		file.set_value("view", "marks_fighters", marks_fighters)
+		file.save(SETTINGS)
+
+
+func _load_settings() -> void:
+	var file := ConfigFile.new()
+	if not _under_test() and file.load(SETTINGS) == OK:
+		marks_fighters = file.get_value("view", "marks_fighters", true) == true
+	if Args.has("no-marks"):
+		marks_fighters = false
 
 
 func _under_test() -> bool:
@@ -877,6 +905,7 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
 		_hud.status("")
 		_hud.marks([])
+		_hud.foes([])
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
@@ -895,6 +924,7 @@ func _update_hud(mine: CrewMember) -> void:
 		else:
 			_hud.prompt("E   " + what.label if not what.is_empty() else "")
 	_hud.marks(_marks(mine))
+	_hud.foes(_foe_marks(mine))
 	if mine.station == "pilot":
 		var wheels := ""
 		var keys := "W/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat"
@@ -916,13 +946,13 @@ func _update_hud(mine: CrewMember) -> void:
 			if mine.station == "bombardier" and mission.on:
 				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
 			if mends:
-				help = "Left click fire   Right click look closer   Damaged engines mend while you hold your fire   E leave seat"
+				help = "Left click fire   Right click look closer   Damaged engines and leaks mend while you hold your fire   E leave seat"
 			if (hull.stations[mine.station].turrets as Array).size() > 1:
 				help = help.replace("Right click", "Q pick a turret   Right click")
 		elif mine.station == "navigator":
 			help = "F fold the chart away or open it   E leave seat"
 		elif mends:
-			help = "Your work brings damaged engines back   E leave seat"
+			help = "Your work mends damaged engines and leaking tanks   E leave seat"
 		var report := _engine_report() if mends else ""
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
@@ -941,10 +971,43 @@ func _engine_report() -> String:
 		if combat.engines[i] < 0.995:
 			var how := "out" if combat.engines[i] <= 0.0 else "%d%%" % ceili(combat.engines[i] * 100.0)
 			out += "    engine %d %s" % [combat.engine_number(i), how]
-	for i in 3:
-		if combat.torn[i] > 0.0:
-			out += "    %s %d%%" % [Combat.SURFACES[i], roundi(100.0 - combat.torn[i] * 100.0)]
-	return out
+	return out + combat.damage.gauges(mission.on)
+
+
+## Where the fighters are: a frame around those in view, an arrow towards the rest.
+## Each is [place on the screen, half its width there, way the arrow points, meters,
+## attacking, how many].
+func _foe_marks(mine: CrewMember) -> Array:
+	var out := []
+	if not marks_fighters or not mine.seated or sight.open or wounds.down(mine.id):
+		return out
+	var size := get_viewport().get_visible_rect().size
+	var middle := size * 0.5
+	var ring := size * Vector2(0.36, 0.34)
+	var all: Array = combat.fighters.values().filter(func(f: Fighter) -> bool: return not f.phase in [Fighter.LEAVE, Fighter.DOWN] and f.visible)
+	all.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.shown_at.length_squared() < b.shown_at.length_squared())
+	var arrows: Array[Array] = []
+	for f: Fighter in all:
+		var away := f.shown_at.length()
+		if away > 3000.0:
+			break
+		var attacks := f.phase == Fighter.RUN
+		var seen := _camera.global_transform.affine_inverse() * f.global_position
+		if seen.z < -1.0:
+			var spot := _camera.unproject_position(f.global_position)
+			if Rect2(Vector2.ZERO, size).grow(-24.0).has_point(spot):
+				out.append([spot, Combat.WINGS / -seen.z * middle.y / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, away, attacks, 1])
+				continue
+		var way := Vector2(seen.x, -seen.y)
+		way = way.normalized() if way.length() > 0.01 else Vector2.DOWN
+		# One arrow for all that come from about the same side.
+		var same := arrows.filter(func(one: Array) -> bool: return absf((one[2] as Vector2).angle_to(way)) < 0.30)
+		if not same.is_empty():
+			same[0][5] += 1
+			same[0][4] = same[0][4] or attacks
+		elif arrows.size() < 6:
+			arrows.append([middle + way * ring, 0.0, way, away, attacks, 1])
+	return out + arrows
 
 
 ## Several stations in the B-29 can work more than one turret. Goes from all of

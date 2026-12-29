@@ -6,6 +6,7 @@ signal host_pressed(player: String)
 signal join_pressed(player: String, address: String)
 signal solo_pressed(player: String)
 signal plane_picked(which: String)
+signal marks_picked(yes: bool)
 
 const PLANES := ["b29", "b17"]
 
@@ -16,6 +17,7 @@ var _kind := OptionButton.new()
 var _plane := OptionButton.new()
 var _ai := OptionButton.new()
 var _foes := OptionButton.new()
+var _marks := OptionButton.new()
 var _buttons: Array[Button] = []
 
 
@@ -60,6 +62,12 @@ func _ready() -> void:
 	_foes.select(1)
 	_foes.custom_minimum_size.y = 42
 	box.add_child(_foes)
+	_marks.add_item("Mark fighters on my screen")
+	_marks.add_item("No markers, harder to spot them")
+	_marks.custom_minimum_size.y = 42
+	_marks.tooltip_text = "Only for you, also when you join a friend. M switches it during the flight."
+	_marks.item_selected.connect(func(which: int) -> void: marks_picked.emit(which == 0))
+	box.add_child(_marks)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
@@ -86,6 +94,10 @@ func _join() -> void:
 ## Shows which plane is behind the menu. Friends who join get the host's.
 func show_plane(which: String) -> void:
 	_plane.select(PLANES.find(which))
+
+
+func show_marks(yes: bool) -> void:
+	_marks.select(0 if yes else 1)
 
 
 ## 0 to 2, or -1 for none.

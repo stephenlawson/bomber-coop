@@ -157,14 +157,14 @@ func _own_plane() -> void:
 			me.look_pitch = spot.y
 			await _wait(0.2)
 			_check(not hull.may_point(station, spot), "%s: an AI gunner would hold fire at the %s" % [station, part])
-			var before := [c.torn.duplicate(), c.engines.duplicate(), c.own_hits]
+			var before := [c.damage.torn.duplicate(), c.engines.duplicate(), c.own_hits]
 			_trigger(true)
 			await _wait(0.8)
 			_trigger(false)
 			await _wait(0.1)
 			var hurt: float = before[1][int(part.trim_prefix("engine"))] - c.engines[int(part.trim_prefix("engine"))] if part.begins_with("engine") else 0.0
-			if part in Combat.SURFACES:
-				hurt = c.torn[Combat.SURFACES.find(part)] - before[0][Combat.SURFACES.find(part)]
+			if part in Damage.SURFACES:
+				hurt = c.damage.torn[Damage.SURFACES.find(part)] - before[0][Damage.SURFACES.find(part)]
 			_check(hurt > 0.03 and c.own_hits > before[2] + 1, "%s: shooting the %s hurts it by %.0f%% with %d rounds" % [station, part, hurt * 100.0, c.own_hits - before[2]])
 		me.look_yaw = seat.face
 		me.look_pitch = 0.3

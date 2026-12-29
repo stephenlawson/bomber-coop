@@ -15,20 +15,23 @@ const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this cl
 const MOST_LEAD := deg_to_rad(1.2)   # how much a gun held by hand may shoot aside of its own barrel
 const WINGS := 6.0                   # half the span of a fighter
 const HIT_DAMAGE := 9.0
-const ENGINE_DAMAGE := 0.06
+const ENGINE_DAMAGE := 0.085
 const SPLINTER_DAMAGE := 0.18
 const LAST_ENGINES := 0.36      # power fades below 0.35
+const TEAR := 0.0020            # what a machine gun round does to a wing or the tail
+const SPLINTER_TEAR := 0.006
+const CANNON := 0.2             # this many of their hits are cannon shells
+const SHELL := 3.0              # and those do so much more harm
 const FIELDS := 13
-const HEADER := 8                # numbers about the bomber before the fighters
+const HEADER := 12               # numbers about the bomber before the fighters
 const OWN_TEAR := 0.02           # what one of our own heavy rounds does to a wing or the tail
-const SURFACES := ["left wing", "right wing", "tail"]
 const WOUNDING := 2.0            # with more attackers than this, fewer of their bullets wound someone
 const MOST_HOLES := 48
 
 var game: Node
 var fighters: Dictionary = {}        # number -> Fighter
 var engines := PackedFloat32Array([1, 1, 1, 1])   # 1 is new, 0 is dead
-var torn := PackedFloat32Array([0, 0, 0])         # how badly we shot up our own SURFACES, 0 to 1
+var damage := Damage.new()           # wings, tail and fuel
 var own_hits := 0                    # rounds a gunner put into our own plane
 var kills: Dictionary = {}           # player id -> fighters shot down
 var hits_taken := 0
@@ -60,8 +63,10 @@ var _stuck_for := 0.0
 var _phases: Dictionary = {}
 var _call_timer := 0.0
 var _smoke_timers := [0.0, 0.0, 0.0, 0.0]
+var _leak_timers := [0.0, 0.0]
 var _holes: Array[Node3D] = []
 var _hole_look: Texture2D
+var _told: Dictionary = {}           # news already passed on
 var _scold := 0.0                    # no new warning about shooting ourselves for this long
 var _was_dead := [false, false, false, false]
 
@@ -69,7 +74,11 @@ var _was_dead := [false, false, false, false]
 func _ready() -> void:
 	game.outside.add_child(_shots)
 	game.outside.add_child(_smoke)
+	# For tests: left wing, right wing, tail, fuel left and right, leaks left and right.
+	if Args.has("damaged"):
+		damage.unpack(PackedFloat32Array(Array(Args.text("damaged").split_floats(","))))
 	_wait = Args.number("first", 20.0)
+	numbers = Args.number("foes", 1.0)
 
 
 func reset() -> void:
@@ -80,7 +89,8 @@ func reset() -> void:
 	_smoke.clear()
 	_buffer.clear()
 	engines.fill(1.0)
-	torn.fill(0.0)
+	damage.reset()
+	_told.clear()
 	own_hits = 0
 	kills = {}
 	hits_taken = 0
@@ -106,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	_reads_bomber()
 	_scold -= delta
 	_send_waves(delta)
+	var tended := false
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
 	for number: int in fighters.keys():
 		var f: Fighter = fighters[number]
@@ -117,10 +128,13 @@ func _physics_process(delta: float) -> void:
 		# Whoever sits where engines get mended, unless they are busy shooting.
 		if game.hull.stations[station].get("mends", false) and not game.crew[game.seats[station]].firing:
 			_mend(delta * game.wounds.strength(game.seats[station]))
+			tended = true
+	if game.mission.on and game.mission.step != Mission.OVER:
+		damage.burn(delta, game.flight.shown.throttle, engines, _sides(), tended)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
-		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken, torn[0], torn[1], torn[2]])
+		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken]) + damage.pack()
 		for f: Fighter in fighters.values():
 			data.append_array(PackedFloat32Array(f.pack()))
 		battle_update.rpc(data, Net.now())
@@ -132,13 +146,13 @@ func _send_waves(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0:
 		return
-	_wait = Args.number("pause", 18.0)
+	_wait = Args.number("pause", 14.0)
 	var gunners := 0
 	for station: String in game.seats:
 		if game.hull.stations[station].has("turrets"):
 			gunners += 1
-	# Every manned gun draws one more. A few stragglers of the last wave may still be about.
-	var many := int(Args.number("fighters", clampi(roundi((2 + gunners + randi_range(-1, 1)) * numbers), 2, 12)))
+	# Every manned gun draws more of them. A few stragglers of the last wave may still be about.
+	var many := int(Args.number("fighters", clampi(roundi((3.0 + gunners * 1.05 + randi_range(-1, 1)) * numbers), 2, 18)))
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
 	var from: Vector3 = nose * (Fighter.SLOTS.pick_random() as Vector3).normalized()
 	for i in many:
@@ -154,13 +168,28 @@ func _still_here() -> int:
 	return fighters.values().filter(func(f: Fighter) -> bool: return not f.phase in [Fighter.LEAVE, Fighter.DOWN]).size()
 
 
-## The flight engineer, or the B-17's top gunner, nurses the worst engine back to life.
+## Which tank feeds each engine.
+func _sides() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for hub: Array in game.hull.shape().engines:
+		out.append(0 if hub[0] < 0.0 else 1)
+	return out
+
+
+## What the engines give: nothing without fuel.
+func running() -> PackedFloat32Array:
+	return PackedFloat32Array([0, 0, 0, 0]) if damage.dry() else engines
+
+
+## The flight engineer, or the B-17's top gunner, nurses the worst engine back to
+## health. One that has stopped stays stopped.
 func _mend(delta: float) -> void:
-	var worst := 0
+	var worst := -1
 	for i in 4:
-		if engines[i] < engines[worst]:
+		if engines[i] > 0.0 and (worst < 0 or engines[i] < engines[worst]):
 			worst = i
-	engines[worst] = minf(1.0, engines[worst] + 0.012 * delta)
+	if worst >= 0:
+		engines[worst] = minf(1.0, engines[worst] + 0.010 * delta)
 
 
 ## They give up when the plane is nearly home.
@@ -205,7 +234,9 @@ func _struck(by: int, number: int, times: int) -> void:
 
 func _take_hit(part: String, place: Vector3) -> void:
 	hits_taken += 1
-	_hurt(part, ENGINE_DAMAGE)
+	var harm := SHELL if randf() < CANNON else 1.0
+	_hurt(part, ENGINE_DAMAGE * harm)
+	damage.tear(part, place, TEAR * harm)
 	bomber_hit.rpc(place)
 
 
@@ -217,7 +248,10 @@ func _hurt(part: String, much: float) -> void:
 	for k in 4:
 		if engines[k] <= 0.0:
 			dead += 1
-	# Two engines always keep running at full power, enough to get home.
+	if game.mission.on:
+		engines[i] = maxf(engines[i] - much, 0.0)
+		return
+	# Free flight goes on for ever, so there two engines always keep running.
 	engines[i] = maxf(engines[i] - much, LAST_ENGINES if dead >= 2 and engines[i] > 0.0 else 0.0)
 	if dead == 1 and engines[i] <= 0.0:
 		for k in 4:
@@ -241,8 +275,8 @@ func _shot_self(by: int, part: String, place: Vector3) -> void:
 	var guns: Array = game.hull.stations.get(game.crew[by].station, {}).get("turrets", [])
 	if not guns.any(func(gun: String) -> bool: return game.hull.turrets[gun].get("loose", false)):
 		return
-	if part in SURFACES:
-		torn[SURFACES.find(part)] = minf(torn[SURFACES.find(part)] + OWN_TEAR, 1.0)
+	if part in Damage.SURFACES:
+		damage.tear(part, place, OWN_TEAR)
 	elif part in ["engine0", "engine1", "engine2", "engine3"]:
 		_hurt(part, ENGINE_DAMAGE)
 	elif part != "body":
@@ -273,6 +307,7 @@ func take_splinters(hits: Array) -> void:
 	var places := PackedVector3Array()
 	for hit: Array in hits:
 		_hurt(hit[0], SPLINTER_DAMAGE)
+		damage.tear(hit[0], hit[1], SPLINTER_TEAR)
 		if places.size() < 10:
 			places.append(hit[1])
 	splinters.rpc(places)
@@ -283,6 +318,11 @@ func damage_report() -> String:
 	for i in 4:
 		if engines[i] <= 0.0:
 			out.append("engine %d lost" % engine_number(i))
+	for i in 3:
+		if damage.torn[i] >= 0.1:
+			out.append("%s %d%% torn" % [Damage.SURFACES[i], roundi(damage.torn[i] * 100.0)])
+	if game.mission.on:
+		out.append("out of fuel" if damage.dry() else "%d%% of the fuel left" % ceili(damage.left() * 100.0))
 	if own_hits > 0:
 		out.append("%d from our own guns" % own_hits)
 	return "%d hits" % hits_taken + (", " + ", ".join(out) if out else "")
@@ -301,7 +341,7 @@ func battle_update(data: PackedFloat32Array, sent_at: float) -> void:
 		_buffer.push(sent_at, state, Net.now())
 		engines = data.slice(0, 4)
 		hits_taken = int(data[4])
-		torn = data.slice(5, HEADER))
+		damage.unpack(data.slice(5, HEADER)))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -404,6 +444,7 @@ func update(delta: float) -> void:
 				_struck(claim.x, claim.y, _claims[claim])
 		_claims.clear()
 	_make_smoke(delta)
+	_make_leaks(delta)
 	_smoke.step(delta)
 	shake = move_toward(shake, 0.0, delta * 2.2)
 	for i in 4:
@@ -411,7 +452,28 @@ func update(delta: float) -> void:
 		if dead and not _was_dead[i] and game._hud:
 			game._hud.notice("Engine %d is out" % engine_number(i))
 		_was_dead[i] = dead
-	game.hull.show_engines(engines)
+	_tell_damage()
+	# A plane in shreds shudders all the time.
+	shake = maxf(shake, (damage.worst() - 0.45) * 0.6)
+	game.hull.show_engines(running())
+
+
+## Says once what everybody should know about.
+func _tell_damage() -> void:
+	var news := {}
+	for i in 3:
+		news["The %s is badly torn. She will be harder to hold" % Damage.SURFACES[i]] = damage.torn[i] > 0.5
+	for k in 2:
+		var side: String = ["left", "right"][k]
+		news["We are losing fuel from the %s wing" % side] = damage.leaks[k] > 0.25
+		news["The %s tank is dry" % side] = damage.fuel[k] <= 0.0 and not damage.dry()
+	news["Fuel is low"] = damage.left() < 0.15 and not damage.dry()
+	news["Out of fuel. All engines have stopped"] = damage.dry()
+	for text: String in news:
+		if news[text] and not _told.has(text) and game._hud:
+			game._hud.notice(text)
+		if news[text]:
+			_told[text] = true
 
 
 ## Shakes everyone aboard, with a bang.
@@ -695,6 +757,26 @@ func _make_smoke(delta: float) -> void:
 		if burning and engines[i] > 0.0:
 			_smoke.puff(Smoke.FIRE, from, air * 0.55 + _scatter(0.8), 0.12, 0.5, 1.1)
 		_smoke.puff(Smoke.BLACK if burning else Smoke.GRAY, from, air + _scatter(1.2), 1.5, 1.1, 5.0)
+
+
+## Fuel streams from a holed wing as a white mist.
+func _make_leaks(delta: float) -> void:
+	var hubs: Array = game.hull.shape().engines
+	for k in 2:
+		if damage.leaks[k] < 0.05 or damage.fuel[k] <= 0.0:
+			continue
+		var out := 0.0
+		var hub: Array = hubs[0]
+		for one: Array in hubs:
+			if (one[0] < 0.0) == (k == 0):
+				out += one[0] * 0.5
+				hub = one
+		_leak_timers[k] -= delta
+		while _leak_timers[k] <= 0.0:
+			# Close together, so that it looks like one stream and not like puffs.
+			var from: Vector3 = _plane * Vector3(out + randf_range(-0.12, 0.12), hub[1] + 0.25, hub[2] + 5.0) + _moving * float(_leak_timers[k])
+			_leak_timers[k] += 0.007
+			_smoke.puff(Smoke.GRAY, from, -_moving + _scatter(0.4), 0.6 + 0.9 * damage.leaks[k], 0.30 + 0.35 * damage.leaks[k], 1.3 + 2.4 * damage.leaks[k])
 
 
 ## What counts as hit is a rough box, so this is where that is on the real skin.

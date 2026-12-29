@@ -56,26 +56,30 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 		want_bank_rate = clampf(-s.bank * 0.35, -deg_to_rad(4.0), deg_to_rad(4.0))
 	# The plane leans towards a dead engine until the pilot holds against it.
 	want_bank_rate += uneven * deg_to_rad(0.16) * s.throttle
-	# A torn wing carries less, so that side drops.
-	want_bank_rate += (torn.y - torn.x) * deg_to_rad(1.8)
-	var want_pitch_rate := stick.y * deg_to_rad(6.0) * (1.0 - 0.5 * torn.z)
+	# A torn wing carries less, so that side drops, and its aileron does less.
+	var wings := torn.x + torn.y
+	want_bank_rate *= 1.0 - 0.28 * wings
+	want_bank_rate += (torn.y - torn.x) * deg_to_rad(2.4)
+	var want_pitch_rate := stick.y * deg_to_rad(6.0) * (1.0 - 0.55 * torn.z)
 	if absf(stick.y) < 0.05:
 		want_pitch_rate = clampf(-s.pitch * 0.4, -deg_to_rad(2.5), deg_to_rad(2.5))
+	want_pitch_rate -= deg_to_rad(0.7) * torn.z      # the nose gets heavy
+	var stall := STALL + 4.0 * wings
 	if solid_ground:
 		# Much too slow, and the nose drops whatever the pilot does.
-		want_pitch_rate -= deg_to_rad(0.8) * maxf(0.0, STALL - 3.0 - s.speed)
+		want_pitch_rate -= deg_to_rad(0.8) * maxf(0.0, stall - 3.0 - s.speed)
 	# Ease off near the limits instead of hitting a wall.
 	want_bank_rate = _ease_limit(want_bank_rate, s.bank, MAX_BANK, 1.1)
 	want_pitch_rate = _ease_limit(want_pitch_rate, s.pitch, MAX_PITCH, 1.1)
 	# The controls take time to bite. This is what makes it feel heavy.
-	s.bank_rate = lerpf(s.bank_rate, want_bank_rate, 1.0 - exp(-dt / 0.7))
-	s.pitch_rate = lerpf(s.pitch_rate, want_pitch_rate, 1.0 - exp(-dt / 0.6))
+	s.bank_rate = lerpf(s.bank_rate, want_bank_rate, 1.0 - exp(-dt / (0.7 + 0.5 * wings)))
+	s.pitch_rate = lerpf(s.pitch_rate, want_pitch_rate, 1.0 - exp(-dt / (0.6 + 0.8 * torn.z)))
 	s.turn *= exp(-dt / 0.5)
-	s.sink = lerpf(s.sink, maxf(0.0, STALL - s.speed) * 0.8 if solid_ground else 0.0, 1.0 - exp(-dt / 1.3))
+	s.sink = lerpf(s.sink, maxf(0.0, stall - s.speed) * 0.8 if solid_ground else 0.0, 1.0 - exp(-dt / 1.3))
 	var falling := -climb_rate(s)
 	advance(s, dt)
 
-	var level_speed := 40.0 + 55.0 * s.throttle * power - 8.0 * s.gear - drag - 5.0 * (torn.x + torn.y)
+	var level_speed := 40.0 + 55.0 * s.throttle * power - 8.0 * s.gear - drag - 7.0 * wings - 3.0 * torn.z
 	s.speed += ((level_speed - s.speed) / 14.0 - GRAVITY * sin(s.pitch) * 0.45) * dt
 	s.speed = clampf(s.speed, 28.0 if solid_ground else 42.0, 135.0)
 	if solid_ground and s.altitude <= rest_height(s) + 0.001:

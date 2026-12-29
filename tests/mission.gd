@@ -139,11 +139,11 @@ func _rules() -> void:
 	flak.on = false
 	var hits: int = game.combat.hits_taken
 	var under := Vector3(5.9, -12.0, -8.0) if game.hull.title == "b17" else Vector3(9.0, -12.0, -3.0)
-	# Until two engines are out, and then a lot more.
-	var more := 100
+	# Until every engine is out.
+	var more := 1
 	for i in 1000:
 		flak._tear(under, 0.8)
-		if game.combat.engines.count(0.0) >= 2:
+		if game.combat.engines.count(0.0) >= 4:
 			more -= 1
 		if more == 0:
 			break
@@ -151,7 +151,7 @@ func _rules() -> void:
 	var running := 0
 	for i in 4:
 		running += int(e[i] >= 0.35)
-	_check(game.combat.hits_taken > hits + 100 and more == 0 and running == 2, "bursts under the wing stop engines, but two always keep power, %d hits, %s" % [game.combat.hits_taken - hits, e])
+	_check(game.combat.hits_taken > hits + 20 and more == 0 and running == 0, "bursts under the wing can stop every engine, %d hits, %s" % [game.combat.hits_taken - hits, e])
 	hits = game.combat.hits_taken
 	flak._tear(Vector3(0.0, 0.0, -150.0), 0.0)
 	_check(game.combat.hits_taken == hits, "a burst out of range does nothing")
@@ -159,5 +159,108 @@ func _rules() -> void:
 	var at: Vector2 = Land.TARGET + Land.BATTERIES[2]
 	m.craters.append(Vector3(at.x + 5.0, at.y, 9.0))
 	_check(flak.silenced(2) and not flak.silenced(1), "a bomb on a battery silences it")
+	_damage()
 	print("RULES ", "FAIL" if _bad else "PASS")
 	get_tree().quit(1 if _bad else 0)
+
+
+## Fuel, leaks and torn wings.
+func _damage() -> void:
+	var sides := PackedInt32Array([0, 0, 1, 1])
+	var whole := PackedFloat32Array([1, 1, 1, 1])
+	var d := Damage.new()
+	for i in 1080 * 4:
+		d.burn(0.25, 0.75, whole, sides, false)
+	_check(d.left() > 0.35 and d.left() < 0.55 and is_equal_approx(d.fuel[0], d.fuel[1]), "a whole mission leaves %.0f%% of the fuel" % (d.left() * 100.0))
+	d.reset()
+	d.leaks[0] = 1.0
+	for i in 400 * 4:
+		d.burn(0.25, 0.75, whole, sides, false)
+	_check(d.fuel[0] == 0.0 and d.leaks[0] == 1.0 and not d.dry(), "a big leak empties its tank for good")
+	var before := d.fuel[1]
+	d.burn(10.0, 0.75, whole, sides, false)
+	var both := before - d.fuel[1]
+	d.fuel[0] = 1.0
+	d.leaks[0] = 0.0
+	before = d.fuel[1]
+	d.burn(10.0, 0.75, whole, sides, false)
+	_check(absf(both - (before - d.fuel[1]) * 2.0) < 0.0001, "and all four engines then drink from the other")
+	d.reset()
+	d.leaks[1] = 0.3
+	for i in 100:
+		d.burn(1.0, 0.75, whole, sides, false)
+	_check(d.leaks[1] == 0.0, "small holes seal themselves")
+	d.leaks[1] = 0.9
+	for i in 100:
+		d.burn(1.0, 0.75, whole, sides, true)
+	_check(d.leaks[1] < 0.45, "somebody at the tanks brings a big leak down, to %.2f" % d.leaks[1])
+	for i in 200:
+		d.tear("wing", Vector3(-4.0, 0.0, -4.0), Combat.TEAR)
+		d.tear("tail", Vector3(0.0, 2.0, 8.0), Combat.TEAR)
+		d.tear("body", Vector3(-3.0, 0.0, 0.0), Combat.TEAR)
+	_check(d.torn[0] > 0.3 and d.torn[1] == 0.0 and d.torn[2] > 0.3 and d.leaks[0] > 0.2, "hits add up where they land: %s, leaks %s" % [d.torn, d.leaks])
+	var c: Combat = game.combat
+	c.damage.reset()
+	c.engines.fill(1.0)
+	_check(c.running() == whole, "engines run on fuel")
+	c.damage.fuel.fill(0.0)
+	_check(c.running().count(0.0) == 4 and c.damage.dry(), "and stop without it")
+	var told := Damage.new()
+	told.unpack(d.pack())
+	_check(told.torn == d.torn and told.fuel == d.fuel and told.leaks == d.leaks, "everyone else gets the same numbers")
+	c.damage.reset()
+	c.engines[2] = 0.0
+	c.engines[1] = 0.5
+	c._mend(10.0)
+	_check(c.engines[2] == 0.0 and c.engines[1] > 0.55, "damaged engines mend, dead ones stay dead")
+	# How it flies: whole, badly torn, and with only two engines besides.
+	FlightModel.solid_ground = true
+	var rates := []
+	var ends := []
+	for one: Array in [[Vector3.ZERO, whole], [Vector3(0.8, 0.8, 0.8), whole], [Vector3.ONE, PackedFloat32Array([0, 0, 1, 1])]]:
+		var s := FlightState.new()
+		s.altitude = 1200.0
+		s.speed = 75.0
+		s.throttle = 1.0
+		s.gear = 0.0
+		s.lever = 0.0
+		s.ground = FlightState.FLYING
+		for i in 60:
+			FlightModel.step(s, Vector2(1.0, 0.0), 0.0, 1.0 / 60.0, one[1], PackedFloat32Array([-8, -4, 4, 8]), 0.0, 0.0, one[0])
+		rates.append(rad_to_deg(s.bank))
+		s.bank = 0.0
+		s.bank_rate = 0.0
+		for i in 60 * 300:
+			FlightModel.step(s, Vector2(clampf(-s.bank * 6.0, -1.0, 1.0), clampf((deg_to_rad(1.0) - s.pitch) * 10.0, -1.0, 1.0)), 0.0, 1.0 / 60.0, one[1], PackedFloat32Array([-8, -4, 4, 8]), 0.0, 0.0, one[0])
+		ends.append(s.altitude)
+	_check(rates[1] < rates[0] * 0.6, "a torn plane answers slower, %.1f degrees in a second instead of %.1f" % [rates[1], rates[0]])
+	_check(ends[1] > 1100.0, "but still flies on four engines, at %.0f m after five minutes" % ends[1])
+	_check(ends[2] < 900.0, "torn to shreds on two engines, it comes down: %.0f m" % ends[2])
+	_foes()
+
+
+## The marks on the screen that show where fighters are.
+func _foes() -> void:
+	var me: CrewMember = game.me()
+	var c: Combat = game.combat
+	c.reset()
+	game.mission.on = false
+	for i in 4:
+		var f := c._add_fighter(900 + i)
+		f.phase = Fighter.RUN
+		f.shown_at = [Vector3(0, 0, -800), Vector3(0, 0, 900), Vector3(30, 0, 950), Vector3(0, 0, -5000)][i]
+		f.transform.origin = f.shown_at
+	me.seated = true
+	game._camera.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1, 0))
+	c.game.outside.transform = Transform3D.IDENTITY
+	var marks: Array = game._foe_marks(me)
+	var framed := marks.filter(func(m: Array) -> bool: return m[2] == Vector2.ZERO)
+	var arrows := marks.filter(func(m: Array) -> bool: return m[2] != Vector2.ZERO)
+	_check(framed.size() == 1 and absf(framed[0][3] - 800.0) < 1.0, "the fighter ahead is framed: %s" % [framed])
+	_check(not arrows.is_empty() and arrows.reduce(func(n: int, m: Array) -> int: return n + m[5], 0) == 2, "arrows point to the two behind, and the far one is not marked: %s" % [arrows])
+	game.marks_fighters = false
+	_check(game._foe_marks(me).is_empty(), "switched off, there are none")
+	game.marks_fighters = true
+	me.seated = false
+	_check(game._foe_marks(me).is_empty(), "and none while walking about")
+	c.reset()

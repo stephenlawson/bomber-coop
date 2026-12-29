@@ -60,6 +60,9 @@ func steer(heading: float, nose: float, throttle: float) -> void:
 	var f: Flight = game.flight
 	var s: FlightState = f.shown
 	var off := angle_difference(s.heading, heading)
+	var weak := f.torn.x + f.torn.y
+	if s.ground == FlightState.FLYING and s.altitude > 20.0 and s.speed < FlightModel.STALL + 4.0 * weak + 3.0:
+		nose = minf(nose, -2.0)      # speed before height
 	if s.ground == FlightState.FLYING:
 		var bank := clampf(off * 1.4, -0.42, 0.42)
 		f.stick.x = clampf((bank - s.bank) * 4.0 - s.bank_rate * 3.0, -1.0, 1.0)
@@ -88,4 +91,4 @@ func _come_home(s: FlightState, f: Flight) -> void:
 	var nose := clampf(-3.2 + (height - s.altitude) * 0.12, -7.0, 3.0)
 	if s.altitude < 14.0:
 		nose = 2.0                                    # ease back
-	steer(PI + track, nose, clampf(0.32 + (53.0 - s.speed) * 0.08 + (height - s.altitude) * 0.01, 0.0, 1.0) if s.altitude > 14.0 else 0.0)
+	steer(PI + track, nose, clampf(0.32 + (53.0 + 4.0 * (f.torn.x + f.torn.y) - s.speed) * 0.08 + (height - s.altitude) * 0.01, 0.0, 1.0) if s.altitude > 14.0 else 0.0)

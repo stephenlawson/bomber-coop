@@ -12,6 +12,7 @@ var _table := Label.new()
 var _table_back := PanelContainer.new()
 var _notice_left := 0.0
 var _signs := Control.new()
+var _foes := []            # see game._foe_marks
 var _marks := []           # [where, name, whether E means this one, how bright]
 
 
@@ -92,8 +93,54 @@ func marks(what: Array) -> void:
 	_signs.queue_redraw()
 
 
+func foes(what: Array) -> void:
+	if what.is_empty() and _foes.is_empty():
+		return
+	_foes = what
+	_signs.queue_redraw()
+
+
+func _draw_foes(font: Font) -> void:
+	var labels := 0
+	for foe: Array in _foes:
+		var at: Vector2 = foe[0]
+		var way: Vector2 = foe[2]
+		var near := clampf(1.0 - float(foe[3]) / 3000.0, 0.0, 1.0)
+		var color := Color(1.0, 0.36, 0.22, 0.60 + 0.35 * near) if foe[4] else Color(0.96, 0.84, 0.55, 0.40 + 0.35 * near)
+		var shade := Color(0, 0, 0, 0.55 * color.a)
+		var under := Vector2(0, 16)
+		if way == Vector2.ZERO:
+			# Four corners around it, never smaller than the eye can find.
+			var half := maxf(float(foe[1]) * 1.15, 16.0)
+			var tall := maxf(half * 0.62, 13.0)
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var c := at + corner * Vector2(half, tall)
+				var line := PackedVector2Array([c - Vector2(corner.x * minf(half * 0.45, 16.0), 0), c, c - Vector2(0, corner.y * minf(tall * 0.5, 12.0))])
+				_signs.draw_polyline(line, shade, 5.0, true)
+				_signs.draw_polyline(line, color, 2.4, true)
+			under = Vector2(0, tall + 16.0)
+		else:
+			var long := 28.0 + 12.0 * near
+			var side := way.orthogonal() * long * 0.42
+			var shape := PackedVector2Array([at + way * long * 0.6, at - way * long * 0.4 + side, at - way * long * 0.15, at - way * long * 0.4 - side])
+			_signs.draw_colored_polygon(shape, color)
+			shape.append(shape[0])
+			_signs.draw_polyline(shape, shade, 2.0, true)
+			under = -way * 38.0 + Vector2(0, 5)
+		# How far, for the closest few.
+		if labels < 4 or foe[4]:
+			labels += 1
+			var text := "%d yd" % (roundi(float(foe[3]) * 1.0936 / 50.0) * 50) + ("  x%d" % foe[5] if foe[5] > 1 else "")
+			var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			under.x -= way.x * wide * 0.4      # clear of an arrow that points sideways
+			var from := at + under - Vector2(wide * 0.5, 0)
+			_signs.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, shade)
+			_signs.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
+
+
 func _draw_signs() -> void:
 	var font := ThemeDB.fallback_font
+	_draw_foes(font)
 	for mark: Array in _marks:
 		var at: Vector2 = mark[0]
 		var color := Color(1.0, 0.80, 0.42) if mark[2] else Color(0.93, 0.91, 0.82, mark[3])

@@ -73,6 +73,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - The first round of every burst is a tracer. Ours go dark after 0.55 seconds, so old ones don't hang about while you swing the gun. `--keys=tracers` measures all of this.
 - The B-29's sights (`scripts/sighting_station.gd`) follow photographs of the real pedestal sight: the base stays put, the yoke turns, the sight tilts, and the gunner's head moves round behind it. The ring of dots closes round the fighter's wings.
 - E picks the seat or passage you look at most directly, out of those within reach (`choices` in `scripts/game.gd`).
+- Wear on the wings and tail, fuel and leaks are in `scripts/damage.gd`. The host works them out and sends them with every battle update. How hard each hit is stands at the top of `scripts/combat.gd`, and what torn wings do to the handling is in `FlightModel.step`.
 - Who gets a turret is decided by `who_aims` in `scripts/hull.gd`, the same way on every PC: whoever shoots, then whoever picked just that turret with Q, then the turret's `order`.
 - Guns marked `loose` (the B-17's side guns) have no cutoff. Their rounds are checked against the plane's real model (`own_hit`), and the gunner's PC reports hits to the host. AI gunners hold their fire there.
 - Smoke, tracers and flak are drawn outside the hull only: `shaders/outside_only.gdshaderinc` drops every pixel inside the skin, whose shape `hull.gd` hands to the shaders at the start.
@@ -146,6 +147,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
 - `--start=x,z,height,heading` starts a mission in the air, and `--homeward` starts it after the bombs are gone.
 - `godot --path . -- --solo --mission --bot=mission --snap=<folder>/f#.jpg --count=8 --every=5` takes pictures of what a player sees. Add `--from="x,y,z,yaw,pitch,fov"` to see it from outside.
+- `--foes=1.5` sends more fighters in tests, like the start screen's "many". `--damaged=left wing,right wing,tail,left fuel,right fuel,left leak,right leak` starts with a broken plane (all 0 to 1). `--no-marks` hides the fighter markers.
 - `--keys=turrets --ai` checks the B-29's turret sharing, and `--plane=b17 --keys=own` that the side guns can hit their own plane. `--bot=top --pick=2` holds one turret, and `--flak-near="x,y,z"` puts bursts in the `--shots` pictures.
 - `--solo --bot=stand --stand=x,y,z,turn,tilt --snap=file.jpg --at=3` shows what a player standing there sees, names included. `--bot=tail --face=turn,tilt` holds a gunner's view still.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
