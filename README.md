@@ -6,6 +6,16 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 ![The bomber](docs/images/outside.jpg)
 
+![The airfield](docs/images/airfield.jpg)
+
+![The bombsight over the engine works](docs/images/bombsight.jpg)
+
+![The navigator's chart](docs/images/chart.jpg)
+
+![The works after the bombs](docs/images/target.jpg)
+
+![The harbor at the target](docs/images/harbor.jpg)
+
 ![Fighters attacking](docs/images/fight.jpg)
 
 ![A side gunner firing](docs/images/side_gun.jpg)
@@ -85,6 +95,8 @@ The navigator gets a chart with the plane's real position and the heading to ste
 When two gunners could use the same turret, it goes to whoever is shooting. Guns stop before they point at your own plane. An engineer in their seat slowly nurses the worst engine back to health.
 
 In free flight, the first fighters arrive after 20 seconds. More gunners bring bigger waves. The host can press F2 to stop or restart them.
+
+![B-17](docs/images/b17_outside.jpg)
 
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 

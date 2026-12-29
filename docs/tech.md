@@ -61,6 +61,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - The position is kept in 64-bit numbers and never turned into a 32-bit map position. A test 3000 km out is as smooth as at the start.
 - One PC flies at a time: the pilot's, or the host's when the seat is empty (`scripts/flight.gd`).
 - Everyone else sees motion about 0.15 seconds late, so lost or uneven messages can be smoothed over (`scripts/snapshot_buffer.gd`).
+- The network library normally drops quick updates when reply times wobble. Its pattern could hide the fighters from one player for seconds, so that is switched off (`scripts/net.gd`). `net_test.py fight 3 --throttle=32` brings the fault back.
 
 **A limit to plan around:** the ground is flat, with no hills. You can land on the runway, on grass or on roads, and crash anywhere (`scripts/flight_model.gd`). `scripts/land.gd` decides what is land, sea, paving and target.
 
