@@ -11,6 +11,7 @@ uniform float wide = 40.0;
 uniform vec2 wind = vec2(3.4, 1.6);
 uniform vec3 tint = vec3(0.05, 0.047, 0.045);
 uniform float thick = 0.75;
+uniform bool water = false;        // a bomb in the sea
 uniform vec3 haze : source_color = vec3(0.60, 0.68, 0.76);
 
 varying flat vec4 look;            // alpha, seed, kind, distance
@@ -27,15 +28,27 @@ void vertex() {
 	if (age < 0.0) {
 		float t = fract(TIME / (kind == 1 ? 1.4 + c.z : lasts) + c.x);
 		if (kind == 1) {        // flames at the foot
-			at = out_ * wide * 0.45 * c.z + vec3(0.0, wide * (0.1 + 0.6 * t), 0.0);
-			size = wide * 0.55 * (1.0 - t * 0.6);
+			at = out_ * wide * 0.75 * sqrt(c.z) + vec3(0.0, wide * (0.05 + 0.42 * t), 0.0);
+			size = wide * mix(0.22, 0.42, c.x) * (1.0 - t * 0.6);
 			alpha = smoothstep(0.0, 0.2, t) * (1.0 - t);
 			heat = 1.0;
 		} else {
 			at = vec3(wind.x, 0.0, wind.y) * t * lasts + vec3(0.0, high * pow(t, 0.72), 0.0);
 			at += out_ * wide * 0.5 * c.z * (0.25 + 1.5 * t);
-			size = wide * (0.45 + 1.7 * t);
-			alpha = thick * smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.2);
+			size = wide * (0.70 + 1.7 * t);
+			alpha = thick * smoothstep(0.0, 0.03, t) * pow(1.0 - t, 1.2);
+		}
+	} else if (water) {
+		if (kind == 2) {        // foam spreading round the foot
+			at = out_ * wide * (0.35 + 0.9 * c.z) * (1.0 - exp(-age * 1.3)) + vec3(0.0, wide * 0.08, 0.0);
+			size = wide * (0.35 + 0.35 * (1.0 - exp(-age)));
+			alpha = 0.75 * smoothstep(0.0, 0.2, age) * (1.0 - smoothstep(2.5, lasts, age));
+		} else {                // the column, which rises and falls back
+			float top = high * mix(0.12, 1.0, c.x);
+			at = vec3(0.0, max(sqrt(19.6 * top) * age - 4.9 * age * age, 0.0), 0.0);
+			at += out_ * wide * c.z * (0.10 + 0.16 * age) * mix(1.4, 0.5, c.x);
+			size = wide * mix(0.55, 0.30, c.x) * (0.8 + 0.35 * age);
+			alpha = 0.9 * (1.0 - smoothstep(2.6, 5.6, age));
 		}
 	} else {
 		float t = clamp(age / lasts, 0.0, 1.0);
@@ -71,13 +84,14 @@ void fragment() {
 	float r = length(p);
 	float grain = texture(noise, UV * 0.20 + look.y).r;
 	float soft = 1.0 - smoothstep(0.10, 1.0, r + (grain - 0.5) * 1.0);
+	soft *= 1.0 - smoothstep(0.75, 1.0, r);       // never cut off by the edge of the quad
 	float air = 1.0 - exp(-look.w / 26000.0);
 	if (heat > 0.5) {
 		float hot = soft * look.x;
-		ALBEDO = mix(vec3(0.9, 0.13, 0.01), vec3(5.0, 2.3, 0.45), hot) * hot * 1.6 * (1.0 - air);
+		ALBEDO = mix(vec3(0.9, 0.13, 0.01), vec3(5.0, 2.3, 0.45), hot * (age < 0.0 ? 0.55 : 1.0)) * hot * (age < 0.0 ? 0.75 : 1.6) * (1.0 - air);
 		ALPHA = hot * 0.35;
 	} else {
-		vec3 color = look.z > 1.5 ? vec3(0.105, 0.080, 0.058) : tint;
+		vec3 color = look.z > 1.5 && !water ? vec3(0.105, 0.080, 0.058) : tint;
 		color *= 0.65 + 0.9 * grain;
 		ALBEDO = mix(color, haze, air);
 		ALPHA = soft * look.x;

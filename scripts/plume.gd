@@ -9,6 +9,9 @@ var _mat: ShaderMaterial
 var _lasts := 0.0          # 0 for smoke that never ends
 
 
+static var _order := 0
+
+
 static func _make(counts: Array, reach: float) -> Plume:
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -33,19 +36,30 @@ static func _make(counts: Array, reach: float) -> Plume:
 	out._mat.shader = preload("res://shaders/plume.gdshader")
 	out._mat.set_shader_parameter("noise", Materials.noise())
 	out.material_override = out._mat
+	out._mat.render_priority = _order
+	out.add_to_group("plumes")
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.custom_aabb = AABB(Vector3(-reach, -20.0, -reach), Vector3(reach * 2.0, reach * 2.0, reach * 2.0))
 	return out
 
 
+## Clouds are see-through too, so smoke is drawn before them when they are
+## between it and the eye, and after them otherwise.
+static func set_order(tree: SceneTree, order: int) -> void:
+	if order == _order:
+		return
+	_order = order
+	for plume: Plume in tree.get_nodes_in_group("plumes"):
+		plume._mat.render_priority = order
+
+
 ## Smoke that keeps rising. fire adds flames at the foot.
 static func column(high: float, wide: float, tint: Color, thick := 0.75, fire := false) -> Plume:
-	var out := _make([26, 8 if fire else 0], high * 1.6)
+	var out := _make([44, 18] if fire else [26, 0], high * 1.6)
 	out._mat.set_shader_parameter("high", high)
 	out._mat.set_shader_parameter("wide", wide)
 	out._mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	out._mat.set_shader_parameter("thick", thick)
-	out.set_process(false)
 	return out
 
 
@@ -60,6 +74,24 @@ static func blast(size: float) -> Plume:
 	out._mat.set_shader_parameter("tint", Vector3(0.115, 0.100, 0.085))
 	out._mat.set_shader_parameter("thick", 0.85)
 	return out
+
+
+## A bomb in the sea: a white column of water that falls back.
+static func splash(size: float) -> Plume:
+	var out := _make([16, 0, 10], 200.0)
+	out._lasts = 8.0
+	out._mat.set_shader_parameter("age", 0.0)
+	out._mat.set_shader_parameter("lasts", 8.0)
+	out._mat.set_shader_parameter("water", true)
+	out._mat.set_shader_parameter("high", 42.0 * size)
+	out._mat.set_shader_parameter("wide", 17.0 * size)
+	out._mat.set_shader_parameter("tint", Vector3(0.62, 0.66, 0.67))
+	return out
+
+
+## Godot switches _process on by itself, so endless smoke turns it off here.
+func _ready() -> void:
+	set_process(_lasts > 0.0)
 
 
 func _process(delta: float) -> void:
