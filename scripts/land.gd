@@ -29,6 +29,8 @@ static func coast(x: float) -> float:
 
 
 static func is_land(x: float, z: float) -> bool:
+	if BASIN.has_point(Vector2(x, z) - TARGET):
+		return on_pavement(x, z)
 	if z < coast(x):
 		return true
 	var home := Vector2(x - 600.0, z)
@@ -111,3 +113,8 @@ static func target_distance(s: FlightState) -> float:
 ## Compass heading from the plane to a place, in radians.
 static func heading_to(s: FlightState, place: Vector2) -> float:
 	return fposmod(atan2(place.x - s.x, -(place.y - s.z)), TAU)
+
+
+## The harbor dug out of the coast in front of the quay, measured from TARGET.
+## Without it the piers would stand on dry land. Also in ground.gdshader.
+const BASIN := Rect2(-392.0, 420.0, 812.0, 500.0)

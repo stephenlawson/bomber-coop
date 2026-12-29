@@ -124,6 +124,11 @@ void fragment() {
 	color = mix(color, vec3(0.062, 0.092, 0.110), water);
 
 	float shore = inland(world) + (n_near - 0.5) * 130.0 + (n_fine - 0.5) * 34.0;
+	// The harbor basin in front of the factory's quay (BASIN in land.gd).
+	vec2 dock = abs(world - bases[1].xy - vec2(14.0, 590.0)) - vec2(406.0, 250.0);
+	float basin = max(dock.x, dock.y);
+	float deep_water = -45.0 - 220.0 * smoothstep(0.0, 330.0, 250.0 - (world.y - bases[1].y - 590.0) + (n_near - 0.5) * 300.0);
+	shore = mix(shore, min(shore, deep_water), 1.0 - smoothstep(-footprint * 0.5 - 0.1, footprint * 0.5 + 0.1, basin));
 	// The islands are scrub, not farmland.
 	if (world.y > -27000.0) {
 		vec3 scrub = mix(vec3(0.075, 0.120, 0.038), vec3(0.150, 0.168, 0.070), smoothstep(0.40, 0.62, n_near * 0.6 + n_fine * 0.4));
@@ -150,6 +155,9 @@ void fragment() {
 			vec2 q = abs(at) - strips[i].zw;
 			float edge = max(q.x, q.y);
 			int kind = int(strip_kinds[i] + 0.5);
+			if (kind >= 3 && shore < 0.0) {
+				continue;           // roads and rails stop at the water
+			}
 			float reach = kind == 0 ? 9.0 : 2.5;
 			if (edge > reach + footprint * 2.0 + 3.0) {
 				continue;
@@ -179,6 +187,9 @@ void fragment() {
 			} else if (kind == 2) {
 				paved = vec3(0.215, 0.208, 0.190) * mix(0.75, 1.2, n_fine) * mix(0.85, 1.12, n_near);
 				vec2 joint = abs(mod(at, 12.0) - 6.0);
+				if (b == 1) {       // a factory yard is dark with oil, soot and cinders
+					paved = mix(paved * 0.74, vec3(0.098, 0.090, 0.076) * mix(0.8, 1.2, n_fine), 0.75 * smoothstep(0.40, 0.60, n_fine * 0.35 + n_near * 0.65));
+				}
 				paved *= 1.0 - 0.30 * (1.0 - smoothstep(0.08, 0.14 + footprint, min(joint.x, joint.y))) * (1.0 - smoothstep(0.5, 4.0, footprint));
 			} else if (kind == 3) {
 				paved = vec3(0.155, 0.142, 0.120) * mix(0.8, 1.2, n_fine);
@@ -220,7 +231,7 @@ void fragment() {
 		surf = max(surf, smoothstep(-9.0, 0.0, shore) * mix(0.5, 1.0, n_fine));
 		wet = mix(wet, vec3(0.42, 0.44, 0.44), surf * 0.8);
 		// A few white tops, further out.
-		wet = mix(wet, vec3(0.34, 0.37, 0.39), smoothstep(0.66, 0.74, n_close * 0.5 + n_fine * 0.5) * 0.5 * (1.0 - smoothstep(0.4, 3.0, footprint)));
+		wet = mix(wet, vec3(0.34, 0.37, 0.39), smoothstep(0.66, 0.74, n_close * 0.5 + n_fine * 0.5) * 0.5 * (1.0 - smoothstep(0.4, 3.0, footprint)) * smoothstep(0.0, 60.0, basin));
 		color = mix(color, wet, sea);
 	}
 
