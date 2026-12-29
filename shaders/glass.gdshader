@@ -8,13 +8,13 @@ void fragment() {
 	if (texture(glass_map, UV).r < 0.5) {
 		discard;
 	}
-	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
+	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.6;
 	if (FRONT_FACING) {
 		// From outside, a bright day makes the windows look dark.
 		ALBEDO = vec3(0.05, 0.065, 0.07);
-		ALPHA = mix(0.45, 0.85, edge);
+		ALPHA = mix(0.24, 0.75, edge);
 	} else {
 		ALBEDO = vec3(0.60, 0.68, 0.66);
 		ALPHA = mix(0.04, 0.25, edge);

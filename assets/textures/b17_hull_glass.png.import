@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bx20hcunyu2he"
-path.s3tc="res://.godot/imported/b17_hull_glass.png-2504a5b5d6daf9d663017e9a71998323.s3tc.ctex"
+path="res://.godot/imported/b17_hull_glass.png-2504a5b5d6daf9d663017e9a71998323.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/b17_hull_glass.png"
-dest_files=["res://.godot/imported/b17_hull_glass.png-2504a5b5d6daf9d663017e9a71998323.s3tc.ctex"]
+dest_files=["res://.godot/imported/b17_hull_glass.png-2504a5b5d6daf9d663017e9a71998323.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

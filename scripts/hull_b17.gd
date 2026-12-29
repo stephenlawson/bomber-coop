@@ -56,6 +56,9 @@ func _ready() -> void:
 	_add_radio_room()
 	_add_waist()
 	_add_details()
+	var guns := B17Guns.new(self)
+	add_child(guns)
+	guns.build()
 	_kit.finish(self)
 	_add_lights()
 
@@ -136,12 +139,7 @@ func _add_floor() -> void:
 		var half := 0.40
 		if z > RADIO_WALL - 0.1:
 			# As wide as the skin allows at floor height.
-			half = 0.3
-			for degrees in range(90, 180, 2):
-				var p := skin(z + long, deg_to_rad(degrees))
-				if p.y < FLOOR:
-					half = p.x
-					break
+			half = minf(_half_width(FLOOR - 0.04, z), _half_width(FLOOR - 0.04, z + long))
 		_kit.box("wood", Vector3(0, FLOOR - 0.02, z + long * 0.5), Vector3(half * 2.0, 0.04, long - 0.02))
 		for x: float in [-0.28, 0.28]:
 			_kit.box("alloy", Vector3(x, FLOOR + 0.002, z + long * 0.5), Vector3(0.03, 0.006, long - 0.04))
@@ -313,7 +311,7 @@ func _add_details() -> void:
 			_kit.tube("steel", low + Vector3(-0.005, up, 0), low + Vector3(-0.007, up + 0.02, 0), 0.078, -1.0, 24)
 	_place("extinguisher", skin(-0.60, deg_to_rad(-88.0), 0.13), Basis(Vector3.UP, PI * 0.5))
 	_kit.pill("canvas", Vector3(-0.55, FLOOR + 0.16, 3.30), Vector3(-0.55, FLOOR + 0.16, 3.60), 0.15)
-	_place("ammo_case", Vector3(0.78, FLOOR + 0.095, -1.35))
+	_place("ammo_case", Vector3(0.56, FLOOR + 0.095, -1.35))
 	for z: float in _lamps():
 		var roof := skin(z, 0.0, 0.0)
 		_kit.tube("alloy", roof, roof - Vector3(0, 0.10, 0), 0.05, 0.065)
@@ -385,7 +383,7 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.44 * side, 0.6, PILOT_SEAT.z), Vector3(0.46, 1.6, 0.62))
 		_solid(body, Vector3(0.66 * side, FLOOR + 0.19, 0.85), Vector3(0.27, 0.38, 0.50))
 	_solid(body, Vector3(-0.83, -0.10, -2.40), Vector3(0.60, 1.6, 1.4))               # radio desk
-	_solid(body, Vector3(0.78, FLOOR + 0.10, -1.35), Vector3(0.27, 0.20, 0.48))
+	_solid(body, Vector3(0.56, FLOOR + 0.10, -1.35), Vector3(0.27, 0.20, 0.48))
 	_solid(body, Vector3(-0.55, FLOOR + 0.16, 3.45), Vector3(0.30, 0.32, 0.60))
 	_solid(body, Vector3(0, 0.8, FLOOR_BACK + 0.25), Vector3(2.6, 4.0, 0.5))
 	_solid(body, Vector3(0, 0.8, COCKPIT_FRONT - 0.25), Vector3(2.6, 4.0, 0.5))
