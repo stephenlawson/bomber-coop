@@ -2,16 +2,18 @@ class_name Wounds
 extends Node
 ## Who is hurt, and who is helping them.
 ##
-## The host decides who is hit and when someone passes out. Nobody dies. A
-## wound bleeds until it is bandaged, and a person who has lost too much blood
-## passes out, slumped in the seat or lying on the floor, until a crewmate
-## brings them round. Alone they come to by themselves, but it takes much longer.
+## The host decides who is hit, who passes out and who dies. A wound bleeds until
+## it is bandaged, and a person who has lost too much blood passes out, slumped in
+## the seat or lying on the floor. Without a crewmate's help they then bleed to
+## death. Only somebody who isn't bleeding, such as from burns, comes to alone.
+## More hits or a fire kill as well, and the dead stay dead until the next flight.
 
 const BLEEDS := 0.014           # health lost per second, for each point of harm
 const BLEEDS_MOST := 0.9
 const SPARED := 4.0             # seconds before the same person can be hit again
 const GETS_THROUGH := 0.85      # the rest stops in armor plate, or misses after all
 const NEAR := 0.32              # how close to the spine a bullet must pass
+const LOW_DOWN := 0.35          # someone lying on the floor is a smaller target
 const REACH := 1.35
 const BY_FRIEND := 4.0          # seconds to bandage someone
 const WAKING := 6.0             # and to bring them round
@@ -21,11 +23,15 @@ const AFTER_FRIEND := 80.0      # health after treatment
 const AFTER_SELF := 45.0
 const AFTER_WAKING := 50.0
 const WEAK_BELOW := 75.0
+const DEAD_BELOW := -40.0       # health goes on falling after someone passes out at 0
+const FAINT_LEAST := -10.0      # one wound alone leaves this much, so there is time to help
+const FADES := 0.5              # health lost per second while bleeding on the floor
+const REPLACED := 30.0          # free flight has no end, so there a new crewman steps in
 
-enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED }
+enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED, DIED, STEPPED_IN }
 
 var game: Node
-var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times}
+var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times, dead}. The dead are down as well
 var helping: Dictionary = {}    # helper's id -> patient's id
 var treated := 0                # these three are for the tests
 var hits := 0
@@ -64,6 +70,7 @@ func clear() -> void:
 	_held = false
 	for member: CrewMember in game.crew.values():
 		member.set_down(false)
+		member.set_dead(false)
 		member.dressed = false
 		member.pace = 1.0
 
@@ -76,12 +83,25 @@ func forget(id: int) -> void:
 
 func of(id: int) -> Dictionary:
 	if not people.has(id):
-		people[id] = {"health": 100.0, "bleed": 0.0, "down": false, "dressed": false, "times": 0}
+		people[id] = {"health": 100.0, "bleed": 0.0, "down": false, "dressed": false, "times": 0, "dead": false}
 	return people[id]
 
 
 func down(id: int) -> bool:
 	return people.has(id) and people[id].down
+
+
+func dead(id: int) -> bool:
+	return people.has(id) and people[id].dead
+
+
+## Everyone still alive, unconscious or not, in the order they came aboard.
+func living() -> Array[int]:
+	var out: Array[int] = []
+	for id: int in game.crew:
+		if not dead(id):
+			out.append(id)
+	return out
 
 
 ## How well someone can still work, from 1 down to 0.
@@ -114,12 +134,21 @@ func show_all() -> void:
 func report() -> String:
 	var hurt := 0
 	var out := 0
+	var killed := 0
 	for id: int in people:
-		hurt += int(people[id].times > 0)
-		out += int(people[id].down)
-	if hurt == 0:
-		return "Unhurt"
-	return "%d wounded" % hurt + (", %d unconscious" % out if out else "")
+		killed += int(people[id].dead)
+		hurt += int(people[id].times > 0 and not people[id].dead)
+		out += int(people[id].down and not people[id].dead)
+	var parts: Array[String] = []
+	for part: Array in [[killed, "killed"], [hurt, "wounded"], [out, "unconscious"]]:
+		if part[0] > 0:
+			parts.append("%d %s" % part)
+	return ", ".join(parts) if parts else "Unhurt"
+
+
+## How many have died on this flight.
+func lost() -> int:
+	return people.values().filter(func(p: Dictionary) -> bool: return p.dead).size()
 
 
 # --- the host's side ---------------------------------------------------------
@@ -133,7 +162,7 @@ func pierce(from: Vector3, way: Vector3, harm: float) -> void:
 	var least := NEAR
 	var place := Vector3.ZERO
 	for id: int in game.crew:
-		if down(id) or _spared.get(id, 0.0) > 0.0:
+		if dead(id) or _spared.get(id, 0.0) > 0.0 or down(id) and randf() > LOW_DOWN:
 			continue
 		var spine := _spine(game.crew[id])
 		var near := Geometry3D.get_closest_points_between_segments(from, to, spine[0], spine[1])
@@ -160,6 +189,8 @@ func _spine(member: CrewMember) -> PackedVector3Array:
 
 func wound(id: int, harm: float, how := HIT) -> void:
 	var p := of(id)
+	if p.dead:
+		return
 	_spared[id] = SPARED
 	p.health -= harm
 	if how != BURNED:           # a burn weakens, but there is nothing to bandage
@@ -167,16 +198,37 @@ func wound(id: int, harm: float, how := HIT) -> void:
 		p.dressed = false
 		p.times += 1
 		hits += 1
-	if p.health <= 0.0:
+	if p.health <= DEAD_BELOW:
+		_die(id)
+	elif p.health <= 0.0 and not p.down:
 		_faint(id)
 	else:
 		_tell(id, how)
 
 
+## Enough to pass out, and no more. For the tests.
+func knock_out(id: int) -> void:
+	of(id).health = 1.0
+	wound(id, 6.0)
+
+
+func _die(id: int) -> void:
+	var p := of(id)
+	p.dead = true
+	p.down = true
+	p.bleed = 0.0
+	p.health = DEAD_BELOW
+	_slept[id] = 0.0
+	_stop(id)
+	if not game.hull.slumps(game.crew[id].station):
+		game._give_seat(id, "")
+	_tell(id, DIED)
+
+
 func _faint(id: int) -> void:
 	var p := of(id)
-	p.health = 0.0
-	p.bleed = 0.0
+	p.health = maxf(p.health, FAINT_LEAST)
+	p.bleed = FADES if p.bleed > 0.0 else 0.0
 	p.down = true
 	_slept[id] = 0.0
 	_stop(id)
@@ -187,7 +239,7 @@ func _faint(id: int) -> void:
 
 func _tell(id: int, what: int, by := 0) -> void:
 	var p := of(id)
-	changed.rpc(id, [p.health, p.bleed, p.down, p.dressed, p.times], what, by)
+	changed.rpc(id, [p.health, p.bleed, p.down, p.dressed, p.times, p.dead], what, by)
 
 
 func _physics_process(delta: float) -> void:
@@ -199,7 +251,18 @@ func _physics_process(delta: float) -> void:
 			continue
 		var p: Dictionary = people[id]
 		_spared[id] = maxf(_spared.get(id, 0.0) - delta, 0.0)
-		if p.down:
+		if p.dead:
+			_slept[id] = _slept.get(id, 0.0) + delta
+			if not game.mission.on and _slept[id] > REPLACED:
+				people.erase(id)
+				_tell(id, STEPPED_IN)
+		elif p.down and p.bleed > 0.0:
+			# Someone who is being treated does not slip away under their friend's hands.
+			if not helping.values().has(id):
+				p.health -= p.bleed * delta
+			if p.health <= DEAD_BELOW:
+				_die(id)
+		elif p.down:
 			_slept[id] = _slept.get(id, 0.0) + delta
 			if _slept[id] > COMES_TO:
 				p.down = false
@@ -283,6 +346,7 @@ func changed(id: int, state: Array, what: int, by: int) -> void:
 		p.down = state[2]
 		p.dressed = state[3]
 		p.times = state[4]
+		p.dead = state[5]
 		treated += int(what in [DRESSED, WOKEN])
 		faints += int(what == FAINTED)
 		_show(id)
@@ -298,6 +362,7 @@ func _show(id: int) -> void:
 		return
 	var member: CrewMember = game.crew[id]
 	member.set_down(people[id].down)
+	member.set_dead(people[id].dead)
 	member.dressed = people[id].dressed
 
 
@@ -305,11 +370,11 @@ func _announce(id: int, what: int, by: int) -> void:
 	var mine := id == Net.my_id()
 	if game.crew.has(id):
 		var at: Vector3 = game.crew[id].shown_position() + Vector3(0, 1.0, 0)
-		if what == HIT or what == FAINTED:
+		if what in [HIT, FAINTED, DIED]:
 			game.combat._play_at(GunSound.body(), at, 0.0 if mine else -4.0, 4.0)
 	if mine and what == BURNED and _screen:
 		_screen.flash()
-	if mine and what in [HIT, FAINTED]:
+	if mine and what in [HIT, FAINTED, DIED]:
 		game.combat.shake = 1.0
 		if _screen:
 			_screen.flash()
@@ -321,6 +386,8 @@ func _announce(id: int, what: int, by: int) -> void:
 		HIT: game._hud.notice("You are hit" if mine else "%s is hit" % who)
 		BURNED: game._hud.notice("The fire is burning you. Get away from it" if mine else "%s is burned" % who)
 		FAINTED: game._hud.notice("You passed out" if mine else "%s passed out" % who)
+		DIED: game._hud.notice("You were killed" if mine else "%s is dead" % who)
+		STEPPED_IN: game._hud.notice("You are a new crewman, in good health" if mine else "A new crewman takes over from %s" % who)
 		CAME_TO: game._hud.notice("You came to" if mine else "%s came to" % who)
 		DRESSED:
 			if by == id:
@@ -333,7 +400,7 @@ func _announce(id: int, what: int, by: int) -> void:
 # --- every frame, on every PC --------------------------------------------------
 
 func can_help(helper: int, patient: int, slack := 0.0) -> bool:
-	if not game.crew.has(helper) or not people.has(patient) or not game.crew.has(patient) or down(helper):
+	if not game.crew.has(helper) or not people.has(patient) or not game.crew.has(patient) or down(helper) or dead(patient):
 		return false
 	var p: Dictionary = people[patient]
 	if helper == patient:
@@ -395,7 +462,9 @@ func update(delta: float) -> void:
 	for id: int in people:
 		var p: Dictionary = people[id]
 		if not Net.is_host() and p.bleed > 0.0:
-			p.health = maxf(p.health - p.bleed * delta, 1.0)      # the host says when it is too much
+			# The host says when it is too much.
+			if not (p.down and helping.values().has(id)):
+				p.health = maxf(p.health - p.bleed * delta, DEAD_BELOW + 1.0 if p.down else 1.0)
 		if game.crew.has(id):
 			game.crew[id].pace = lerpf(0.5, 1.0, strength(id))
 	_my_work = _my_work + delta if busy() else 0.0
@@ -407,6 +476,8 @@ func update(delta: float) -> void:
 			_hands.queue_free()
 			_hands = null
 		var p: Dictionary = people.get(me, {})
+		if dead(me) and game.spectator.on():
+			p = {}
 		_screen.show_state(clampf(1.0 - p.health / WEAK_BELOW, 0.0, 1.0) if p else 0.0, p.get("bleed", 0.0), p.get("down", false), delta)
 
 
@@ -425,7 +496,9 @@ func sway(mine: CrewMember, delta: float) -> void:
 func prompt() -> String:
 	var me := Net.my_id()
 	if down(me):
-		return "You passed out. A crewmate can bring you round"
+		if of(me).bleed <= 0.0:
+			return "You passed out. A crewmate can bring you round"
+		return "You are bleeding to death. A crewmate has %d seconds to reach you" % time_left(me)
 	if busy():
 		var patient: int = helping[me]
 		var part := clampi(roundi(_my_work / _takes(me, patient) * 10.0), 0, 10)
@@ -441,6 +514,11 @@ func prompt() -> String:
 	return "Hold H to %s %s" % ["bring round" if down(near) else "treat", game.roster.get(near, "your crewmate")]
 
 
+## Seconds until someone unconscious bleeds to death.
+func time_left(id: int) -> int:
+	return ceili(maxf(people[id].health - DEAD_BELOW, 0.0) / FADES)
+
+
 ## The others who need help, one per line.
 func crew_list() -> String:
 	var out: Array[String] = []
@@ -448,9 +526,9 @@ func crew_list() -> String:
 		if id == Net.my_id() or not game.crew.has(id):
 			continue
 		var p: Dictionary = people[id]
-		if not p.down and p.bleed <= 0.0:
+		if p.dead or not p.down and p.bleed <= 0.0:
 			continue
 		var station: String = game.crew[id].station
 		var place: String = " (%s)" % game.hull.stations[station].label if station != "" else ""
-		out.append("%s%s %s" % [game.roster.get(id, "Someone"), place, "is unconscious" if p.down else "is bleeding"])
+		out.append("%s%s %s" % [game.roster.get(id, "Someone"), place, ("is dying, %d s left" % time_left(id) if p.bleed > 0.0 else "is unconscious") if p.down else "is bleeding"])
 	return "\n".join(out)

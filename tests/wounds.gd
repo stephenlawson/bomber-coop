@@ -84,6 +84,7 @@ func _run() -> void:
 	_hold(KEY_W, false)
 	_check(at.distance_to(me.shown_position()) < 0.05 and me.seated, "no key does anything meanwhile")
 	_check(game.flight.stick == Vector2.ZERO and absf(game.flight.shown.bank) < 0.1, "the plane holds its course")
+	w.of(1).bleed = 0.0      # as if somebody had been hurt without bleeding, see deaths.gd for the rest
 	await _wait(Wounds.COMES_TO - 10.0)
 	_check(w.down(1), "still out after %.0f seconds" % (Wounds.COMES_TO - 5.0))
 	await _wait(10.0)
@@ -108,10 +109,10 @@ func _run() -> void:
 	_hold(KEY_H, false)
 	await _wait(0.1)
 	_check(w.of(SAM).bleed == 0.0 and w.of(SAM).health >= Wounds.AFTER_FRIEND and sam.dressed, "holding H bandages a crewmate, better than alone")
-	w.wound(SAM, 200.0)
+	w.knock_out(SAM)
 	await _wait(0.2)
 	_check(sam.down, "a crewmate can pass out")
-	_check(w.crew_list() == "Sam is unconscious", "and is on the list: '%s'" % w.crew_list())
+	_check(w.crew_list().begins_with("Sam is dying"), "and is on the list: '%s'" % w.crew_list())
 	_hold(KEY_H, true)
 	await _wait(Wounds.WAKING - 1.0)
 	_check(sam.down, "bringing someone round takes longer")
@@ -132,7 +133,7 @@ func _run() -> void:
 	w.wound(SAM, 10.0)
 	_check(w.patient_near() == SAM, "a bleeding crewmate comes before me")
 	w.wound(98, 10.0)
-	w.wound(SAM, 200.0)
+	w.knock_out(SAM)
 	_check(w.patient_near() == SAM, "and one who has passed out before everyone")
 	game._apply_roster({1: "Me", SAM: "Sam"})
 
@@ -157,7 +158,7 @@ func _run() -> void:
 		w.clear()
 		game._give_seat(SAM, seat)
 		await _wait(0.1)
-		w.wound(SAM, 200.0)
+		w.knock_out(SAM)
 		await _wait(0.1)
 		var where: Vector3 = game.hull.stations[seat].exit
 		me.climb_to(where)
@@ -178,7 +179,7 @@ func _run() -> void:
 	await _wait(0.1)
 	await _tap(KEY_E)
 	_check(sam.station == "pilot" and not me.seated, "nobody can push a healthy pilot out")
-	w.wound(SAM, 200.0)
+	w.knock_out(SAM)
 	await _wait(0.1)
 	await _tap(KEY_E)
 	_check(me.station == "pilot" and game.pilot_id == 1 and sam.down and not sam.seated, "E moves an unconscious pilot aside and takes the controls, %s" % me.station)
@@ -194,7 +195,7 @@ func _run() -> void:
 	_check(tight.is_empty(), "there is room on the floor beside every seat %s" % [tight])
 
 	# Joining late, and starting over.
-	w.wound(SAM, 200.0)
+	w.knock_out(SAM)
 	await _wait(0.1)
 	var parcel: Array = bytes_to_var(var_to_bytes(w.pack()))
 	w.clear()

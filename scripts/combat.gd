@@ -429,7 +429,7 @@ func update(delta: float) -> void:
 		if guns.is_empty() or member.down:
 			continue
 		points[member.station] = aim_point(member)
-		if member.is_me:
+		if member.is_me or member.watched:
 			game.hull.frame_target(member.station, _framed, delta)
 		triggers[member.station] = member
 	var mine: CrewMember = game.me()
@@ -445,7 +445,8 @@ func update(delta: float) -> void:
 	# The turrets need a moment to swing round, so do not complain at once.
 	_stuck_for = _stuck_for + delta if stuck else 0.0
 	blocked = _stuck_for > 0.7
-	game.hull.update_stations(looks, points, aims, mine.station if mine else "", delta)
+	var eyes: CrewMember = game.spectator.who() if game.spectator.on() else mine
+	game.hull.update_stations(looks, points, aims, eyes.station if eyes else "", delta)
 	_fire_turrets(shooting, delta)
 	_fire_fighters(delta)
 	_shots.step(delta, _stopped)
@@ -574,7 +575,7 @@ func aim_point(member: CrewMember) -> Vector3:
 		if f.phase != Fighter.DOWN and way.length() < 1300.0 and look.angle_to(way) < least:
 			least = look.angle_to(way)
 			best = f
-	if member.is_me:
+	if member.is_me or member.watched:
 		_framed = atan(WINGS / best.shown_at.distance_to(eye)) if best else 0.0
 	if best == null:
 		return view.origin - view.basis.z * 450.0

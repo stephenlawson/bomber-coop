@@ -22,6 +22,7 @@ var fires := Fires.new()
 var engine_fires := EngineFires.new()
 var sight := BombSight.new()
 var ai := CrewAI.new()
+var spectator := Spectator.new()
 var roster: Dictionary = {}     # id -> name
 var crew: Dictionary = {}       # id -> CrewMember
 var seats: Dictionary = {}      # station -> id, below zero for the AI crew
@@ -79,6 +80,8 @@ func _ready() -> void:
 	add_child(engine_fires)
 	sight.game = self
 	add_child(sight)
+	spectator.game = self
+	add_child(spectator)
 	add_child(_papers)
 	combat.name = "Combat"
 	combat.game = self
@@ -136,7 +139,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -537,6 +540,8 @@ func _physics_process(delta: float) -> void:
 		sight.steer = 0.0
 		sight.set_open(false)
 		wounds.hold(false)
+		if spectator.on() and not bot:
+			_fly_camera(delta)
 	else:
 		if bot:
 			bot.drive(mine, delta)
@@ -570,6 +575,7 @@ func _process(delta: float) -> void:
 	wounds.update(delta)
 	fires.update(delta)
 	engine_fires.update(delta)
+	spectator.update(delta)
 	flight.engines = combat.running()
 	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
 	_check_ground()
@@ -579,20 +585,16 @@ func _process(delta: float) -> void:
 	if camera_taken:
 		combat.draw_from(_camera.position)
 		return
-	if mine and sight.open:
+	if mine and spectator.on():
+		_camera.fov = lerpf(_camera.fov, spectator.aim(_camera), 1.0 - exp(-delta * 12.0))
+		_shake_view(_camera, 0.0)
+		_update_hud(mine)
+	elif mine and sight.open:
 		sight.look_through(_camera, delta)
 		_update_hud(mine)
 	elif mine:
-		var view := mine.eye_transform()
-		# Engine vibration. Small enough to feel rather than see.
-		var t := Net.now()
-		view.origin += Vector3(sin(t * 47.0), sin(t * 59.0 + 1.0), 0.0) * 0.0007
-		var jolt := combat.shake * combat.shake
-		view.origin += Vector3(sin(t * 83.0), sin(t * 97.0 + 2.0), 0.0) * 0.008 * jolt
-		view.basis *= Basis.from_euler(Vector3(sin(t * 71.0), sin(t * 89.0), sin(t * 63.0)) * 0.006 * jolt)
-		if mine.firing and not combat.blocked:
-			view.origin += Vector3(sin(t * 160.0), sin(t * 137.0), 0.0) * 0.0011
-		_camera.transform = view
+		_camera.transform = mine.eye_transform()
+		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
 		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else 74.0, 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
 	elif not _aboard:
@@ -605,10 +607,47 @@ func _process(delta: float) -> void:
 	combat.draw_from(_camera.position)
 
 
+## Engine vibration, too small to see but easy to feel, and everything that hits us.
+func _shake_view(camera: Camera3D, guns: float) -> void:
+	if spectator.on() and spectator.watching == 0:
+		return
+	var view := camera.transform
+	var t := Net.now()
+	view.origin += Vector3(sin(t * 47.0), sin(t * 59.0 + 1.0), 0.0) * 0.0007
+	var jolt := combat.shake * combat.shake
+	view.origin += Vector3(sin(t * 83.0), sin(t * 97.0 + 2.0), 0.0) * 0.008 * jolt
+	view.basis *= Basis.from_euler(Vector3(sin(t * 71.0), sin(t * 89.0), sin(t * 63.0)) * 0.006 * jolt)
+	view.origin += Vector3(sin(t * 160.0), sin(t * 137.0), 0.0) * guns
+	camera.transform = view
+
+
 # --- input and display -----------------------------------------------------
 
 func _key(code: Key) -> float:
 	return 1.0 if Input.is_physical_key_pressed(code) else 0.0
+
+
+func _fly_camera(delta: float) -> void:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys"):
+		spectator.fly(Vector3(_key(KEY_D) - _key(KEY_A), _key(KEY_R) - _key(KEY_F), _key(KEY_S) - _key(KEY_W)), _key(KEY_SHIFT) > 0.0, delta)
+
+
+## A dead player's mouse and keys. Whatever is left also works as usual.
+func _spectate(event: InputEvent) -> bool:
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
+	if event is InputEventMouseMotion:
+		if captured and spectator.on():
+			spectator.look(event.screen_relative * 0.0022 * _camera.fov / 74.0)
+		return true
+	if event is InputEventMouseButton and event.pressed and captured:
+		if spectator.on() and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			spectator.next(1 if event.button_index == MOUSE_BUTTON_LEFT else -1)
+		return true
+	if event is InputEventKey and event.physical_keycode == KEY_SPACE:
+		if event.pressed and not event.echo and spectator.on():
+			spectator.watch(0) if spectator.watching != 0 else spectator.next(1)
+		return true
+	return event is InputEventKey and (event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C, KEY_X, KEY_Q] or event.physical_keycode >= KEY_0 and event.physical_keycode <= KEY_9)
 
 
 ## Gunners can lean in for a closer look.
@@ -687,14 +726,16 @@ func _crew_table() -> String:
 		var who := "empty"
 		if seats.has(station):
 			who = "you" if seats[station] == Net.my_id() else _who(seats[station])
-			if wounds.down(seats[station]):
+			if wounds.dead(seats[station]):
+				who += ", dead"
+			elif wounds.down(seats[station]):
 				who += ", unconscious"
 			elif wounds.of(seats[station]).bleed > 0.0:
 				who += ", bleeding"
 		out += "%d   %s:  %s\n" % [number % 10, (hull.stations[station].label as String).capitalize(), who]
 	for id: int in crew:
 		if seats.find_key(id) == null and id != Net.my_id():
-			out += "     On their feet:  %s\n" % _who(id)
+			out += "     %s:  %s\n" % ["Dead" if wounds.dead(id) else ("On the floor" if wounds.down(id) else "On their feet"), _who(id)]
 	if way_in:
 		out += "\n" + way_in.lines()
 	return out + "\nPress a number to change places.  C closes this"
@@ -763,7 +804,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mine := me()
 	if mine == null or bot:
 		return
-	if wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C]):
+	if wounds.dead(mine.id):
+		_list_open = false
+		if _spectate(event):
+			return
+	elif wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C]):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
 		sight.move(event.screen_relative)
@@ -956,6 +1001,12 @@ func _update_hud(mine: CrewMember) -> void:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
+	elif wounds.dead(mine.id):
+		_hud.prompt(spectator.prompt() if spectator.on() else "You were killed")
+		_hud.status(spectator.help() if spectator.on() else "")
+		_hud.marks([])
+		_hud.foes([])
+		return
 	elif wounds.prompt() != "":
 		var text := wounds.prompt()
 		var by := near_seat(mine) if not mine.seated and not wounds.busy() and not wounds.down(mine.id) else ""

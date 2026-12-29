@@ -141,6 +141,8 @@ func rebalance(left_seat := "") -> void:
 		var out: Mind
 		for mind: Mind in minds.values():
 			var use := _worth(mind.member.station) + (5.0 if mind.job in [AID, FIRE] else 0.0)
+			if game.wounds.dead(mind.id):
+				use = -1.0
 			if use < least:
 				least = use
 				out = mind
@@ -243,6 +245,8 @@ func _vacant(station: String) -> bool:
 		return true
 	if not game.wounds.down(who):
 		return false
+	if game.wounds.dead(who):
+		return true
 	# Whoever passed out is brought round where they sit, unless it cannot wait.
 	return station == "pilot" or _worth(station) >= 5.0 or is_ai(who) and _calm < 4.0 and _worth(station) > 0.7
 
@@ -282,7 +286,7 @@ func _drop_job(mind: Mind) -> void:
 
 
 func _needs_help(id: int) -> bool:
-	return game.crew.has(id) and game.wounds.people.has(id) and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
+	return game.crew.has(id) and game.wounds.people.has(id) and not game.wounds.dead(id) and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
 
 
 func _able(mind: Mind) -> bool:
@@ -335,7 +339,8 @@ func _plan_aid(fight: bool) -> void:
 
 
 func _urgency(id: int) -> float:
-	return (10.0 if game.wounds.down(id) else 0.0) + (5.0 if id > 0 else 0.0) + (3.0 if game.crew[id].station == "pilot" else 0.0)
+	# Whoever has the least time left comes first.
+	return (10.0 + (20.0 - game.wounds.time_left(id) * 0.1 if game.wounds.of(id).bleed > 0.0 else 0.0) if game.wounds.down(id) else 0.0) + (5.0 if id > 0 else 0.0) + (3.0 if game.crew[id].station == "pilot" else 0.0)
 
 
 func _is_helped(id: int) -> bool:

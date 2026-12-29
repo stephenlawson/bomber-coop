@@ -188,7 +188,7 @@ func _rules() -> void:
 	_check(me.station == "pilot" and game.pilot_id == 1 and game.flight.flying, "and I can take the controls")
 
 	# The pilot passes out.
-	w.wound(1, 200.0)
+	w.knock_out(1)
 	await _wait(0.2)
 	_check(w.down(1) and me.station == "pilot", "I pass out at the controls")
 	took = await _until(func() -> bool: return game.pilot_id < 0, 30.0)
@@ -201,7 +201,7 @@ func _rules() -> void:
 	# One of them passes out.
 	w.clear()
 	var hurt: int = game.seats["top"]
-	w.wound(hurt, 200.0)
+	w.knock_out(hurt)
 	took = await _until(func() -> bool: return not w.down(hurt), 60.0)
 	_check(took >= 0.0, "a gunner who passed out is brought round, after %.1f s" % took)
 
@@ -223,7 +223,7 @@ func _rules() -> void:
 	for station: String in ["pilot", "bombardier", "right", "tail"]:
 		if game.seats.get(station, 0) < 0:
 			struck.append(game.seats[station])
-			w.wound(game.seats[station], 200.0)
+			w.knock_out(game.seats[station])
 	took = await _until(func() -> bool: return game.pilot_id != 0 and not w.down(game.pilot_id), 30.0)
 	_check(took >= 0.0, "with %d passed out at once, somebody still takes the controls, after %.1f s" % [struck.size(), took])
 	took = await _until(func() -> bool: return struck.all(func(id: int) -> bool: return not w.down(id)), 90.0)

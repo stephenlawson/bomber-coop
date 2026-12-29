@@ -72,7 +72,7 @@ func _help(mine: CrewMember, delta: float) -> void:
 	var w: Wounds = game.wounds
 	var best := 0
 	for id: int in w.people:
-		if id != mine.id and game.crew.has(id) and (w.down(id) or w.of(id).bleed > 0.0) and (best == 0 or w.down(id) and not w.down(best)):
+		if id != mine.id and game.crew.has(id) and not w.dead(id) and (w.down(id) or w.of(id).bleed > 0.0) and (best == 0 or w.down(id) and not w.down(best)):
 			best = id
 	_hurt_for += delta
 	if best == 0 and w.of(mine.id).bleed > 0.0 and _hurt_for < 11.0:

@@ -141,8 +141,10 @@ func leaks(id: int) -> float:
 	var p: Dictionary = game.wounds.people.get(id, {})
 	if p.is_empty() or p.dressed:
 		return 0.0
+	if p.dead:
+		return 1.0 if game.wounds._slept.get(id, 0.0) < 25.0 else 0.0
 	if p.down:
-		return 1.0
+		return 1.0 if p.bleed > 0.0 else 0.0
 	var bleed: float = p.bleed
 	var health: float = p.health
 	return clampf(bleed / 0.7 * 0.6 + (1.0 - health / 100.0) * 0.5, 0.1, 1.0) if bleed > 0.0 else 0.0

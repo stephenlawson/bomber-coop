@@ -28,6 +28,8 @@ var ducked := false        # keeps their head down
 var pick := 0              # which of the seat's turrets they chose, counting from 1. 0 is all of them
 var fell_count := 0
 var down := false          # passed out, on the floor
+var dead := false          # and down as well
+var watched := false       # a dead player looks through their eyes
 var dressed := false       # wears a bandage
 var carrying := false      # a fire extinguisher
 var pace := 1.0            # slower when hurt
@@ -61,11 +63,29 @@ func setup(new_id: int, title: String, mine: bool, plane: Hull) -> void:
 	_fit_shape()
 	if not mine:
 		_shape.disabled = true
-		if DisplayServer.get_name() != "headless":
-			_avatar = CrewAvatar.new()
-			_avatar.title = title
-			add_child(_avatar)
+		_show_body(title)
 	place(hull.spawn)
+
+
+func _show_body(title: String) -> void:
+	if _avatar == null and DisplayServer.get_name() != "headless":
+		_avatar = CrewAvatar.new()
+		_avatar.title = title
+		add_child(_avatar)
+
+
+## Once I am dead, I see my own body from outside.
+func set_dead(yes: bool) -> void:
+	if yes == dead:
+		return
+	dead = yes
+	if not is_me:
+		return
+	if yes:
+		_show_body("")
+	elif _avatar:
+		_avatar.queue_free()
+		_avatar = null
 
 
 func _fit_shape() -> void:
@@ -246,8 +266,9 @@ func update_shown(delta: float) -> void:
 	if is_me:
 		_shown = _previous.lerp(_current, Engine.get_physics_interpolation_fraction())
 		_ease = move_toward(_ease, 0.0, delta * 1.8)
-		return
-	var s := _buffer.sample(Net.frame_time) if not puppet else {}
+		if _avatar == null:
+			return
+	var s := _buffer.sample(Net.frame_time) if not puppet and not is_me else {}
 	if puppet:
 		_shown = _previous.lerp(_current, Engine.get_physics_interpolation_fraction())
 	elif not s.is_empty():
@@ -269,7 +290,7 @@ func update_shown(delta: float) -> void:
 		firing = int(b[5]) % 2 == 1
 		ducked = int(b[5]) & 2 != 0
 		pick = int(b[5]) >> 2
-	if not puppet:
+	if not puppet and not is_me:
 		position = _shown
 	if _avatar:
 		_avatar.position = _shown - position
@@ -284,7 +305,7 @@ func update_shown(delta: float) -> void:
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
 		_avatar.standing = seated and hull.stations[station].get("stand", false)
 		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0
-		_avatar.visible = not (seated and hull.stations[station].get("hidden", false))
+		_avatar.visible = not watched and not (seated and hull.stations[station].get("hidden", false))
 		_avatar.down = down
 		_avatar.ducked = ducked
 		if not down:

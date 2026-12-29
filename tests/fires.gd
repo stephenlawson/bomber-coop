@@ -176,7 +176,7 @@ func _run() -> void:
 	_hold(KEY_H, false)
 	await _wait(0.1)
 	_check(w.of(SAM).bleed == 0.0 and f.held.has(1), "somebody who carries one can still bandage a crewmate")
-	w.wound(1, 200.0)
+	w.knock_out(1)
 	await _wait(0.2)
 	_check(f.held.is_empty(), "passing out lets go of it")
 	w.clear()

@@ -166,6 +166,8 @@ func _physics_process(delta: float) -> void:
 func _next_step(s: FlightState) -> int:
 	if step == OVER:
 		return OVER
+	if game.crew and game.wounds.living().is_empty():
+		return OVER
 	if s.ground == FlightState.WRECKED:
 		return OVER if s.speed < 1.0 else step
 	var home := Land.home_distance(s)
@@ -211,7 +213,8 @@ func destroyed() -> int:
 
 
 func _result(s: FlightState) -> Dictionary:
-	var lost := s.ground == FlightState.WRECKED
+	var alone: bool = game.wounds.living().is_empty()
+	var lost := s.ground == FlightState.WRECKED or alone
 	var at_home := Land.home_distance(s) < 5000.0
 	var flat := destroyed()
 	var hurt := 0
@@ -225,13 +228,14 @@ func _result(s: FlightState) -> Dictionary:
 		shot += int(game.combat.kills[id])
 	var landing := "Smooth"
 	if lost:
-		landing = "Crashed"
+		landing = "Crashed" if not alone else "None. Nobody was left to land"
 	elif s.ground == FlightState.SLIDING:
 		landing = "On its belly"
 	elif touch > 3.2:
 		landing = "Hard"
 	elif touch > 1.8:
 		landing = "Firm"
+	var killed: int = game.wounds.lost()
 	if not lost and not Land.on_runway(s.x, s.z):
 		landing += ", off the runway"
 	var bombing := "The target was not hit."
@@ -244,10 +248,14 @@ func _result(s: FlightState) -> Dictionary:
 	elif bombs == load_size:
 		bombing = "The bombs were never dropped."
 	var ending := "The plane and crew are home."
-	if lost:
+	if alone:
+		ending = "The whole crew was killed."
+	elif lost:
 		ending = "The plane is lost."
 	elif not at_home:
 		ending = "The plane came down away from base."
+	elif killed > 0:
+		ending = "The plane is home, but %d of the crew did not live to see it." % killed
 	return {
 		"title": "MISSION REPORT",
 		"lines": [

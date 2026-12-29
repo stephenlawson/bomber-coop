@@ -225,13 +225,13 @@ func _scorch_people(delta: float) -> void:
 		for spot: int in burning:
 			if is_in(at, spot, burning[spot]):
 				near = maxf(near, burning[spot])
-		if near == 0.0 or game.wounds.down(id):
+		if near == 0.0 or game.wounds.dead(id):
 			_heat[id] = maxf(_heat.get(id, 0.0) - delta, 0.0)
 			continue
 		_heat[id] = _heat.get(id, 0.0) + near * delta
 		if _heat[id] > 1.6:
 			_heat[id] = 0.0
-			game.wounds.wound(id, 5.0 + 5.0 * near, Wounds.BURNED)
+			game.wounds.wound(id, (5.0 + 5.0 * near) * (0.6 if game.wounds.down(id) else 1.0), Wounds.BURNED)
 
 
 ## Where someone's eyes are. Only your own PC knows whether you crawl.

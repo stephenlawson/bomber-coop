@@ -197,7 +197,7 @@ func _hurt_people() -> void:
 		_hurt = 1
 		for id: int in game.crew:
 			if game.crew[id].station == "top":
-				game.wounds.wound(id, 120.0)
+				game.wounds.knock_out(id)
 	elif _hurt == 1 and _settled > 6.0:
 		_hurt = 2
 		game.wounds.wound(1, 30.0)

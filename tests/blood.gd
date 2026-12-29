@@ -102,7 +102,7 @@ func _run() -> void:
 	w.clear()
 	game._give_seat(SAM, "pilot")
 	await _wait(0.1)
-	w.wound(SAM, 200.0)
+	w.knock_out(SAM)
 	await _wait(100.0 if DisplayServer.get_name() == "headless" else 8.0)
 	_check(sam.seated and _pools().size() == 1 and _pools()[0].size <= Blood.LARGEST, "and one under someone slumped in a seat, %.2f m" % _pools()[0].size)
 	game._give_seat(SAM, "")
