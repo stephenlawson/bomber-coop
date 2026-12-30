@@ -2,15 +2,15 @@
 
 **[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 270 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
-## New in v0.5
+## New in v0.6
 
-- **The B-29's side windows are real blisters now,** with the pedestal sight of the real plane instead of a hand-held gun. Through the sight you see a ring of 12 dots and the wingspan dial.
-- **Turrets are shared like in the real B-29,** with primary and secondary control as in its maintenance manual. A switch box between the blisters says which of those two gunners comes first. It works with T from the seat, or with E on foot.
-- **A new B-29 interior:** cockpit, radio and navigator's places, gunners' cabin, back room and tail, after a walk-through of a real one.
-- **Open the bomb bay doors.** The round doors have a window to look at the bombs. Once the bombs are gone you can climb in, and fall out if the belly is open.
-- **Real B-29 bomb loads,** with incendiary clusters, the 4,000 lb bomb and one Pumpkin.
+- **Radio operator,** a new seat in both planes: listen in on the fighters and warn the crew, call our own fighters in Morse, and jam the flak radar.
+- **Real weight and power.** Bombs, fuel and leaks change how the plane flies, and damaged engines pull less. With two engines out she sinks, unless the pilot or bombardier holds J and lets all the bombs go.
+- **An outline of the plane** at the bottom left shows your turrets, the crew, engines, wings and fuel. P hides it.
+- **Four levels:** easy, normal, hard and brutal. Normal is a good deal tougher than before.
+- **The B-17's real way to the nose,** down the opening between the pilots' seats and through the doorway. You can stand bent in the nose now, and the bombardier's gunsight no longer runs into the bombsight.
 
-It does not work together with v0.4, so everyone needs the new download.
+It does not work together with v0.5, so everyone needs the new download.
 
 ## Start
 

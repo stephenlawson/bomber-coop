@@ -6,7 +6,7 @@ extends RefCounted
 ## small charge does little to the neighbors.
 
 ## b17, b29: how many in each bomb bay. Without a list the plane cannot take them.
-## short: how long it is in the B-29, whose bays are a little shorter here than the real ones.
+## weighs: in pounds, where that is not its name. short: how long it is in the B-29, whose bays are a little shorter here than the real ones.
 ## alone: hangs in the middle of its bay, this high, and the racks come out for it.
 ## scatters: into how many patches of fire it breaks up. nose: how blunt it is, as a part of its length.
 ## direct: what one does to the building it lands on, where 1 flattens it.
@@ -22,7 +22,7 @@ const KINDS := [
 	{"pounds": 2000, "model": "M66", "b17": [4], "b29": [4, 4], "direct": 1.60, "reach": 76.0, "crater": 17.0, "blast": 1.80, "heavy": 0.6, "halls": 1.0, "wide": 0.590, "long": 2.30, "use": "forts, submarine pens and big halls"},
 	{"pounds": 500, "name": "incendiary", "model": "E46", "b29": [16, 16], "direct": 0.13, "reach": 16.0, "crater": 7.0, "blast": 0.40, "heavy": 0.0, "halls": 1.0, "wide": 0.370, "long": 1.50, "short": 1.42, "nose": 0.10, "use": "setting wide areas on fire. Each cluster scatters 38 napalm bomblets", "scatters": 7},
 	{"pounds": 4000, "model": "M56", "b29": [2, 2], "direct": 2.30, "reach": 112.0, "crater": 19.0, "blast": 2.40, "heavy": 0.5, "halls": 1.0, "wide": 0.800, "long": 2.75, "nose": 0.13, "use": "whole blocks. A thin case full of explosive"},
-	{"pounds": 6300, "name": "Pumpkin", "model": "Pumpkin", "b29": [1, 0], "direct": 3.20, "reach": 155.0, "crater": 27.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 1.290, "long": 2.75, "alone": -0.605, "use": "one great blast. The case of the Fat Man, filled with ordinary explosive"},
+	{"pounds": 6300, "weighs": 10300, "name": "Pumpkin", "model": "Pumpkin", "b29": [1, 0], "direct": 3.20, "reach": 155.0, "crater": 27.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 1.290, "long": 2.75, "alone": -0.605, "use": "one great blast. The case of the Fat Man, filled with ordinary explosive"},
 ]
 const ORDER: Array[int] = [0, 1, 2, 6, 3, 4, 5, 7, 8]      # by weight
 const USUAL := 2
@@ -33,6 +33,16 @@ static var _meshes: Dictionary[int, ArrayMesh] = {}
 
 static func title(kind: int) -> String:
 	return ("%s lb" % ("%d,%03d" % [KINDS[kind].pounds / 1000, KINDS[kind].pounds % 1000] if KINDS[kind].pounds >= 1000 else str(KINDS[kind].pounds))) + (" " + str(KINDS[kind].name) if KINDS[kind].has("name") else "")
+
+
+## Pounds of one bomb. The Pumpkin is known by the explosive inside.
+static func weight(kind: int) -> float:
+	return KINDS[kind].get("weighs", KINDS[kind].pounds)
+
+
+static func pounds(many: float) -> String:
+	var n := roundi(many)
+	return "%d,%03d pounds" % [n / 1000, n % 1000] if n >= 1000 else "%d pounds" % n
 
 
 ## How many of them hang in each bay of this plane.

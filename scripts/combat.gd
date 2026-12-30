@@ -93,6 +93,8 @@ func _ready() -> void:
 	# For tests: left wing, right wing, tail, fuel left and right, leaks left and right.
 	if Args.has("damaged"):
 		damage.unpack(PackedFloat32Array(Array(Args.text("damaged").split_floats(","))))
+	if Args.has("engines"):        # their health, one to four
+		engines = PackedFloat32Array(Array(Args.text("engines").split_floats(",")))
 	_wait = Args.number("first", Difficulty.now().first)
 	numbers = Args.number("foes", 1.0)
 
@@ -607,6 +609,9 @@ func _tell_damage() -> void:
 		news["The %s tank is dry" % side] = damage.fuel[k] <= 0.0 and not damage.dry()
 	news["Fuel is low"] = damage.left() < 0.15 and not damage.dry()
 	news["Out of fuel. All engines have stopped"] = damage.dry()
+	if game.mission.on and game.mission.step in [Mission.OUTBOUND, Mission.BOMB_RUN, Mission.HOMEWARD] and game.flight.margin < 0.0:
+		news["We can't hold our height with the bombs aboard"] = game.mission.bombs > 0 and not game.mission.dropping
+		news["We can't hold our height. She will get lighter as the fuel burns"] = game.mission.bombs == 0
 	for text: String in news:
 		if news[text] and not _told.has(text) and game._hud:
 			game._hud.notice(text)

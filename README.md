@@ -69,6 +69,7 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 | Ctrl | | Less throttle |
 | G | | Raise or lower the wheels |
 | Space | | Wheel brakes |
+| J | | Hold for a second, as pilot or bombardier: let all the bombs go to save the plane |
 | H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
 | 1 | Draw your pistol, or put it away | Same, but not at a gun |
 | Tab | Show the briefing | Same |
@@ -83,11 +84,11 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 
 The host picks the mission or free flight, and how hard it is, on the start screen. It takes about 18 minutes, alone or with friends.
 
-1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
+1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S when the line at the top left says so, at about 125 mph in a fully loaded B-29. Then raise the wheels with G. She is heavy now and climbs slowly, so let the speed build up first.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
 3. **Get through the flak.** Four batteries open fire about 4 miles out. They aim at where you will be, so weave and change height to throw them off. Bursts close by tear up the wings and tail, hole the tanks and stop engines.
 4. **Bomb it.** Fly steady from about 2 miles out. The bombardier opens the doors, takes the sight and lines up the plane.
-5. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph, then hold Space.
+5. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph in a B-29 and 80 in a B-17, then hold Space.
 
 You can also land on the belly. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
 
@@ -197,6 +198,29 @@ The host picks it on the start screen. C shows which one it is.
 
 The times count from when fighters can come, or from when the last wave is gone. On a mission they also start closer to home on the harder levels. Normal is a good deal tougher than it was up to v0.5.
 
+## Weight and power
+
+![The pilot's line with speed, stalling speed, climb and weight](docs/images/heavy.jpg)
+
+The planes fly on real forces: lift, drag, what the engines pull, and what the plane weighs at that moment. The pilot's line at the bottom shows the speed, the speed at which she stalls, the climb and the weight.
+
+| | B-29 | B-17 |
+|---|---|---|
+| Full, with the usual 500 lb bombs | 127,000 lb | 59,200 lb |
+| of that, bombs and fuel | 20,000 and 27,000 lb | 8,000 and 10,200 lb |
+| Climbs, full | 910 feet a minute | 920 |
+| One engine out, full | climbs 400 | climbs 380 |
+| Two engines out, full | **sinks 100** | **sinks 80** |
+| Two engines out, bombs gone | climbs 220 | climbs 170 |
+| One engine left, light | sinks 300 | sinks 320 |
+
+- **Bombs, burnt fuel and leaks make her lighter.** She then climbs better, needs less power and flies slower before she stalls. When the bombs leave, she jumps up a little.
+- **A damaged engine pulls less, a dead one nothing.** The plane leans to that side, most of all when she is slow, and the propeller that stands still is a brake.
+- **A tank that has run dry on one side** makes her lean to the other.
+- **Wheels, flaps, open bomb doors and torn wings** slow her down. The copilot sets the flaps with the wheels.
+- **The last resort:** when she can't hold her height, the pilot or the bombardier holds **J** for a second. The doors open and all the bombs go at once. They fall safe and don't explode, so it is no way to hit a target. The AI pilot does it too, when it could not get home otherwise.
+- **She lets you know.** Close to the stalling speed the nose sinks by itself. Give it more power or let it down. Pulling back all the way anyway stalls her.
+
 ## Damage and fuel
 
 ![Fuel streaming from a holed wing](docs/images/leak.jpg)
@@ -207,7 +231,7 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 
 | Hit | What it does |
 |---|---|
-| Engine | Loses power, then stops for good. Any of them can stop. One that is badly shot up can catch fire |
+| Engine | Loses power with every hit, then stops for good. Any of them can stop. One that is badly shot up can catch fire |
 | Wing | That side drops, the plane answers slower, flies slower and stalls sooner |
 | Tail | The nose gets heavy and answers slower |
 | Fuel tank, in each wing | Leaks. Small holes seal themselves, big ones do not |
@@ -215,8 +239,16 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 - **The outline at the bottom left** shows engines, wings, tail and fuel to everyone.
 - **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
 - **An engine on fire** loses health until it stops, and then the wing behind it burns. Nobody can mend it meanwhile. X at the flight engineer's seat (the top gunner's in the B-17) puts it out. There are only three engine extinguishers for the whole flight. Without one, the fire goes out by itself after up to two minutes.
-- **Fuel:** a whole mission uses a little more than half. When one tank is dry, all engines drink from the other. When both are dry, they stop.
-- **How hard it is:** in 22 test missions with a trained AI crew and normal fighters, the B-29 was lost 3 times in 12, and the B-17 came home all 10 times. About half of the planes lost at least one engine. With many fighters, 3 of 4 missions failed. That was before fires. With them, the B-29 crashed 4 times in 12 and the B-17 not once in 6.
+- **Fuel:** a whole mission uses a little more than half, much more at full throttle. When one tank is dry, all engines drink from the other. When both are dry, they stop.
+- **How hard it is:** missions flown by a trained AI crew alone, with "succeeded" meaning the works badly damaged and the plane home:
+
+| Level | B-29 succeeded | B-29 came home | B-17 succeeded |
+|---|---|---|---|
+| Normal | 3 of 5 | 5 of 5 | 4 of 5 |
+| Hard | 4 of 10 | 7 of 10 | 4 of 5 |
+| Brutal | 0 of 5 | 4 of 5 | not tried |
+
+Most of the B-29s that came home without a success had lost two or three engines on the way out and let their bombs go.
 
 In free flight there is no fuel to watch, and two engines always keep running.
 

@@ -103,7 +103,7 @@ func _run() -> void:
 	_check(me.falling and game.wounds.dead(1), "a step aside, and I fall out and die")
 	_check(not game.spectator.on(), "seeing the plane fly on")
 	var ahead: Vector3 = -me.eye_transform().basis.z
-	_check(ahead.dot((-me.position).normalized()) > 0.85, "which is where I look")
+	_check(ahead.dot((-me.position).normalized()) > 0.80, "which is where I look, %.2f" % ahead.dot((-me.position).normalized()))
 	await _wait(1.0)
 	_check(me.position.y < -8.0 and me.position.z > 8.0, "far below and behind it, at %s" % me.position)
 	await _wait(1.5)

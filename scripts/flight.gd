@@ -20,11 +20,17 @@ var meters_flown := 0.0
 var engines := PackedFloat32Array()
 var torn := Vector3.ZERO           # left wing, right wing, tail
 var engine_places := PackedFloat32Array()   # how far right each one sits
+var bomb_weight := 0.0             # pounds of bombs still aboard
+var fuel := PackedFloat32Array([1, 1])      # left and right tank, 1 is full
+var margin := 5.0                  # how fast it could climb at full power, meters per second. Less than 0: it has to come down
+var light_margin := 5.0            # and without the bombs
+var mass := 0.0                    # kilograms, right now
 
 var _previous := FlightState.new()
 var _current := FlightState.new()
 var _buffer := SnapshotBuffer.new()
 var _send_timer := 0.0
+var _margin_in := 0.0
 # Difference between what was on screen and what the new pilot reports. It
 # fades out, so changing pilots never makes the world jump.
 var _error := PackedFloat64Array([0, 0, 0, 0, 0, 0])
@@ -33,12 +39,28 @@ var _clock := 0.0           # when the current state happened
 
 
 func begin(state: FlightState) -> void:
+	mass = weigh()
 	shown = state.copy()
 	_previous = state.copy()
 	_current = state.copy()
 	_buffer.clear()
 	_error.fill(0.0)
 	_need_error = false
+
+
+## Kilograms with what is aboard now.
+func weigh() -> float:
+	return FlightModel.mass(bomb_weight, (fuel[0] + fuel[1]) * 0.5)
+
+
+## The slowest it can fly now, in meters per second.
+func stall() -> float:
+	return FlightModel.stall(shown, mass, torn)
+
+
+## How fast it could climb now, or how fast it has to go down. In meters per second.
+func best_climb(bombs := true) -> float:
+	return FlightModel.best_climb(shown.altitude, mass if bombs else mass - bomb_weight * FlightModel.POUND, engines, engine_places, torn)
 
 
 func set_control(mine: bool, new_epoch: int) -> void:
@@ -85,6 +107,14 @@ func buffet(roll: float, nose: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Bombs leave one after the other, and the plane jumps up a little as they go.
+	var was := mass
+	mass = maxf(mass - 6000.0 * delta, weigh())
+	_margin_in -= delta
+	if _margin_in <= 0.0:
+		_margin_in = 0.5
+		margin = best_climb()
+		light_margin = best_climb(false)
 	if not flying:
 		return
 	# After a hiccup several steps run at once. Stamp them as evenly as they
@@ -94,13 +124,16 @@ func _physics_process(delta: float) -> void:
 	_previous = _current.copy()
 	var way := stick
 	var held := brake
-	var drag := 0.0
+	var doors := 0.0
+	if was > mass and _current.ground == FlightState.FLYING:
+		_current.sink -= 16.0 * (was - mass) / was
 	if mission:
 		way.x = mission.steering(_current, stick.x)
-		drag = mission.doors * 4.0
+		doors = mission.doors
 		if get_parent().pilot_id == 0 or get_parent().wounds.down(get_parent().pilot_id):
 			held = 1.0          # parking brake
-	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, drag, torn)
+	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, doors, torn, mass,
+		(fuel[1] - fuel[0]) * 0.5 * float(FlightModel.plane.fuel) * FlightModel.POUND / mass)
 	_send_timer += delta
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0

@@ -4,7 +4,7 @@ extends RefCounted
 ## fuel tanks. The host works it out. Everyone else is told.
 
 const SURFACES := ["left wing", "right wing", "tail"]
-const ENDURANCE := 1650.0        # seconds the full tanks last at full power
+const ENDURANCE := 1300.0        # seconds the full tanks last at full power
 const DRAINS := 210.0            # seconds until the worst leak has emptied a full tank
 const SEALS := 0.5               # a self-sealing tank closes smaller leaks than this by itself
 const TANK := Vector2(1.6, 8.0)  # the fuel sits this far out in each wing
@@ -40,7 +40,7 @@ func burn(delta: float, throttle: float, engines: PackedFloat32Array, sides: Pac
 		if engines[i] <= 0.0:
 			continue
 		var from := sides[i] if fuel[sides[i]] > 0.0 else 1 - sides[i]      # a dry tank's engines drink from the other
-		fuel[from] = maxf(fuel[from] - delta * (0.35 + 0.65 * throttle) / ENDURANCE * 2.0 / engines.size(), 0.0)
+		fuel[from] = maxf(fuel[from] - delta * (0.2 + 0.8 * throttle) / ENDURANCE * 2.0 / engines.size(), 0.0)
 	for k in 2:
 		fuel[k] = maxf(fuel[k] - delta * leaks[k] / DRAINS, 0.0)
 		if leaks[k] < SEALS:

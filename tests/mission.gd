@@ -90,7 +90,7 @@ func _rules() -> void:
 	_check(s.ground == FlightState.WRECKED, "a wing in the ground wrecks it")
 	s = _come_down(12.0, -1.0, 0.0, 1.0, 54.0, Vector2(9000.0, -9000.0))
 	_check(s.ground == FlightState.WRECKED, "the sea is not a runway")
-	s = _come_down(60.0, 12.0, 0.0, 1.0, 50.0)
+	s = _come_down(24.0, 12.0, 0.0, 1.0, FlightModel.lift_off(FlightModel.usual_mass()) / 1.08)
 	_check(s.ground == FlightState.WRECKED and s.touch > FlightModel.HARD, "pulling up without power stalls it, %.1f m/s down" % s.touch)
 	s = _come_down(600.0, 3.0, 0.0, 0.0, 50.0, Vector2(0.0, -4000.0), 0.8)
 	_check(s.ground == FlightState.FLYING and s.altitude > 700.0, "with power it recovers and climbs, to %.0f m" % s.altitude)
@@ -170,7 +170,7 @@ func _damage() -> void:
 	var whole := PackedFloat32Array([1, 1, 1, 1])
 	var d := Damage.new()
 	for i in 1080 * 4:
-		d.burn(0.25, 0.75, whole, sides, false)
+		d.burn(0.25, 0.6, whole, sides, false)
 	_check(d.left() > 0.35 and d.left() < 0.55 and is_equal_approx(d.fuel[0], d.fuel[1]), "a whole mission leaves %.0f%% of the fuel" % (d.left() * 100.0))
 	d.reset()
 	d.leaks[0] = 1.0

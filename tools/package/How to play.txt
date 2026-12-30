@@ -48,6 +48,8 @@ KEYS
   Outline at the bottom left: your turrets, the crew (green fine, red cross
   hurt, gray X dead), engines, wings, tail and fuel.
   The host picks easy, normal, hard or brutal on the start screen.
+  Too heavy to stay up with engines out? The pilot or bombardier holds J for a
+  second: all the bombs go, and the plane gets a good deal lighter.
   Before take-off, L loads other bombs (the host, or whoever sits as bombardier).
 
 NEEDS

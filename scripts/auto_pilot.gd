@@ -3,6 +3,8 @@ extends RefCounted
 ## Flies the mission with the same controls a person has. Used by the AI crew's
 ## pilot and by the test bot.
 
+const CRUISE := 81.0             # about 180 mph
+
 var game: Node
 var clock := 0.0
 var _round := false        # flew past the target, so going out for another run
@@ -19,15 +21,17 @@ func fly(delta: float, weave: bool, hands_off: bool) -> void:
 	var s: FlightState = game.flight.shown
 	var f: Flight = game.flight
 	f.brake = 0.0
+	if m.too_heavy():
+		m.ask_let_go.rpc_id(1)
 	match m.step:
 		Mission.TAKE_OFF:
 			_round = false
-			steer(0.0, 6.0 if s.speed > 48.0 else 0.0, 1.0)
+			steer(0.0, 6.0 if s.speed > FlightModel.lift_off(f.mass) else 0.0, 140.0)
 		Mission.OUTBOUND, Mission.BOMB_RUN:
 			if s.lever > 0.5 and s.altitude > 60.0:
 				f.move_lever()
 			var off := 0.45 * sin(clock * 0.30) if weave and not _round and game.flak.in_reach(s) and Land.target_distance(s) > 3500.0 else 0.0
-			steer(to_target(s) + off, clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), 0.95 if s.altitude < 1100.0 else 0.75)
+			steer(to_target(s) + off, clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), _fast())
 			if m.step == Mission.BOMB_RUN and hands_off and not _round:
 				f.stick.x = 0.0
 		Mission.HOMEWARD, Mission.LANDING:
@@ -49,28 +53,41 @@ func to_target(s: FlightState) -> float:
 	return way + PI if _round else way
 
 
+## Fast enough in the thin air high up as well.
+func _fast() -> float:
+	return maxf(CRUISE, game.flight.stall() * 1.28)
+
+
 ## Straight and level, for free flight.
 func cruise(delta: float, heading: float, height: float) -> void:
 	clock += delta
-	steer(heading, clampf((height - game.flight.shown.altitude) * 0.03, -4.0, 4.0), 0.75)
+	steer(heading, clampf((height - game.flight.shown.altitude) * 0.03, -4.0, 4.0), _fast())
 
 
-## Holds a heading (radians), a nose angle (degrees) and a throttle.
-func steer(heading: float, nose: float, throttle: float) -> void:
+## Holds a heading (radians), a nose angle (degrees) and a speed. When the engines
+## cannot give both, speed comes before height.
+func steer(heading: float, nose: float, speed: float) -> void:
 	var f: Flight = game.flight
 	var s: FlightState = f.shown
 	var off := angle_difference(s.heading, heading)
-	var weak := f.torn.x + f.torn.y
-	if s.ground == FlightState.FLYING and s.altitude > 20.0 and s.speed < FlightModel.STALL + 4.0 * weak + 3.0:
-		nose = minf(nose, -2.0)      # speed before height
+	var slow := f.stall()
+	var full := FlightModel.thrust(s.speed, FlightModel.power(f.engines))
+	var held := FlightModel.drag(s, s.speed, f.mass, f.engines, FlightModel.uneven(f.engines, f.engine_places), game.mission.doors, f.torn)
+	var weight := f.mass * FlightModel.GRAVITY
+	if s.ground == FlightState.FLYING and s.altitude > 20.0:
+		nose = minf(nose, rad_to_deg((full - held) / weight) + (s.speed - slow * (1.14 if s.gear > 0.5 else 1.22)) * 0.8)
 	if s.ground == FlightState.FLYING:
-		var bank := clampf(off * 1.4, -0.42, 0.42)
+		var most := clampf((s.speed / slow - 1.05) * 2.0, 0.12, 0.42)      # turning costs speed
+		var bank := clampf(off * 1.4, -most, most)
 		f.stick.x = clampf((bank - s.bank) * 4.0 - s.bank_rate * 3.0, -1.0, 1.0)
 	else:
 		f.stick.x = clampf(off * 14.0, -1.0, 1.0)
 	f.stick.y = clampf((deg_to_rad(nose) - s.pitch) * 14.0 - s.pitch_rate * 6.0, -1.0, 1.0)
 	if s.ground != FlightState.FLYING:
 		f.stick.y = 1.0 if nose > 0.0 else 0.0
+	var throttle := clampf((held + weight * sin(deg_to_rad(nose)) + f.mass * clampf((speed - s.speed) * 0.12, -1.0, 1.0)) / maxf(full, 1.0), 0.0, 1.0)
+	if s.ground != FlightState.FLYING:
+		throttle = 1.0 if speed > s.speed else 0.0
 	f.throttle_change = signf(throttle - s.throttle) if absf(throttle - s.throttle) > 0.02 else 0.0
 
 
@@ -82,7 +99,7 @@ func _come_home(s: FlightState, f: Flight) -> void:
 		return
 	var ahead := -s.z - Land.RUNWAY_LONG * 0.5        # to the near end of the runway
 	if ahead > 5500.0:
-		steer(Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((500.0 - s.altitude) * 0.03, -4.0, 4.0), 0.5)
+		steer(Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((clampf(450.0 + (ahead - 5500.0) * 0.045, 500.0, 500.0 if f.margin > 1.5 else 1000.0) - s.altitude) * 0.03, -4.0, 4.0), _fast() - 6.0)
 		return
 	if s.lever < 0.5:
 		f.move_lever()
@@ -90,5 +107,6 @@ func _come_home(s: FlightState, f: Flight) -> void:
 	var height := maxf(ahead + 250.0, 0.0) * tan(deg_to_rad(3.2)) + FlightModel.wheels
 	var nose := clampf(-3.2 + (height - s.altitude) * 0.12, -7.0, 3.0)
 	if s.altitude < 14.0:
-		nose = 2.0                                    # ease back
-	steer(PI + track, nose, clampf(0.32 + (53.0 + 4.0 * (f.torn.x + f.torn.y) - s.speed) * 0.08 + (height - s.altitude) * 0.01, 0.0, 1.0) if s.altitude > 14.0 else 0.0)
+		# Ease back bit by bit. Pulled up at once it would only float along the runway.
+		nose = lerpf(-0.8, -3.2, clampf((s.altitude - FlightModel.wheels) / 11.0, 0.0, 1.0))
+	steer(PI + track, nose, f.stall() * 1.28 + clampf((height - s.altitude) * 0.1, -2.0, 4.0) if s.altitude > 14.0 else 0.0)

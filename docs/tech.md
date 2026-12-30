@@ -122,7 +122,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 - `scripts/flak.gd`. The host fires for four batteries (`Land.BATTERIES`). Each salvo aims at where the plane will be when the shells arrive. `aim` grows from 0 to 1 over 30 seconds of steady flying and drops when the plane turns or climbs. Extra shells burst ahead of the plane, for show.
 - A salvo is one reliable message with every shell's time and place. Each PC starts it as many seconds in as its own view of the plane is ahead, so bursts sit in the same place around the plane for everyone.
-- The host throws splinters at `hull.hit_boxes` and sends the hits in one message. Two engines always keep full power. A crater within 32 m silences a battery.
+- The host throws splinters at `hull.hit_boxes` and sends the hits in one message. A crater within 32 m silences a battery.
 - Sounds are made while the game loads (`GunSound.prepare`). Making them on first use froze the picture for a moment. The pilot's PC also stamps updates with an even clock, so a short freeze there no longer makes the plane jump for the others.
 - `--flak=0` switches it off. `--mission --bot=mission --watch=flak --fighters=0 --start=9985,-21290,1219,25` flies one run over the target and prints the damage. Add `--weave` to dodge.
 
@@ -136,7 +136,16 @@ Real missions lasted many hours. Shrink the map and speed up the clock so a miss
 
 Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb weight and ice. A full simulation such as JSBSim is overkill, because only one player ever feels it.
 
-Built so far: stalls, wheels, brakes, dead engines pulling to one side, soft to wrecking landings, and belly landings. Not yet: bomb weight, flaps, wind, fuel and ice.
+`scripts/flight_model.gd` works with real forces, in newtons and kilograms:
+
+- **Lift and stall:** the stalling speed follows from weight, wing area, height and bank. The B-29's matches the table in its [pilot's notes](https://airpages.ru/eng/mn/b29_03.shtml) within 1 mph from 80,000 to 140,000 lb, with and without flaps.
+- **Drag:** the clean plane, wheels, flaps, bomb doors, dead propellers, torn skin, flying sideways on uneven engines, and the drag that comes with lift.
+- **Pull:** engine power times what the propeller makes of it, so it fades with speed.
+- **Weight:** the plane with crew and guns, plus the bombs and the fuel still aboard. `Flight.weigh()` works it out on every PC from what the host already sends, so nothing new goes over the network.
+- **Result:** both planes climb about 900 feet a minute fully loaded, close to the real ones, and nothing had to be bent for that. The drag figures are the commonly quoted ones and were not checked against the original report.
+- **Simplified on purpose:** fuel burns about ten times too fast, because the mission is that much shorter than a real one. The flaps look after themselves. The nose points where the plane goes, without the few degrees more it needs when slow. No wind and no ice.
+- `Flight.margin` is the best climb the plane could still manage. Below 0 the crew is told, and `Mission.too_heavy()` decides for the AI pilot when to let the bombs go.
+- `--keys=weight --mission --start=0,-12000,1219,0 --fighters=0` checks all of it. `--engines=0,1,1,0` starts with two dead engines.
 
 ## How people get the game
 
@@ -162,7 +171,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Test bots for each seat are in `scripts/bot.gd`.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies twenty-one sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires and two the radio, with a fourth player who joins late, and five are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies twenty-two sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires and two the radio, with a fourth player who joins late, and six are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.

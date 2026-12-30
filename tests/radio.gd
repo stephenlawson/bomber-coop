@@ -35,6 +35,14 @@ func _run() -> void:
 	c.coming = false
 	c.reset()
 	r.clear()
+	# Nobody flies or mends the plane in this test, so it must not be shot down.
+	var mender := Timer.new()
+	add_child(mender)
+	mender.timeout.connect(func() -> void:
+		c.engines.fill(1.0)
+		c.damage.reset()
+		game.fires.clear())
+	mender.start(0.5)
 	_check(game.mission.on and game.mission.fighters_may_come(), "in the air on a mission, where fighters come")
 	_check(game.hull.stations.has("radio") and game.hull.crew_seats.has("radio"), "there is a seat for a radio operator")
 	me.climb_to(game.hull.stations.radio.exit)
@@ -133,7 +141,7 @@ func _run() -> void:
 	c.coming = false
 	c.reset()
 	if game.mission.step == Mission.OVER:      # nobody flew the plane all this time, and it can come down
-		game.mission.begin(true)
+		game.mission.result = {}
 		game.mission.step = Mission.OUTBOUND
 	var aims: Array[float] = []
 	for jam: bool in [false, true]:
@@ -142,23 +150,30 @@ func _run() -> void:
 		s.z = Land.TARGET.y + 5200.0
 		s.altitude = 1219.0
 		s.ground = FlightState.FLYING
+		s.pitch = 0.0                         # and mended, whatever the fighters did before
+		s.bank = 0.0
+		s.speed = 82.0
+		c.engines.fill(1.0)
+		c.damage.reset()
 		game.flight.begin(s)
 		game.flak.clear()
 		await _wait(0.4)
-		_check(r.radar_on() and game.flak.in_reach(game.flight.shown), "over the target their radar is on the air")
+		_check(r.radar_on() and game.flak.in_reach(game.flight.shown), "over the target their radar is on the air, step %d, crew alive %s, %s" % [game.mission.step, game.wounds.living(), game.mission.result.get("verdict", "")])
 		if jam:
 			await _tap(KEY_Q)
 			_check(r.which == Radio.JAMMER, "Q goes over to the jammer")
 		var good := 0.0
+		var on := 0.0
 		for i in 22 * 60:
 			if jam:
 				await _drag(clampf((r.radar_at() - r.dials[Radio.JAMMER]) * RadioSet.SPREAD, -25.0, 25.0))
 				good += float(r.jammed) / (22.0 * 60.0)
+				on += float(r.radar_on()) / (22.0 * 60.0)
 			else:
 				await get_tree().process_frame
 		aims.append(game.flak.aim)
 		if jam:
-			_check(good > 0.8, "following the needle keeps it jammed, %.0f%% of the time" % (good * 100.0))
+			_check(good > 0.8, "following the needle keeps it jammed, %.0f%% of the time, on the air %.0f%%, step %d, %.0f m high" % [good * 100.0, on * 100.0, game.mission.step, game.flight.shown.altitude])
 	_check(aims[0] > 0.25 and aims[1] < 0.1, "their aim after 22 s: %.2f, and %.2f with the jammer" % aims)
 	await _tap(KEY_Q)
 	await _wait(1.5)

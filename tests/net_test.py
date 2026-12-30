@@ -51,6 +51,8 @@ SCENARIOS = {
     # Only the host asks for these, so the friends have to be told.
     "mission, bomb run with 2,000 lb bombs": BAD + ["--mission", "--bombs=2000", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    # On two engines, the friend in the nose lets all the bombs go.
+    "mission, bombs let go": BAD + ["--mission", "--fighters=0", "--start=3000,-7000,1219,25", "--engines=0,1,1,0", "--let-go=12"],
     # A friend flies and one jams the radar, and the AI crew's bombardier steers and drops from the host's PC.
     "mission, bomb run with an AI crew": BAD + ["--ai=1", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
@@ -69,6 +71,8 @@ if len(sys.argv) > 1:
 def start(name, port, folder, extra, role):
     # The host stays until last, otherwise it would end everyone's flight early.
     seconds = MISSION_SECONDS if "--mission" in extra else SECONDS
+    if "--mission" in extra and not any(x.startswith("--start") for x in extra):
+        seconds += 18            # a loaded plane needs its time to get off the ground
     if name == "host":
         seconds += 6
     if name == "late":
@@ -228,7 +232,13 @@ def mission_problems(title, rows):
         need(r["height_jump_m"] < 0.06, f"height jerks by {r['height_jump_m']:.3f} m")
         need(r["ground_skip_m"] < 0.3, f"ground skips by {r['ground_skip_m']:.2f} m")
         need(m["kind"] == (5 if "2,000" in title else 2), f"carries bombs of kind {m['kind']}")
-        if "bomb" in title:
+        if "let go" in title:
+            need(m["bombs"] == 0 and m["let_go"] == 40, f"{m['bombs']} bombs left, {m['let_go']} let go")
+            need(m["craters"] == 0 and m["flat"] == 0, "the bombs went off")
+            need(abs(m["pounds"] - host["pounds"]) < 60 and m["pounds"] < 110000, f"weighs {m['pounds']:.0f} lb, for the host {host['pounds']:.0f}")
+            need(m["climb"] > 0.2, f"cannot climb without the bombs, {m['climb']:.2f} m/s")
+            need(m["step"] in (3, 4), f"is on step {m['step']}, not on the way home")
+        elif "bomb" in title:
             need(m["bombs"] == 0, f"{m['bombs']} bombs left")
             need(m["falling_seen"] >= (3 if "2,000" in title else 6 if "B-17" in title else 8), f"only saw {m['falling_seen']} bombs fall at once")
             need(m["flat"] >= 1, "no building was destroyed")
@@ -339,7 +349,7 @@ def fly(scenarios):
     for title, (folder, procs) in running.items():
         for p in procs:
             try:
-                p.wait(MISSION_SECONDS + 25)
+                p.wait(MISSION_SECONDS + 45)
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []

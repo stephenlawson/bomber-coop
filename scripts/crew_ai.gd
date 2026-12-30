@@ -632,7 +632,7 @@ func _work(mind: Mind, delta: float, busy: Dictionary) -> void:
 		member.look_pitch = move_toward(member.look_pitch, -0.45, delta)
 		_bomb(mind, delta)
 	elif member.hull.stations[member.station].has("turrets"):
-		if member.station == "bombardier" and game.mission.doors_open:
+		if member.station == "bombardier" and game.mission.doors_open and not game.mission.dropping:
 			game.mission.set_doors(false)
 		# Shares the sky with the others, itself not counted.
 		var others := busy.duplicate()

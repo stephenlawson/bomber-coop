@@ -161,7 +161,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -615,6 +615,8 @@ func _process(delta: float) -> void:
 	sidearm.update(delta)
 	flight.engines = combat.running()
 	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
+	flight.fuel = combat.damage.fuel
+	flight.bomb_weight = mission.bombs * Bombs.weight(Mission.kind)
 	_check_ground()
 	if _sound:
 		_sound.follow(flight.shown, combat.running())
@@ -707,6 +709,7 @@ func _read_controls(mine: CrewMember) -> void:
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
 	wounds.hold(active and _key(KEY_H) > 0.0)
+	mission.hold_drop(active and _key(KEY_J) > 0.0, get_process_delta_time())
 	mine.firing = active and mine.seated and not sight.open and hull.stations[mine.station].has("turrets") \
 		and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if fires.can_spray(mine.id):
@@ -1147,10 +1150,12 @@ func _update_hud(mine: CrewMember) -> void:
 		var keys := "W/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat"
 		if mission.on:
 			wheels = "    wheels " + ("down" if s.gear > 0.95 else ("up" if s.gear < 0.05 else "moving"))
-			keys = "W/S pitch   A/D %s   Shift/Ctrl throttle   G wheels   Space brakes   E leave seat" % ("bank" if s.ground == FlightState.FLYING else "steer")
-		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%" % [
-			roundi(s.speed * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
-			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + wheels + ("" if shows_plane else _engine_report()) + "\n" + keys)
+			keys = "W/S pitch   A/D %s   Shift/Ctrl throttle   G wheels   %s   E leave seat" % (["bank", "Hold J drop all bombs" if mission.bombs > 0 else "Space brakes"] if s.ground == FlightState.FLYING else ["steer", "Space brakes"])
+		var climb := roundi(FlightModel.climb_rate(s) * 196.85 / 50.0) * 50 if s.ground == FlightState.FLYING else 0
+		_hud.status("%d mph, stalls at %d    %s ft, %s%s a minute    heading %03d    throttle %d%%    %s lb" % [
+			roundi(s.speed * 2.237), roundi(flight.stall() * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
+			"+" if climb > 0 else "-" if climb < 0 else "", _commas(absi(climb)),
+			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0), _commas(roundi(flight.mass / FlightModel.POUND / 100.0) * 100)] + wheels + ("" if shows_plane else _engine_report()) + "\n" + keys)
 	elif sight.open:
 		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.stick)
 	elif mine.seated:
@@ -1161,7 +1166,7 @@ func _update_hud(mine: CrewMember) -> void:
 			if hull.by_eye(mine.station):
 				help = "Aim ahead of fighters that cross, and follow your tracers   Left click fire   Right click look closer   E leave seat"
 			if mine.station == "bombardier" and mission.on:
-				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
+				help = "F bombsight   B bomb doors   Hold J drop all bombs   Left click fire   Right click look closer   E leave seat"
 				if mission.can_reload():
 					help = "L loads other bombs, now %d x %s   E leave seat" % [Mission.load_size, Bombs.title(Mission.kind)]
 			if mends:

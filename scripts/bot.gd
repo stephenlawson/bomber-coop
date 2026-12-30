@@ -326,6 +326,9 @@ func _bomb(mine: CrewMember, _delta: float) -> void:
 		return
 	var m: Mission = game.mission
 	var s: FlightState = game.flight.shown
+	if Args.has("let-go"):
+		m.hold_drop(_time > Args.number("let-go", 0.0), get_physics_process_delta_time())
+		return
 	if m.step != Mission.BOMB_RUN:
 		game.sight.set_open(false)
 		if m.doors_open and _time - _asked_at > 1.0:
