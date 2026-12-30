@@ -20,6 +20,7 @@ var flak := Flak.new()
 var wounds := Wounds.new()
 var fires := Fires.new()
 var engine_fires := EngineFires.new()
+var bay_doors := BayDoors.new()
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var spectator := Spectator.new()
@@ -65,7 +66,7 @@ func _ready() -> void:
 	mission.name = "Mission"
 	mission.game = self
 	flight.mission = mission
-	Mission.kind = Bombs.weighing(int(Args.number("bombs", 500)))
+	Mission.kind = Bombs.named(Args.text("bombs", "500"))
 	_use_plane(Args.text("plane", "b29"))
 	add_child(mission)
 	flak.name = "Flak"
@@ -80,6 +81,9 @@ func _ready() -> void:
 	engine_fires.name = "EngineFires"
 	engine_fires.game = self
 	add_child(engine_fires)
+	bay_doors.name = "BayDoors"
+	bay_doors.game = self
+	add_child(bay_doors)
 	sidearm.name = "Sidearm"
 	sidearm.game = self
 	add_child(sidearm)
@@ -144,7 +148,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -184,7 +188,7 @@ func _open_menu(message := "") -> void:
 		marks_fighters = yes
 		_keep_settings())
 	_menu.show_plane(hull.title)
-	_menu.show_bombs(hull.bays.size())
+	_menu.show_bombs(hull.title)
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
 		_menu.say("Connecting...", true)
@@ -321,13 +325,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -338,6 +342,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		combat.show_struck(struck)
 		fires.apply(ablaze)
 		engine_fires.apply(engines_ablaze)
+		bay_doors.apply(ways)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -478,7 +483,7 @@ func _use_plane(which: String) -> void:
 	FlightModel.measure(hull)
 	mission.use_load(Mission.kind)
 	if _menu:
-		_menu.show_bombs(hull.bays.size())
+		_menu.show_bombs(hull.title)
 	# People can come aboard before the host says which plane it is.
 	for member: CrewMember in crew.values():
 		member.hull = hull
@@ -584,6 +589,7 @@ func _process(delta: float) -> void:
 	wounds.update(delta)
 	fires.update(delta)
 	engine_fires.update(delta)
+	bay_doors.update(delta)
 	spectator.update(delta)
 	sidearm.update(delta)
 	flight.engines = combat.running()
@@ -604,6 +610,7 @@ func _process(delta: float) -> void:
 		_update_hud(mine)
 	elif mine:
 		_camera.transform = mine.eye_transform()
+		bay_doors.bend(_camera)
 		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
 		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else (54.0 if sidearm.aims(mine) else 74.0), 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
@@ -693,9 +700,14 @@ func _read_controls(mine: CrewMember) -> void:
 ## and off (how far from the middle of your view).
 func choices(mine: CrewMember) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if mine.seated:
+	if mine.seated or mine.falling:
 		return out
 	var at := mine.shown_position()
+	out.append_array(bay_doors.choices(mine))
+	if hull.stoop(at) > 0.0:
+		for choice in out:
+			choice.off = _off_center(mine, choice.spot)
+		return out
 	for station: String in hull.stations:
 		var place: Dictionary = hull.stations[station]
 		var seat: Vector3 = place.seat
@@ -716,8 +728,8 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	out.append_array(fires.choices(mine))
 	for choice in out:
 		choice.off = _off_center(mine, choice.spot)
-		# An extinguisher next to a door or a seat only counts when you look at it.
-		if choice.has("tool") and choice.off > 0.6:
+		# An extinguisher or a bomb bay door next to another door or a seat only counts when you look at it.
+		if (choice.has("tool") or choice.has("way")) and choice.off > 0.6:
 			choice.off += TAU
 	return out
 
@@ -774,7 +786,7 @@ func _off_center(mine: CrewMember, spot: Vector3) -> float:
 func near_passage(mine: CrewMember) -> Dictionary:
 	var best := {}
 	var least := PASSAGE_REACH
-	if not mine.crawling and not mine.seated:
+	if not mine.crawling and not mine.seated and hull.stoop(mine.shown_position()) == 0.0:
 		for passage in hull.passages:
 			var away := Vector2(mine.shown_position().x - passage.near.x, mine.shown_position().z - passage.near.z).length()
 			if away < least:
@@ -786,7 +798,7 @@ func near_passage(mine: CrewMember) -> Dictionary:
 ## Names in the picture: bright for what E would do now, faint for what is close.
 func _marks(mine: CrewMember) -> Array:
 	var out := []
-	if mine.seated or Args.has("shots"):
+	if mine.seated or Args.has("shots") or bay_doors.peeking >= 0:
 		return out
 	var best := choice(mine)
 	for one in choices(mine):
@@ -827,6 +839,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		mine.look_yaw -= event.screen_relative.x * slow
 		mine.look_pitch -= event.screen_relative.y * slow
 		mine.limit_look()
+		if bay_doors.peeking >= 0:
+			bay_doors.limit_look(mine)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Args.has("keys"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sidearm.drawn:
@@ -848,6 +862,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				var what := choice(mine)
 				if mine.seated:
 					ask_for_seat.rpc_id(1, "")
+				elif bay_doors.peeking >= 0:
+					bay_doors.stop_peeking()
+				elif what.has("way"):
+					bay_doors.use(mine, what)
 				elif what.has("seat"):
 					ask_for_seat.rpc_id(1, what.seat)
 				elif what.has("tool"):
@@ -870,7 +888,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					mission.ask_doors.rpc_id(1, not mission.doors_open)
 			KEY_L:
 				if mission.may_reload(mine.id):
-					mission.ask_load.rpc_id(1, (Mission.kind + 1) % Bombs.KINDS.size())
+					mission.ask_load.rpc_id(1, Bombs.after(hull.title, Mission.kind))
 				elif mission.on:
 					_hud.notice("Bombs are loaded on the ground, before take-off" if not mission.can_reload() else "The host or the bombardier picks the bombs")
 			KEY_G:
@@ -1031,7 +1049,7 @@ func _update_hud(mine: CrewMember) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
 		_hud.prompt("Click to return.  Esc again to quit.")
 	elif wounds.dead(mine.id):
-		_hud.prompt(spectator.prompt() if spectator.on() else "You were killed")
+		_hud.prompt(spectator.prompt() if spectator.on() else ("You fell out of the plane" if mine.falling else "You were killed"))
 		_hud.status(spectator.help() if spectator.on() else "")
 		_hud.marks([])
 		_hud.foes([])
@@ -1044,6 +1062,8 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.prompt(text)
 	elif engine_fires.prompt(mine) != "":
 		_hud.prompt(engine_fires.prompt(mine))
+	elif bay_doors.peeking >= 0:
+		_hud.prompt(bay_doors.help())
 	elif mine.seated:
 		_hud.prompt(_why_blocked(mine) if combat.blocked else fires.prompt(mine))
 	else:

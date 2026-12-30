@@ -1,18 +1,18 @@
 class_name B17Shapes
 extends RefCounted
-## What the rooms of the B-17 are drawn with: folded metal, cushions, rivets, bottles,
-## radios and stencilled words. b17_nose.gd, b17_shell.gd and the rooms build on it.
+## What the rooms of both planes are drawn with: folded metal, cushions, rivets, bottles,
+## radios and stencilled words. b17_nose.gd, b17_shell.gd, b29_shapes.gd and the rooms build on it.
 
 const ROUND_APART := 0.0245         # from one cartridge to the next
 
-var _hull: HullB17
+var _hull: Hull
 var _kit := MeshKit.new()           # what is inside
 var _rivet_mesh: ArrayMesh
 var _rounds: Array[Transform3D] = []
 var _rivets: Dictionary[String, Array] = {}     # where they are, for the paints that have thousands
 
 
-func _init(hull: HullB17) -> void:
+func _init(hull: Hull) -> void:
 	_hull = hull
 
 
@@ -374,10 +374,10 @@ func _hung(side: float, y: float, z: float, inset := 0.0) -> Transform3D:
 
 
 ## A yellow oxygen bottle with steel bands. foot: where it stands, up: which way it points.
-func _bottle(foot: Vector3, up: Vector3, high: float, wide: float, wired := true) -> void:
+func _bottle(foot: Vector3, up: Vector3, high: float, wide: float, wired := true, key := "yellow") -> void:
 	var place := Transform3D(MeshKit.aim(up), foot)
 	var r := wide
-	_lathe(_kit, "yellow", [Vector2(0.0, 0.0), Vector2(r * 0.45, r * 0.06), Vector2(r * 0.80, r * 0.28), Vector2(r * 0.97, r * 0.62), Vector2(r, r), Vector2(r, high - r), Vector2(r * 0.97, high - r * 0.62),
+	_lathe(_kit, key, [Vector2(0.0, 0.0), Vector2(r * 0.45, r * 0.06), Vector2(r * 0.80, r * 0.28), Vector2(r * 0.97, r * 0.62), Vector2(r, r), Vector2(r, high - r), Vector2(r * 0.97, high - r * 0.62),
 		Vector2(r * 0.80, high - r * 0.28), Vector2(r * 0.45, high - r * 0.06), Vector2(0.0, high)], place, 32)
 	_kit.tube("steel", place * Vector3(0, high - 0.004, 0), place * Vector3(0, high + 0.030, 0), 0.013, -1.0, 14)
 	_kit.tube("black", place * Vector3(0, high + 0.028, 0), place * Vector3(0, high + 0.044, 0), 0.022, 0.019, 18)
@@ -394,6 +394,117 @@ func _hose_run(key: String, points: Array[Vector3], thick: float, many := 40) ->
 	var line := _curve(points, many)
 	_kit.hose(key, line, thick, 8)
 	return line
+
+
+# --- frames, stringers and channels, all riveted ------------------------------------------
+
+const HAT: Array[Vector2] = [Vector2(-0.030, 0.003), Vector2(-0.030, 0.0055), Vector2(-0.012, 0.006), Vector2(-0.010, 0.044), Vector2(-0.006, 0.048),
+	Vector2(0.012, 0.048), Vector2(0.016, 0.045), Vector2(0.016, 0.041), Vector2(-0.006, 0.041), Vector2(-0.007, 0.006), Vector2(-0.007, 0.003)]
+const DEEP: Array[Vector2] = [Vector2(-0.036, 0.003), Vector2(-0.036, 0.007), Vector2(-0.006, 0.008), Vector2(-0.005, 0.104), Vector2(-0.034, 0.105), Vector2(-0.036, 0.110),
+	Vector2(0.036, 0.110), Vector2(0.034, 0.105), Vector2(0.005, 0.104), Vector2(0.006, 0.008), Vector2(0.036, 0.007), Vector2(0.036, 0.003)]
+
+
+## Which paint the structure has there. Each plane knows its own.
+func _paint(_z: float) -> String:
+	return "green"
+
+
+## How high the floor is, for frames that end there.
+func _ground(_z: float) -> float:
+	return -9.0
+
+
+## How far a spot on the skin is from the nearest opening.
+func _clear_of(_z: float, _a: float) -> float:
+	return 9.0
+
+
+## The parts of a frame at z that are clear of windows and not under the floor.
+func _runs(z: float, apart: float) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	var run := PackedFloat32Array()
+	const MANY := 112
+	for i in MANY + 1:
+		var a := lerpf(-PI, PI, i / float(MANY))
+		var free := _hull.skin(z, a).y > _ground(z) - 0.02 and _clear_of(z, a) > apart
+		if free:
+			run.append(a)
+		if (not free or i == MANY) and run.size() > 0:
+			if run.size() > 2:
+				out.append(run.duplicate())
+			run.clear()
+	return out
+
+
+const RIB_EDGE := 0.036
+
+
+func _frame_rib(z: float, run: PackedFloat32Array, shape: Array[Vector2], deep: float) -> void:
+	var key := _paint(z)
+	# The skin a little in front of and behind the frame, and which way is in.
+	var ahead := PackedVector3Array()
+	var behind := PackedVector3Array()
+	var inward := PackedVector3Array()
+	for a in run:
+		ahead.append(_hull.skin(z - RIB_EDGE, a))
+		behind.append(_hull.skin(z + RIB_EDGE, a))
+		inward.append(_hull.skin(z, a, 1.0) - _hull.skin(z, a))
+	var on_skin := func(i: int, off: Vector2) -> Vector3: return ahead[i].lerp(behind[i], (off.x / RIB_EDGE + 1.0) * 0.5) + inward[i] * off.y
+	var rows: Array[PackedVector3Array] = []
+	for h in shape:
+		var row := PackedVector3Array()
+		for i in run.size():
+			row.append(on_skin.call(i, h))
+		rows.append(row)
+	var top := _hull.skin(z, run[0], 1.0) - _hull.skin(z, run[0])
+	_folded(_kit, key, rows, top, 4 if deep == 0.0 else 5)
+	var gone := 0.02
+	var holes := 0.10
+	for i in range(1, run.size()):
+		var step := ahead[i].distance_to(ahead[i - 1])
+		gone += step
+		holes += step
+		if gone > 0.040:
+			gone = 0.0
+			var into := inward[i].normalized()
+			_rivet(_kit, "rivets_" + key, on_skin.call(i, Vector2(-0.021, 0.0060)), into, 0.0046)
+			if deep > 0.0:
+				for off: float in [-0.022, 0.022]:
+					_rivet(_kit, "rivets_" + key, on_skin.call(i, Vector2(off, deep)), into, 0.0055)
+		if deep > 0.0 and holes > 0.21:              # lightening holes with a pressed rim
+			holes = 0.0
+			var at := _hull.skin(z, run[i], 0.056)
+			_kit.tube("hole", at - Vector3(0, 0, 0.0062), at + Vector3(0, 0, 0.0062), 0.026, -1.0, 24)
+			for face: float in [-1.0, 1.0]:
+				var rim := PackedVector3Array()
+				for k in 24:
+					var t := k * TAU / 24.0
+					rim.append(at + Vector3(cos(t) * 0.028, sin(t) * 0.028, face * 0.0062))
+				_kit.hose(key, rim, 0.0032, 6, true)
+
+
+func _stringer(a: float, run: PackedFloat32Array) -> void:
+	var rows: Array[PackedVector3Array] = []
+	for h: Vector2 in [Vector2(-0.011, 0.002), Vector2(-0.011, 0.0045), Vector2(0.004, 0.005), Vector2(0.005, 0.020), Vector2(0.0075, 0.020), Vector2(0.0085, 0.002)]:
+		var row := PackedVector3Array()
+		for z in run:
+			row.append(_hull.skin(z, a + h.x / 1.15, h.y))
+		rows.append(row)
+	_folded(_kit, _paint((run[0] + run[run.size() - 1]) * 0.5), rows, _hull.skin(run[0], a, 1.0) - _hull.skin(run[0], a), 1)
+
+
+func _channel(from: Vector3, to: Vector3, face: float, key: String) -> void:
+	var along := (to - from).normalized()
+	var out := Vector3(0, 0, face)
+	var across := along.cross(out)
+	var rows: Array[PackedVector3Array] = []
+	for step: Vector2 in [Vector2(-0.026, 0.0), Vector2(-0.026, 0.003), Vector2(-0.011, 0.003), Vector2(-0.009, 0.020), Vector2(0.009, 0.020), Vector2(0.011, 0.003), Vector2(0.026, 0.003), Vector2(0.026, 0.0)]:
+		rows.append(PackedVector3Array([from + across * step.x + out * step.y, to + across * step.x + out * step.y]))
+	_folded(_kit, key, rows, out, 3)
+	var many := int(from.distance_to(to) / 0.055)
+	for i in many:
+		for off: float in [-0.018, 0.018]:
+			_rivet(_kit, "rivets_" + key, from.lerp(to, (i + 0.5) / many) + across * off + out * 0.003, out, 0.0045)
 
 
 # --- radios: everything on their fronts is drawn, with z towards the reader -----------------

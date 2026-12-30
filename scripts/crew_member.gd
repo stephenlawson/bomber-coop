@@ -11,6 +11,8 @@ const EYE := 1.64
 const CRAWL_SPEED := 0.95
 const CRAWL_HEIGHT := 0.52
 const CRAWL_EYE := 0.40
+const STOOP_SPEED := 1.15
+const DROPS := 55.0        # meters per second, as fast as a person falls
 
 var id := 0
 var is_me := false
@@ -34,6 +36,9 @@ var dressed := false       # wears a bandage
 var carrying := false      # a fire extinguisher
 var armed := false         # has the pistol out
 var pace := 1.0            # slower when hurt
+var falling := false       # out of the plane
+var wind := 0.0            # how fast the plane flies, for someone falling behind it
+var ground := -INF         # how far down the ground is
 
 var _buffer := SnapshotBuffer.new()
 var _previous := Vector3.ZERO
@@ -42,6 +47,7 @@ var _shown := Vector3.ZERO
 var _avatar: CrewAvatar
 var _last_shown := Vector3.ZERO
 var _shape := CollisionShape3D.new()
+var _tumble := 0.0
 var _ease_from := Vector3.ZERO    # smooths climbing and sitting for your own eyes
 var _ease := 0.0
 var _allowed := Vector2.ZERO      # the last way your gun could be pointed
@@ -91,6 +97,10 @@ func set_dead(yes: bool) -> void:
 
 func _fit_shape() -> void:
 	var tall := CRAWL_HEIGHT if crawling else HEIGHT
+	var low := hull.stoop(position)
+	if low > 0.0:
+		tall = low + 0.09
+	(_shape.shape as CapsuleShape3D).radius = RADIUS if low == 0.0 else 0.13
 	(_shape.shape as CapsuleShape3D).height = tall
 	_shape.position.y = tall * 0.5
 
@@ -103,6 +113,23 @@ func climb_to(where: Vector3, from := Vector3.INF) -> void:
 	_fit_shape()
 	_ease_from = before - _eye_spot()
 	_ease = 1.0 if _ease_from.length() < 4.0 else 0.0      # further than that is a cut, not a glide
+
+
+## In the plane again after falling out of it, in the next flight or as a new crewman.
+func back_aboard() -> void:
+	falling = false
+	climb_to(hull.spawn)
+
+
+## Gravity, and the wind that takes them away behind the plane.
+func _fall(delta: float) -> void:
+	var through := velocity + Vector3(0, 0, -wind)
+	velocity += (Vector3.DOWN - through * through.length() / (DROPS * DROPS)) * 9.81 * delta
+	_previous = _current
+	if _current.length() < 900.0:
+		_current += velocity * delta
+	_current.y = maxf(_current.y, ground + 0.2)
+	position = _current
 
 
 ## The view is still on its way to where I am, like out of a seat.
@@ -249,8 +276,16 @@ func limit_look() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_me or seated:
 		return
+	if falling:
+		_fall(delta)
+		return
 	position = _current
 	var speed := CRAWL_SPEED if crawling else (HURRY_SPEED if hurrying else WALK_SPEED)
+	var low := hull.stoop(position)
+	if low > 0.0:
+		speed = STOOP_SPEED if low > 0.9 else CRAWL_SPEED
+	if low > 0.0 or (_shape.shape as CapsuleShape3D).radius < RADIUS:
+		_fit_shape()
 	speed *= 0.0 if down else pace
 	var want := Basis(Vector3.UP, look_yaw) * Vector3(wish.x, 0, -wish.y).limit_length() * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
@@ -263,7 +298,14 @@ func _physics_process(delta: float) -> void:
 		var out := hull.crawl_end(_current)
 		if out != Vector3.INF:
 			climb_to(out)
-	if _current.y < hull.lowest - 1.5:
+	if low > 0.0 and is_on_floor():
+		var up := hull.step_up(_current, want)
+		if up != Vector3.INF:
+			climb_to(up)
+	if hull.overboard(_current):
+		falling = true
+		firing = false
+	elif _current.y < hull.lowest - 1.5:
 		fell_count += 1
 		climb_to(hull.spawn)
 
@@ -283,13 +325,14 @@ func update_shown(delta: float) -> void:
 		var w: float = s.weight
 		_shown = Vector3(a[0], a[1], a[2]).lerp(Vector3(b[0], b[1], b[2]), w)
 		# Sitting down or respawning is a hop, not a very fast walk.
-		if Vector3(a[0], a[1], a[2]).distance_to(Vector3(b[0], b[1], b[2])) > 0.35:
+		falling = hull.overboard(Vector3(a[0], a[1], a[2])) and hull.overboard(Vector3(b[0], b[1], b[2]))
+		if not falling and Vector3(a[0], a[1], a[2]).distance_to(Vector3(b[0], b[1], b[2])) > 0.35:
 			_shown = Vector3(b[0], b[1], b[2])
 		# Updates have stopped for a moment, so keep walking the same way.
 		if s.guess > 0.0 and s.span > 0.0:
 			var c: PackedFloat32Array = s.before
 			var pace := (_shown - Vector3(c[0], c[1], c[2])) / float(s.span)
-			if pace.length() < HURRY_SPEED * 1.2:
+			if falling or pace.length() < HURRY_SPEED * 1.2:
 				_shown += pace * minf(s.guess, 0.12)
 		look_yaw = lerp_angle(a[3], b[3], w)
 		look_pitch = lerpf(a[4], b[4], w)
@@ -312,10 +355,15 @@ func update_shown(delta: float) -> void:
 		_avatar.holding = seated and hull.turrets.has(station + "_gun")
 		_avatar.standing = seated and hull.stations[station].get("stand", false)
 		_avatar.stoop = maxf(_shown.y + EYE - _eye_spot().y, 0.0) if _avatar.standing else 0.0
-		_avatar.visible = not watched and not (seated and hull.stations[station].get("hidden", false))
-		_avatar.down = down
+		_avatar.visible = not watched and not (seated and hull.stations[station].get("hidden", false)) and not (falling and (_shown.length() > 700.0 or is_me and not down))
+		_avatar.down = down or falling
 		_avatar.ducked = ducked
-		if not down:
+		if falling:
+			_tumble += delta
+			_lay_at = Vector3.INF
+			_avatar.lie_at = Vector3.ZERO
+			_avatar.lie_turn = Basis.from_euler(Vector3(_tumble * 1.7, _tumble * 0.6, _tumble * 1.1))
+		elif not down:
 			_lay_at = Vector3.INF
 		elif not seated and _lay_at.distance_to(_shown) > 0.05 and moved.length() < 0.001 and not hull.is_crawl(_shown):
 			# Once they have come to rest.
@@ -323,10 +371,12 @@ func update_shown(delta: float) -> void:
 			var room := lying_room(_shown)
 			_avatar.lie_at = room[0]
 			_avatar.lie_turn = room[1]
+		var low := hull.stoop(_shown) if not seated and not down else 0.0
+		_avatar.bent = EYE - low if low > 0.6 else 0.0
 		_avatar.dressed = dressed
 		_avatar.carrying = carrying
 		_avatar.armed = armed and not down
-		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and hull.is_crawl(_shown), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
+		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and (hull.is_crawl(_shown) or low > 0.0 and low <= 0.6), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown
 
 
@@ -345,15 +395,24 @@ func hold_gun() -> void:
 		_avatar.grasp(hull.grips(station) if seated and not down else {})
 
 
+func _tumble_view() -> float:
+	return clampf(-_shown.y / 12.0, 0.0, 4.0)
+
+
 func _eye_spot() -> Vector3:
 	if seated:
 		var spot := hull.eye(station, Vector2(look_yaw, look_pitch))
 		return spot + Vector3(0, -0.20, 0) if down else spot
 	if down:
 		return _shown + Vector3(0, 0.24, 0)
-	return _shown + Vector3(0, CRAWL_EYE if crawling else EYE, 0)
+	var low := hull.stoop(_shown)
+	return _shown + Vector3(0, low if low > 0.0 else (CRAWL_EYE if crawling else EYE), 0)
 
 
 func eye_transform() -> Transform3D:
+	if falling and _shown.length() > 0.5:
+		# The last they see is the plane flying on.
+		var roll := Basis(Vector3.BACK, 0.35 * sin(_tumble_view() * 1.3))
+		return Transform3D(Basis.looking_at(Vector3(0, 0, 2.0) - _shown) * roll, _shown)
 	var turn := Basis.from_euler(Vector3(look_pitch, look_yaw, 0.9 if down else 0.0))
 	return Transform3D(turn, _eye_spot() + _ease_from * smoothstep(0.0, 1.0, _ease))

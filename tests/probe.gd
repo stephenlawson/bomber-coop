@@ -40,6 +40,9 @@ var _hurt := 0
 var _fires := {}          # the same for what burns
 var _lit := 0
 var _pistols := {}
+var _fell := 0.0               # how far away someone else fell
+var _hop := 0.0                # and the most they moved in one frame
+var _fell_at := Vector3.INF
 var _wounds := {}         # who was hurt while everyone was still aboard
 var _down := 0.0          # seconds I was passed out
 var _fighters: Dictionary = {}      # number -> where it was
@@ -80,6 +83,13 @@ func _process(delta: float) -> void:
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
 			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
 			"seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
+	for member: CrewMember in game.crew.values():
+		if member.falling and not member.is_me and member.shown_position().length() < 700.0:
+			var at := member.shown_position()
+			_fell = maxf(_fell, at.length())
+			if _fell_at != Vector3.INF:
+				_hop = maxf(_hop, at.distance_to(_fell_at))
+			_fell_at = at
 	if Args.has("test-fires") and Net.is_host():
 		_light_fires()
 	if Args.has("test-wounds") and Net.is_host():
@@ -182,7 +192,7 @@ func _write() -> void:
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
-		"pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
+		"bay": {"open": game.bay_doors.open, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"fires": _fires,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
@@ -250,7 +260,7 @@ func _pistol_holes() -> Array:
 func _by_name(what: String) -> Dictionary:
 	var out := {}
 	for id: int in game.wounds.people:
-		if game.wounds.people[id].times > 0:
+		if game.wounds.people[id].times > 0 or game.wounds.people[id].dead:
 			out[game.roster.get(id, str(id))] = game.wounds.people[id][what]
 	return out
 

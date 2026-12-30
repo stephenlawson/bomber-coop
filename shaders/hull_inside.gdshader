@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_front;
 
 #include "res://shaders/holes.gdshaderinc"
+#include "res://shaders/quilt.gdshaderinc"
 
 uniform vec3 paint : source_color = vec3(0.24, 0.27, 0.17);
 uniform vec3 front_paint : source_color = vec3(0.24, 0.27, 0.17);     // the nose may have its own paint
@@ -13,6 +14,10 @@ uniform vec2 room = vec2(0.0);
 uniform vec3 metal_paint : source_color = vec3(0.60, 0.605, 0.60);    // bare metal from here back
 uniform float metal_from = 100.0;
 uniform bool rivets = true;
+uniform vec4 quilted = vec4(100.0);            // two cabins lined with padded cloth: from, to, from, to
+uniform vec2 quilted_tail = vec2(100.0);       // and a third
+uniform vec3 cloth : source_color = vec3(0.345, 0.385, 0.275);
+uniform float cloth_panel = 0.70;              // how long each piece of it is
 uniform vec3 bare : source_color = vec3(0.66, 0.67, 0.65);
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float base_metal : hint_range(0.0, 1.0) = 0.15;
@@ -116,6 +121,29 @@ void fragment() {
 	float ring = (1.0 - smoothstep(0.006, 0.009 + px, d)) * fade;
 	if (rivets) {
 		color *= 1.0 - 0.35 * (ring - head) + 0.22 * head;
+	}
+	bool is_cloth = (local_pos.z > quilted.x && local_pos.z < quilted.y) || (local_pos.z > quilted.z && local_pos.z < quilted.w)
+		|| (local_pos.z > quilted_tail.x && local_pos.z < quilted_tail.y);
+	if (is_cloth) {
+		float round_ = atan(local_pos.x, local_pos.y - cut_center);
+		float wide = local_pos.z > 12.0 ? 0.62 : 1.36;
+		vec2 p = vec2(local_pos.z, round_ * wide);
+		vec3 q = quilt(p, px);
+		float from = local_pos.z < quilted.y ? quilted.x : local_pos.z < quilted.w ? quilted.z : quilted_tail.x;
+		vec3 ring_seam = seam(mod(local_pos.z - from + cloth_panel * 0.5, cloth_panel) - cloth_panel * 0.5, p.y, px);
+		float rows = 0.80;                          // about 34 degrees
+		vec3 long_seam = seam(mod(p.y + rows * 0.5, rows) - rows * 0.5, local_pos.z, px);
+		float tape = max(ring_seam.x, long_seam.x);
+		float snap = max(ring_seam.y, long_seam.y);
+		vec2 lean = mix(q.xy, vec2(-ring_seam.z, -long_seam.z), tape);
+		lean += (vec2(fine, three_way(local_pos * 1.3 + 5.5, n, 1.4)) - 0.5) * 0.35;      // it hangs a little loose
+		vec3 around_way = normalize(vec3(cos(round_), -sin(round_), 0.0));
+		vec3 bend = vec3(0.0, 0.0, lean.x) + around_way * lean.y;
+		NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(bend, 0.0)).xyz);
+		color = cloth * mix(0.78, 1.16, broad) * mix(0.90, 1.08, tiny) * (1.0 - 0.42 * q.z * (1.0 - tape)) * mix(1.0, 0.80, tape);
+		color = mix(color, vec3(0.19, 0.195, 0.17), snap);
+		metal = 0.6 * snap;
+		rough = mix(0.93, 0.45, snap);
 	}
 	// Paint flakes off around a bullet hole.
 	float torn = 1.0 - smoothstep(1.3, 2.0, hole.x + (tiny - 0.5) * 1.6);

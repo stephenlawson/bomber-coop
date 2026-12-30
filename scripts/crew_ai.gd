@@ -286,7 +286,7 @@ func _drop_job(mind: Mind) -> void:
 
 
 func _needs_help(id: int) -> bool:
-	return game.crew.has(id) and game.wounds.people.has(id) and not game.wounds.dead(id) and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
+	return game.crew.has(id) and game.wounds.people.has(id) and not game.wounds.dead(id) and game.hull.stoop(game.crew[id].shown_position()) == 0.0 and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
 
 
 func _able(mind: Mind) -> bool:

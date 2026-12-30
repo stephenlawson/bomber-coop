@@ -51,6 +51,10 @@ var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here
 var stations: Dictionary = {}
 ## Ways through: stand near "near", press E, end up at "to".
 var passages: Array[Dictionary] = []
+## Doors to the bomb bays, see BayDoors: near and inside (where you stand on each side),
+## window (the middle of the door), edge and aside (its handle, shut and open), eye
+## (where you look through the window from), face (the way into the bay) and room.
+var doorways: Array[Dictionary] = []
 ## Whether several places are within reach at once, so that E picks the one you look at.
 var crowded := false
 ## Where the test bot walks. "use" means press E there.
@@ -85,7 +89,7 @@ var _on_target: Dictionary = {}
 var _bay_doors: Array[Array] = []    # pivot, which way it opens
 var _bay_looks: Array[ShaderMaterial] = []
 var _racks: Array[Node3D] = []            # the bombs aboard, in the order they fall
-var _places := PackedVector3Array()       # and where each hangs
+var _places: Array[Vector3] = []          # and where each hangs
 var _kind := -1
 var _narrow := PackedFloat32Array()    # the shortest way from the middle to the skin, ring by ring
 var _middles := PackedFloat32Array()
@@ -224,6 +228,32 @@ func is_crawl(_at: Vector3) -> bool:
 ## Where someone crawling lands when they reach the end, or INF if they have not.
 func crawl_end(_at: Vector3) -> Vector3:
 	return Vector3.INF
+
+
+## How high the eyes are where nobody can stand upright, such as under the
+## B-29's tunnel, or 0 where they can.
+func stoop(_at: Vector3) -> float:
+	return 0.0
+
+
+## Where someone who stands beside a raised catwalk gets back onto it, or INF.
+func step_up(_at: Vector3, _wish: Vector3) -> Vector3:
+	return Vector3.INF
+
+
+## Someone has fallen out of the plane.
+func overboard(_at: Vector3) -> bool:
+	return false
+
+
+## Whether the closed bomb bay doors carry a person now.
+func hold_floor(_yes: bool) -> void:
+	pass
+
+
+## Turns one of the round doors to the bomb bays, in radians.
+func swing(_which: int, _turn: float) -> void:
+	pass
 
 
 ## For the tests: has someone gone through a wall?
@@ -463,15 +493,9 @@ func load_bombs(kind: int) -> void:
 		bomb.queue_free()
 	_racks.clear()
 	_places.clear()
-	var sides: Array = bays.map(func(bay: float) -> Array[Vector3]: return Bombs.places(self, kind, bay, bay_space.x, bay_space.y, bay_space.z, bay_space.w))
-	# From the bottom up, left and right in turn, one bay after the other.
-	for i in Bombs.KINDS[kind].load * bays.size():
-		if i / bays.size() / 2 >= (sides[i % bays.size()] as Array).size():
-			push_error("Not enough room for the bombs")
-			break
-		var spots: Array[Vector3] = sides[i % bays.size()]
-		var in_bay: int = i / bays.size()
-		_places.append(spots[in_bay / 2] * Vector3(-1.0 if in_bay % 2 == 0 else 1.0, 1.0, 1.0))
+	_places.assign(Bombs.hung(self, kind))
+	if _places.size() < Bombs.total(title, kind):
+		push_error("Not enough room for the bombs")
 	if DisplayServer.get_name() == "headless":
 		return
 	for at in _places:
@@ -534,7 +558,7 @@ func show_doors(open: float) -> void:
 	for look in _bay_looks:
 		look.set_shader_parameter("bay_open", open > 0.01)
 	for door in _bay_doors:
-		door[0].visible = open > 0.01
+		door[0].visible = open > 0.01 or door.size() > 2        # its ribs show from inside too
 		door[0].rotation.z = smoothstep(0.0, 1.0, open) * door[1] * 1.65
 
 
@@ -552,6 +576,8 @@ func _bomb() -> Node3D:
 		var body := MeshInstance3D.new()
 		body.mesh = Bombs.mesh(_kind)
 		out.add_child(body)
+	for part: Node3D in out.get_children():
+		part.transform = Transform3D(Basis.from_scale(Vector3(1, 1, Bombs.length(title, _kind) / float(Bombs.KINDS[_kind].long)))) * part.transform
 	return out
 
 

@@ -28,7 +28,7 @@ const FAINT_LEAST := -10.0      # one wound alone leaves this much, so there is 
 const FADES := 0.5              # health lost per second while bleeding on the floor
 const REPLACED := 30.0          # free flight has no end, so there a new crewman steps in
 
-enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED, DIED, STEPPED_IN }
+enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED, DIED, STEPPED_IN, FELL }
 
 var game: Node
 var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times, dead}. The dead are down as well
@@ -185,6 +185,8 @@ func _spine(member: CrewMember) -> PackedVector3Array:
 		return PackedVector3Array([at + Vector3(0, 0.60, 0), at + Vector3(0, Hull.EYE_SEATED, 0)])
 	if game.hull.is_crawl(at):
 		return PackedVector3Array([at + Vector3(0, 0.25, -0.4), at + Vector3(0, 0.25, 0.4)])
+	if game.hull.stoop(at) > 0.0:
+		return PackedVector3Array([at + Vector3(0, 0.2, 0), at + Vector3(0, game.hull.stoop(at), 0)])
 	return PackedVector3Array([at + Vector3(0, 0.35, 0), at + Vector3(0, CrewMember.EYE, 0)])
 
 
@@ -213,7 +215,7 @@ func knock_out(id: int) -> void:
 	wound(id, 6.0)
 
 
-func _die(id: int) -> void:
+func _die(id: int, how := DIED) -> void:
 	var p := of(id)
 	p.dead = true
 	p.down = true
@@ -223,7 +225,7 @@ func _die(id: int) -> void:
 	_stop(id)
 	if not game.hull.slumps(game.crew[id].station):
 		game._give_seat(id, "")
-	_tell(id, DIED)
+	_tell(id, how)
 
 
 func _faint(id: int) -> void:
@@ -380,6 +382,8 @@ func _announce(id: int, what: int, by: int) -> void:
 		game.combat.shake = 1.0
 		if _screen:
 			_screen.flash()
+	if mine and what == STEPPED_IN and game.crew.has(id) and game.crew[id].falling:
+		game.crew[id].back_aboard()
 	if mine and what == STEPPED_IN:
 		game.sidearm.clear()
 	if game._hud == null:
@@ -390,6 +394,7 @@ func _announce(id: int, what: int, by: int) -> void:
 		HIT: game._hud.notice("You are hit" if mine else "%s is hit" % who)
 		BURNED: game._hud.notice("The fire is burning you. Get away from it" if mine else "%s is burned" % who)
 		FAINTED: game._hud.notice("You passed out" if mine else "%s passed out" % who)
+		FELL: game._hud.notice("You fell out of the plane" if mine else "%s fell out of the plane" % who)
 		DIED: game._hud.notice("You were killed" if mine else "%s is dead" % who)
 		STEPPED_IN: game._hud.notice("You are a new crewman, in good health" if mine else "A new crewman takes over from %s" % who)
 		CAME_TO: game._hud.notice("You came to" if mine else "%s came to" % who)
@@ -407,6 +412,8 @@ func can_help(helper: int, patient: int, slack := 0.0) -> bool:
 	if not game.crew.has(helper) or not people.has(patient) or not game.crew.has(patient) or down(helper) or dead(patient):
 		return false
 	var p: Dictionary = people[patient]
+	if helper != patient and (game.hull.stoop(game.crew[helper].shown_position()) > 0.0) != (game.hull.stoop(game.crew[patient].shown_position()) > 0.0):
+		return false          # a wall or a floor between them
 	if helper == patient:
 		return p.bleed > 0.0
 	return not game.crew[helper].seated and (p.down or p.bleed > 0.0 or p.health < AFTER_FRIEND - 10.0) \
@@ -480,7 +487,7 @@ func update(delta: float) -> void:
 			_hands.queue_free()
 			_hands = null
 		var p: Dictionary = people.get(me, {})
-		if dead(me) and game.spectator.on():
+		if dead(me) and (game.spectator.on() or game.crew.has(me) and game.crew[me].falling):
 			p = {}
 		_screen.show_state(clampf(1.0 - p.health / WEAK_BELOW, 0.0, 1.0) if p else 0.0, p.get("bleed", 0.0), p.get("down", false), delta)
 

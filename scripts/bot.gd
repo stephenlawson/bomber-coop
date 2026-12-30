@@ -11,6 +11,8 @@ extends Node
 ## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
 ## --bot=engineer  sits where the engines are looked after and puts out the first --engines-out=1 that burn
 ## --bot=gunman  fires a pistol through the wall, and then at whoever flies until they are dead
+## --bot=jumper  opens the round doors to the bomb bays, climbs in and steps off the catwalk once the belly is open
+## --opens-belly=9   the host opens the bomb bay doors after that many seconds
 ## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
 ## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
@@ -29,6 +31,8 @@ var _pilot: AutoPilot
 
 func drive(mine: CrewMember, delta: float) -> void:
 	_time += delta
+	if Net.is_host() and Args.has("opens-belly") and _time > Args.number("opens-belly"):
+		game.mission.set_doors(true)
 	if _first_aid(mine, delta):
 		return
 	match Args.text("bot"):
@@ -51,6 +55,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_fight_fire(mine)
 		"gunman":
 			_shoot(mine)
+		"jumper":
+			_jump(mine)
 		"engineer":
 			_tend(mine, delta)
 		"bomber":
@@ -102,6 +108,21 @@ func _tend(mine: CrewMember, delta: float) -> void:
 	if mine.seated and game.engine_fires.put_out < Args.number("engines-out", 0) and _time - _asked_at > 2.0:
 		_asked_at = _time
 		game.engine_fires.use(mine)
+
+
+func _jump(mine: CrewMember) -> void:
+	var doors: BayDoors = game.bay_doors
+	mine.wish = Vector2.ZERO
+	if _goal < 2 and _time > 3.0 + _goal:
+		mine.climb_to(game.hull.doorways[_goal].near)
+		doors.ask_door.rpc_id(1, _goal, true)
+		_goal += 1
+	elif _goal == 2 and _time > 6.0 and doors.open[1]:
+		doors.use(mine, {"way": 1, "do": "go"})
+		_goal = 3
+	elif _goal == 3 and _time > 7.0:
+		mine.look_yaw = 0.0
+		mine.wish = Vector2(0, 1) if mine.position.z > -1.4 else (Vector2(1, 0) if game.mission.doors > 0.9 else Vector2.ZERO)
 
 
 func _shoot(mine: CrewMember) -> void:

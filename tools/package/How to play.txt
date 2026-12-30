@@ -34,6 +34,8 @@ KEYS
   Hold H beside a wounded crewmate to treat them, or alone to bandage yourself.
   Fire on board: press E at an extinguisher, then spray with the left button.
   Engine fire: X in the flight engineer's seat, or the B-17's top turret.
+  B-29: E at the round door under the tunnel looks into the bomb bay. With the
+  bombs gone it opens. Stay on the catwalk while the bay is open!
   Before take-off, L loads other bombs (the host, or whoever sits as bombardier).
 
 NEEDS

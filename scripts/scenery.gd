@@ -50,6 +50,17 @@ func explode(x: float, z: float, size := 1.0) -> void:
 	_outside.pin(Plume.blast(size) if Land.is_land(x, z) else Plume.splash(size), x, z)
 
 
+## Napalm that burns for a while.
+func burn(x: float, z: float) -> void:
+	if _works == null or not Land.is_land(x, z):
+		return
+	var up := 0.5
+	for w: Array in Land.WORKS:            # on the roof it fell on
+		if absf(x - Land.TARGET.x - w[0]) < w[2] * 0.5 and absf(z - Land.TARGET.y - w[1]) < w[4] * 0.5:
+			up = maxf(up, w[3] * 0.85)
+	_outside.pin(Plume.flames(randf_range(0.7, 1.3)), x, z, up)
+
+
 func show_near(s: FlightState) -> void:
 	if _works == null:
 		return

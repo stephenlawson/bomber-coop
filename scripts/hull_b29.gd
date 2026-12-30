@@ -32,6 +32,10 @@ const TAIL_SIGHT := Vector3(0, 0.87, 14.30)   # the glass of the tail gunner's s
 const NOSE_SIGHT := Vector3(0, 0.20, -13.98)  # the hinge of the bombardier's
 const BAYS := [-7.55, -1.35]   # the middle of each bomb bay
 const BAY_LONG := 2.9
+const WALK := -1.02            # the catwalk through the bomb bays
+const WALK_WIDE := 0.18        # half its width
+const RACKS := 0.46            # the racks and rails keep you from going further out
+const WING := [-6.06, -2.84]   # the wing goes through the body here, just above the catwalk
 const BAY_WIDE := 0.52         # how far round the belly each door reaches, in radians
 ## How round a turret's dome is, out to its edge and up to its top. 2 is a ball.
 const DOME_BEND := Vector2(2.5, 1.9)
@@ -47,6 +51,12 @@ const DIALS := [
 
 var _wells: MeshInstance3D     # black, behind the wheel doors
 var _gear: Dictionary = {}     # part of the landing gear -> its pivot
+var ways: Array[Node3D] = []   # the round doors to the bomb bays, front and back
+var _bay_floor: StaticBody3D   # the closed bomb bay doors, as far as feet are concerned
+var _held := true
+var _front_walk: StaticBody3D  # the catwalk and racks in the front bay
+var _front_racks: Node3D
+var _hook: Node3D              # holds a Pumpkin instead
 var _chair: Node3D             # the top gunner's seat, which turns with them
 
 
@@ -111,6 +121,13 @@ func _init() -> void:
 		{"near": back, "to": Vector3(0.0, TUNNEL_FLOOR + 0.02, AFT_WALL - 0.30), "face": 0.0, "spot": Vector3(0.0, TUNNEL, AFT_WALL), "label": "Climb into the tunnel to the cockpit", "name": "Tunnel to the cockpit"},
 		{"near": tail_door, "to": Vector3(0.0, _crawlway(BACK_WALL + 0.45) + 0.02, BACK_WALL + 0.45), "face": PI, "spot": Vector3(0.0, AFT + 0.80, BACK_WALL), "label": "Crawl to the tail", "name": "Crawlway to the tail"},
 	]
+	for which in 2:
+		var into := 1.0 if which == 0 else -1.0        # the way into the bay
+		var wall := FRONT_WALL if which == 0 else AFT_WALL
+		var door := Vector3(0.0, (FLOOR if which == 0 else AFT) + B29Shell.LOW, wall)
+		doorways.append({"near": front if which == 0 else back, "inside": Vector3(0.0, WALK + 0.02, wall + 0.42 * into), "window": door,
+			"edge": door + Vector3(0.34 * into, 0.0, 0.0), "aside": door + Vector3(-0.52 * into, 0.10, -0.55 * into),
+			"eye": door + Vector3(0.0, 0.0, -0.150 * into), "face": PI if which == 0 else 0.0, "room": "Front cabin" if which == 0 else "Gunners' cabin"})
 	crew_seats = ["pilot", "top", "bombardier", "tail", "left", "right", "engineer", "navigator"]
 	var up := Vector3(0, 0.02, 0)
 	walkway = [
@@ -137,10 +154,14 @@ func _ready() -> void:
 	_kit.material("quilt", Materials.painted(Color(0.40, 0.43, 0.31), 0.0, 0.0, 0.95))
 	_add_airframe()
 	_add_cockpit()
-	_add_ribs()
-	_add_floors()
-	_add_wall(FRONT_WALL, FLOOR, 1.0)
-	_add_wall(AFT_WALL, AFT, -1.0)
+	B29Shell.new(self).build()
+	B29Front.new(self).build()
+	B29Bays.new(self).build()
+	_front_racks = B29Bays.new(self).build_front()
+	_hook = B29Bays.new(self).build_hook()
+	_clear_front_bay()
+	_chair = B29Gunners.new(self).build()
+	B29Rear.new(self).build()
 	_add_tail()
 	_add_tunnel()
 	_add_bomb_bays()
@@ -149,8 +170,60 @@ func _ready() -> void:
 	_add_details()
 	_kit.finish(self)
 	_add_lights()
-	_tuck_in(["prop_crew_bunk", "prop_radar_station", "olive", "wood", "alloy", "b29_cockpit"])
+	_tuck_in(["prop_crew_bunk", "olive", "wood", "alloy", "b29_cockpit", "gunners_cabin", "front_cabin"])
 	_open_to_the_sun()
+
+
+## A Pumpkin takes up the front bay, so its racks and catwalk are out.
+func one_big() -> bool:
+	return _kind >= 0 and Bombs.KINDS[_kind].has("alone")
+
+
+func load_bombs(kind: int) -> void:
+	super(kind)
+	_clear_front_bay()
+
+
+func _clear_front_bay() -> void:
+	if _front_walk:
+		for shape_: CollisionShape3D in _front_walk.get_children():
+			shape_.set_deferred("disabled", one_big())
+	if _front_racks:
+		_front_racks.visible = not one_big()
+	if _hook:
+		_hook.visible = one_big()
+
+
+## In the bomb bays, under the tunnel. Under the wing there is only room to crawl.
+func stoop(at: Vector3) -> float:
+	if at.y > TUNNEL_FLOOR - 0.15 or at.y < WALK - 1.0 or at.z < FRONT_WALL + 0.03 or at.z > AFT_WALL - 0.03:
+		return 0.0
+	return lerpf(0.33, 1.08, smoothstep(0.16, 0.55, maxf(WING[0] - at.z, at.z - WING[1])))
+
+
+func step_up(at: Vector3, wish: Vector3) -> Vector3:
+	if one_big() and at.z < WING[0]:
+		return Vector3(0.0, WALK + 0.02, WING[0] + 0.15) if at.z > WING[0] - 0.20 and wish.z > 0.25 else Vector3.INF
+	if at.y > WALK - 0.10 or absf(at.x) < WALK_WIDE or wish.x * signf(at.x) > -0.25 or stoop(at) == 0.0:
+		return Vector3.INF
+	return Vector3(0.10 * signf(at.x), WALK + 0.02, at.z)
+
+
+func overboard(at: Vector3) -> bool:
+	return at.y < WALK - 1.0
+
+
+func hold_floor(yes: bool) -> void:
+	if yes == _held:
+		return
+	_held = yes
+	for shape_: CollisionShape3D in _bay_floor.get_children():
+		shape_.set_deferred("disabled", not yes)
+
+
+func swing(which: int, turn: float) -> void:
+	if which < ways.size():
+		ways[which].basis = Basis(Vector3.UP, turn + PI * which)
 
 
 ## The plank through the rear body climbs, because the belly does.
@@ -201,7 +274,11 @@ func _add_airframe() -> void:
 			inside.set_shader_parameter("glass_map", Models.texture("b29_cut"))
 			inside.set_shader_parameter("tail_map", Models.texture("b29_tail_cut"))
 			inside.set_shader_parameter("cut_by_place", true)
+			inside.set_shader_parameter("quilted", Vector4(COCKPIT_BACK, FRONT_WALL, AFT_WALL, BACK_WALL))
+			inside.set_shader_parameter("quilted_tail", Vector2(TAIL_WALL, 14.9))
 			_second_look(part, inside, 1)
+			_bay_looks.append(inside)
+			_bay_looks.append(Models.material(look) as ShaderMaterial)
 		if look in ["b29_top", "b29_bottom"]:
 			_clear_body(part)
 		if look == "b29_parts":
@@ -234,7 +311,7 @@ func _clear_body(part: MeshInstance3D) -> void:
 			return false
 		var center := middle(p.z)
 		var out := Vector2(p.x, p.y - center)
-		var edge := skin(p.z, atan2(out.x, out.y), 0.03)
+		var edge := skin(p.z, atan2(out.x, out.y), 0.010)
 		return out.length() < Vector2(edge.x, edge.y - center).length()
 	var arrays := part.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -250,9 +327,9 @@ func _clear_body(part: MeshInstance3D) -> void:
 		var hidden := 0
 		for k in 3:
 			hidden += 1 if within.call(place * points[t[k]]) else 0
-		if hidden == 3:
+		if hidden == 3 or hidden > 0 and t[3] == 6:
 			continue
-		if hidden == 0 or t[3] == 4:
+		if hidden == 0:
 			keep.append_array(t.slice(0, 3))
 			continue
 		# It goes through the wall, so cut it in four and look again.
@@ -518,10 +595,10 @@ func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my
 
 func _add_cockpit() -> void:
 	var looks := {
-		"frame": Materials.painted(Color(0.37, 0.41, 0.27), 0.22, 0.12, 0.60), "floor": Materials.painted(Color(0.27, 0.30, 0.22), 0.18, 0.15, 0.68),
+		"frame": Materials.painted(Color(0.335, 0.375, 0.25), 0.16, 0.12, 0.60), "floor": Materials.painted(Color(0.295, 0.305, 0.285), 0.16, 0.12, 0.72),
 		"panel": Materials.painted(Color(0.125, 0.128, 0.125), 0.03, 0.05, 0.62), "steel": Materials.painted(Color(0.26, 0.26, 0.27), 0.12, 0.35, 0.45),
 		"alloy": Materials.painted(Color(0.55, 0.56, 0.55), 0.2, 0.75, 0.42), "olive": Materials.painted(Color(0.33, 0.325, 0.215), 0.1, 0.05, 0.78),
-		"leather": Materials.painted(Color(0.30, 0.21, 0.145), 0.0, 0.0, 0.62), "rubber": Materials.painted(Color(0.085, 0.085, 0.085), 0.0, 0.0, 0.55),
+		"leather": Materials.painted(Color(0.40, 0.385, 0.275), 0.0, 0.0, 0.88), "rubber": Materials.painted(Color(0.085, 0.085, 0.085), 0.0, 0.0, 0.55),
 		"red": Materials.painted(Color(0.42, 0.07, 0.05), 0.0, 0.0, 0.5), "yellow": Materials.painted(Color(0.62, 0.48, 0.12), 0.0, 0.0, 0.5),
 	}
 	looks.frame.set_shader_parameter("metal_outside", true)
@@ -540,29 +617,6 @@ func _add_cockpit() -> void:
 			_add_gauge("", Vector3(x * side, 0.196, -13.628), 0.034, Basis.IDENTITY, 0.3 + fposmod(x * 9.0 * side, 0.5))
 
 
-func _add_ribs() -> void:
-	for cabin: Array in [[COCKPIT_BACK + 0.25, FRONT_WALL], [FRONT_WALL + 0.35, AFT_WALL], [AFT_WALL + 0.35, BACK_WALL], [BACK_WALL + 0.35, 13.6]]:
-		var z: float = cabin[0]
-		var bare: bool = cabin[0] > BACK_WALL       # no floor hides the ribs there
-		while z < cabin[1]:
-			for i in SIDES:
-				var a0 := i * TAU / SIDES - PI
-				var a1 := a0 + TAU / SIDES
-				if cabin[1] == AFT_WALL and absf(a0 + a1) < 1.2:
-					continue      # the tunnel is in the way
-				if (bare or absf((a0 + a1) * 0.5) < deg_to_rad(150.0)) and not is_window(z, (a0 + a1) * 0.5, 2):
-					_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
-			z += 0.70
-		for degrees: float in [14.0, 30.0, 47.0, 64.0, 82.0, 100.0]:
-			for side: float in [-1.0, 1.0]:
-				var a := deg_to_rad(degrees * side)
-				var start: float = cabin[0] - 0.2
-				while start < cabin[1] - 0.05:
-					if not is_window(start + 0.17, a) and not is_window(start, a) and not is_window(start + 0.35, a):
-						_kit.bar("frame", skin(start, a, 0.028), skin(minf(start + 0.35, cabin[1]), a, 0.028), 0.022, 0.025, Vector3(sin(a), cos(a), 0))
-					start += 0.35
-
-
 ## Half the width of the plane at some height.
 func _half_width(z: float, y: float) -> float:
 	for degrees in range(90, 176):
@@ -572,46 +626,7 @@ func _half_width(z: float, y: float) -> float:
 	return 0.2
 
 
-func _add_floors() -> void:
-	for cabin: Array in [[COCKPIT_BACK, FRONT_WALL, FLOOR], [AFT_WALL, BACK_WALL, AFT]]:
-		var z: float = cabin[0]
-		while z < cabin[1] - 0.01:
-			var long := minf(0.70, cabin[1] - z)
-			var half := minf(_half_width(z, cabin[2]), _half_width(z + long, cabin[2]))
-			_kit.box("wood", Vector3(0, cabin[2] - 0.02, z + long * 0.5), Vector3(half * 2.0, 0.04, long - 0.012))
-			for x: float in [-0.36, 0.36]:
-				_kit.box("alloy", Vector3(x, cabin[2] + 0.002, z + long * 0.5), Vector3(0.03, 0.006, long - 0.04))
-			z += 0.70
-
-
-# --- the walls between cabins, and the tunnel --------------------------------
-
-## A pressure wall: a round door low down, the tunnel mouth above it, and a
-## ladder. faces is 1.0 if the cabin is on the nose side.
-func _add_wall(z: float, floor_at: float, faces: float) -> void:
-	var hole := Vector3(0, TUNNEL, z)
-	# The window in the door looks into the bomb bay.
-	var window := Vector3(0, floor_at + 0.55, 0.112)
-	_wall_with_hole(hole, TUNNEL_WIDE, window)
-	var door := "door%d" % int(faces)
-	var paint := Materials.painted(Color(0.33, 0.325, 0.215), 0.1, 0.05, 0.78)
-	paint.set_shader_parameter("porthole", window)
-	_kit.material(door, paint)
-	var pane := Materials.glass()
-	pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pane.albedo_color = Color(0.03, 0.045, 0.04, 0.15)
-	_kit.material("pane", pane)
-	_ring("frame", hole + Vector3(0, 0, -0.03 * faces), TUNNEL_WIDE + 0.015, 0.028)
-	_ring("alloy", hole + Vector3(0, 0, -0.05 * faces), TUNNEL_WIDE + 0.055, 0.010)
-	_add_round_door(Vector3(0, floor_at + 0.55, z - 0.03 * faces), faces, door, true)
-	# Stiffeners, clear of the door.
-	for x: float in [-0.78, -0.56, 0.56, 0.78]:
-		_kit.box("frame", Vector3(x, floor_at + 0.75, z - 0.03 * faces), Vector3(0.035, 1.45, 0.045))
-	for i in 2:
-		_kit.tube("alloy", Vector3(-0.44 + i * 0.88, floor_at + 0.02, z - 0.07 * faces), Vector3(-0.44 + i * 0.88, TUNNEL - 0.12, z - 0.07 * faces), 0.013)
-	for y: float in [floor_at + 1.08]:
-		_kit.tube("alloy", Vector3(-0.44, y, z - 0.10 * faces), Vector3(0.44, y, z - 0.10 * faces), 0.015)
-
+# --- the tunnel ---------------------------------------------------------------
 
 ## A spot on the tunnel's wall. in_: how far in from it. The skin is close above,
 ## so the top is a little flatter than a circle.
@@ -755,18 +770,6 @@ func _add_dome_collar() -> void:
 func _add_bomb_bays() -> void:
 	for middle: float in BAYS:
 		_add_bay_doors(middle, BAY_LONG, BAY_WIDE, _door_paint())
-		for side: float in [-1.0, 1.0]:
-			for z: float in [middle - 1.05, middle + 1.05]:
-				_kit.box("frame", Vector3(0.42 * side, -0.55, z), Vector3(0.06, 1.75, 0.09))
-			for row in 4:
-				# Rails between the posts and the bombs, clear of every size.
-				_kit.box("steel", Vector3(0.483 * side, -1.09 + row * 0.44, middle), Vector3(0.062, 0.05, 2.20))
-	# The wing runs through the body between the two bays.
-	for end: float in [BAYS[0] + BAY_LONG * 0.5 + 0.04, BAYS[1] - BAY_LONG * 0.5 - 0.04]:
-		_kit.box("frame", Vector3(0, -0.12, end), Vector3(2.70, 0.86, 0.03))
-		for x: float in [-0.9, -0.3, 0.3, 0.9]:
-			_kit.box("frame", Vector3(x, -0.12, end), Vector3(0.05, 0.86, 0.08))
-	_kit.box("alloy", Vector3(0, -1.02, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.26, 0.04, AFT_WALL - FRONT_WALL - 0.1))
 
 
 # --- crew places behind the pilots ------------------------------------------
@@ -784,33 +787,6 @@ func _seat_at(seat: Vector3, yaw: float) -> void:
 
 
 func _add_crew_places() -> void:
-	# Flight engineer: behind the copilot, facing back at a wall of dials.
-	_seat_at(Vector3(0.80, FLOOR, -11.72), PI)
-	var panel := Vector3(0.80, FLOOR, -10.95)
-	var small := 0.83
-	var back := Basis(Vector3.UP, PI)
-	_prop("engineer_panel", panel, back, small)
-	# Its painted dials sit in even rows, so working ones go right on top.
-	for row in 5:
-		for col in 6:
-			var key := "throttle" if row == 1 and col < 4 else ("altitude" if row == 0 and col == 0 else ("speed" if row == 0 and col == 1 else ""))
-			var spot := Vector3(-0.365 + col * 0.146, 1.37 - row * 0.119, 0.153) * small
-			_add_gauge(key, panel + back * spot, (0.047 if row < 2 else 0.041) * small, back, 0.22 + 0.09 * ((col * 3 + row * 5) % 7))
-
-	# Navigator: behind the pilot, at a map table.
-	_seat_at(Vector3(-0.78, FLOOR, -10.75), 0.0)
-	_prop("navigator_table", Vector3(-0.86, FLOOR, -11.41))
-	_kit.box("panel", Vector3(-0.92, 0.30, -11.76), Vector3(0.62, 0.36, 0.10))
-	for i in 3:
-		_add_gauge(["heading", "altitude", "speed"][i], Vector3(-1.10 + i * 0.18, 0.32, -11.707), 0.066, Basis.IDENTITY)
-
-	# Radio operator: on the right, by the pressure wall.
-	_seat_at(Vector3(0.92, FLOOR, -10.05), PI)
-	_prop("radio_station", Vector3(0.82, FLOOR, -9.24), back, 0.80)
-
-	# Radar operator, in the gunners' cabin.
-	_seat_at(Vector3(-0.62, AFT, 3.62), 0.0)
-	_prop("radar_station", Vector3(-0.77, AFT, 2.84), Basis.IDENTITY, 0.85)
 	# Bunks opposite.
 	_prop("crew_bunk", Vector3(0.72, AFT, 3.55), Basis(Vector3.UP, PI * 0.5))
 
@@ -818,10 +794,6 @@ func _add_crew_places() -> void:
 # --- gunners ----------------------------------------------------------------
 
 func _add_gunners() -> void:
-	# The top gunner sits high on a post, head up in the dome.
-	var foot := Vector3(0, AFT, DOME)
-	_prop("chair_base", foot)
-	_chair = _prop("chair_seat", foot)
 	# The rim of the dome follows the roof, with a riveted ring outside that
 	# holds the glass down.
 	var rim := PackedVector3Array()
@@ -844,8 +816,6 @@ func _add_gunners() -> void:
 	_add_top_sight()
 	for side: float in [-1.0, 1.0]:
 		var station := "left" if side < 0.0 else "right"
-		var seat: Vector3 = stations[station].seat
-		_prop("side_gunner_seat", Vector3(seat.x, AFT, seat.z), Basis(Vector3.UP, PI * 0.5 * side))
 		# The rim of the window, and the riveted ring around it outside.
 		var points := PackedVector3Array()
 		for i in 72:
@@ -861,9 +831,6 @@ func _add_gunners() -> void:
 			ring.append(line)
 		_add_collar(ring, _turret_metal({}))
 		_add_window_gun(station + "_gun", Vector3(1.06 * side, AFT, GUN.z))
-		# The switch box beside each gunner.
-		var box := skin(BLISTER.z + 0.62, deg_to_rad(88.0 * side), 0.10)
-		_kit.box("panel", box, Vector3(0.08, 0.24, 0.20))
 
 
 ## The bombardier's sight hangs on two hinged arms from the side of the nose, so
@@ -909,70 +876,7 @@ func _add_top_sight() -> void:
 # --- the tail gunner ---------------------------------------------------------
 
 func _add_tail() -> void:
-	# The door from the gunners' cabin stands open.
-	var hole := Vector3(0, AFT + 0.80, BACK_WALL)
-	_wall_with_hole(hole, 0.43)
-	_ring("frame", hole - Vector3(0, 0, 0.03), 0.455, 0.030)
-	_ring("frame", hole + Vector3(0, 0, 0.03), 0.455, 0.030)
-	var open := Node3D.new()
-	add_child(open)
-	open.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-101.0)), hole + Vector3(-0.47, 0, 0.05))
-	var cabin := _kit
-	_kit = MeshKit.new()
-	for key: String in ["frame", "olive", "steel", "rubber"]:
-		_kit.material(key, cabin.look(key))
-	_add_round_door(Vector3(0.47, 0, 0), 1.0)
-	_kit.finish(open)
-	_kit = cabin
 	_add_tailplane_box()
-	# A narrow plank on struts, over the belly turret's works.
-	var slope := Basis(Vector3.RIGHT, -atan2(_crawlway(TAIL_WALL) - _crawlway(BACK_WALL), TAIL_WALL - BACK_WALL))
-	var z := BACK_WALL
-	while z < 13.45:
-		var long := minf(0.70, 13.45 - z)
-		var at := Vector3(0, _crawlway(z + long * 0.5), z + long * 0.5)
-		_kit.box("wood", at + Vector3(0, -0.02, 0), Vector3(0.50, 0.03, long - 0.012), slope)
-		for x: float in [-0.255, 0.255]:
-			_kit.box("alloy", at + Vector3(x, -0.015, 0), Vector3(0.022, 0.055, long + 0.002), slope)
-			var low := skin(z + 0.05, PI - 0.30 * signf(x), 0.01)
-			_kit.tube("frame", Vector3(low.x, low.y, z + 0.05), Vector3(x, _crawlway(z + 0.05) - 0.03, z + 0.05), 0.012, -1.0, 8)
-		z += 0.70
-	_kit.tube("frame", Vector3(0, -0.45, 8.90), Vector3(0, -0.40, 8.90), 0.32, -1.0, 48)
-	_kit.tube("steel", Vector3(0, -0.40, 8.90), Vector3(0, -0.37, 8.90), 0.22, -1.0, 32)
-	# The control cables and pipes that run the length of the plane.
-	for run: Array in [[-24.0, "alloy", 0.004], [-20.0, "alloy", 0.004], [20.0, "alloy", 0.004], [24.0, "alloy", 0.004],
-			[62.0, "alloy", 0.014], [-62.0, "rubber", 0.012], [-67.0, "rubber", 0.009], [100.0, "rubber", 0.010]]:
-		var a := deg_to_rad(run[0])
-		z = BACK_WALL
-		while z < 13.3:
-			var next := minf(z + 0.5, 13.3)
-			_kit.tube(run[1], skin(z, a, 0.085), skin(next, a, 0.085), run[2], -1.0, 8)
-			z = next
-	# The wall in front of the gunner's room.
-	hole = Vector3(0, TAIL_FLOOR + 0.42, TAIL_WALL)
-	_wall_with_hole(hole, 0.40)
-	_ring("frame", hole, 0.42, 0.030)
-	# Ammunition for the tail guns, and the chutes that carry it to them.
-	for side: float in [-1.0, 1.0]:
-		for i in 2:
-			var along := 10.6 + i * 0.75
-			var box := Vector3(0, _crawlway(along) + 0.24, along)
-			box.x = side * (_half_width(along + 0.33, box.y - 0.18) - 0.15)
-			_kit.box("olive", box, Vector3(0.20, 0.34, 0.66))
-			_kit.box("steel", box + Vector3(0, 0.175, 0), Vector3(0.21, 0.014, 0.67))
-			for shift: float in [-0.20, 0.20]:
-				_kit.box("steel", box + Vector3(0, 0, shift), Vector3(0.206, 0.35, 0.014))
-		var chute := PackedVector3Array([Vector3(0.40 * side, 0.27, 11.55), Vector3(0.42 * side, 0.34, 11.95), Vector3(0.44 * side, 0.36, 12.35)])
-		for along: float in [12.8, 13.3, 13.8, 14.2]:
-			var wall := skin(along, deg_to_rad(108.0 * side), 0.05)
-			chute.append(wall)
-		chute.append(Vector3(0.11 * side, 0.45, 14.56))
-		_kit.hose("rubber", chute, 0.030, 8)
-		for i in chute.size() - 1:      # it is made of links
-			var steps := int(chute[i].distance_to(chute[i + 1]) / 0.045)
-			for k in steps:
-				var spot := chute[i].lerp(chute[i + 1], float(k) / steps)
-				_kit.tube("steel", spot, spot + (chute[i + 1] - chute[i]).normalized() * 0.030, 0.034, -1.0, 8)
 	# The window frames, exactly around the holes in the skin.
 	for outline: Array in shape().tail_windows:
 		var rim := PackedVector3Array()
@@ -984,15 +888,6 @@ func _add_tail() -> void:
 	_kit.box("olive", Vector3(0, 0.48, 14.53), Vector3(0.28, 0.13, 0.14))
 	for x: float in [-0.10, 0.10]:
 		_kit.box("steel", Vector3(x * 0.7, 0.48, 14.40), Vector3(0.060, 0.10, 0.12))
-	# The seat. Its legs are cut off, and a cross bar carries it instead.
-	var seat := Vector3(0, -0.18, 13.90)
-	_prop("tail_seat", seat, Basis.IDENTITY, 0.74)
-	for along: float in [-0.29, 0.12]:
-		var right := Vector3(_half_width(seat.z + along, 0.06), 0.06, seat.z + along)
-		var left := right * Vector3(-1, 1, 1)
-		_kit.tube("steel", left, right, 0.018)
-		for x: float in [-0.14, 0.14]:
-			_kit.tube("steel", Vector3(x, left.y, seat.z + along), Vector3(x, seat.y + 0.29, seat.z + along), 0.012)
 	_add_station("tail", 0.80)
 	var stand := SightingStation.base(self, 0.80)
 	stand.position = stations.tail.around
@@ -1002,32 +897,16 @@ func _add_tail() -> void:
 	_kit.box("olive", shelf, Vector3(0.24, 0.014, 0.17))
 	for side: float in [-1.0, 1.0]:
 		_kit.tube("frame", shelf + Vector3(0.10 * side, -0.005, 0.0), skin(shelf.z, deg_to_rad(112.0 * side), 0.01), 0.013)
-	_prop("oxygen_bottle", skin(12.75, deg_to_rad(-82.0), 0.13) - Vector3(0, 0.27, 0), Basis(Vector3.UP, PI * 0.5), 0.62)
 
 
 # --- odds and ends ----------------------------------------------------------
 
 func _add_details() -> void:
-	for cabin: Array in [[COCKPIT_BACK, FRONT_WALL], [AFT_WALL, BACK_WALL]]:
-		for run: Array in [[-52.0, "alloy", 0.014], [52.0, "alloy", 0.014], [56.0, "rubber", 0.011], [-56.0, "rubber", 0.011]]:
-			var a := deg_to_rad(run[0])
-			var z: float = cabin[0]
-			while z < cabin[1] - 0.01:
-				var next := minf(z + 0.5, cabin[1])
-				_kit.tube(run[1], skin(z, a, 0.10), skin(next, a, 0.10), run[2], -1.0, 8)
-				z = next
-	for spot: Array in [[-9.32, -84.0], [-9.62, -84.0], [0.80, 82.0], [0.80, -82.0]]:
+	for spot: Array in [[0.80, 82.0], [0.80, -82.0]]:
 		var low := skin(spot[0], deg_to_rad(spot[1]), 0.17)
 		_prop("oxygen_bottle", low - Vector3(0, 0.27, 0), Basis(Vector3.UP, -signf(low.x) * PI * 0.5), 0.80)
 	_add_first_aid(Vector3(-0.95, 0.35, FRONT_WALL - 0.045), PI)
 	_add_first_aid(Vector3(-0.98, 0.35, BACK_WALL - 0.045), PI)
-	# The front turret's drum hangs from the roof.
-	_kit.tube("frame", Vector3(0, 1.20, -10.65), Vector3(0, 1.10, -10.65), 0.60, -1.0, 48)
-	_kit.tube("steel", Vector3(0, 1.10, -10.65), Vector3(0, 1.08, -10.65), 0.34, -1.0, 40)
-	_kit.tube("frame", Vector3(0, 1.20, 3.17), Vector3(0, 1.10, 3.17), 0.58, -1.0, 48)
-	_kit.tube("alloy", Vector3(0, FLOOR, -10.50), Vector3(0, FLOOR + 0.006, -10.50), 0.42, -1.0, 48)
-	for spot in _lamps():
-		_kit.tube("alloy", spot + Vector3(0, 0.12, 0), spot + Vector3(0, 0.05, 0), 0.05, 0.065)
 
 
 func _lamps() -> Array[Vector3]:
@@ -1057,6 +936,17 @@ func _add_lights() -> void:
 	sky.omni_range = 3.6
 	sky.light_cull_mask = 1
 	add_child(sky)
+	# What the walls throw back, so that the corners are not black.
+	for fill: Array in [[Vector3(0, 0.30, -11.2), 0.26, 2.3], [Vector3(0, 0.30, -9.8), 0.26, 2.3], [Vector3(0, 0.05, 1.2), 0.22, 2.3], [Vector3(0, 0.05, 3.3), 0.24, 2.3], [Vector3(0, 0.32, 12.95), 0.30, 1.4], [Vector3(0, 0.25, 7.2), 0.16, 2.6], [Vector3(0, 0.25, 10.2), 0.16, 2.6]]:
+		var lamp := OmniLight3D.new()
+		lamp.position = fill[0]
+		lamp.light_color = Color(0.94, 0.95, 0.88)
+		lamp.light_energy = fill[1]
+		lamp.light_specular = 0.0
+		lamp.omni_range = fill[2]
+		lamp.omni_attenuation = 0.6
+		lamp.light_cull_mask = 1
+		add_child(lamp)
 	# Inside the hull there is no open sky overhead, so replace the outdoor
 	# ambient light with a dim one.
 	var probe := ReflectionProbe.new()
@@ -1095,7 +985,7 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0, y - 0.25, (from + to) * 0.5), Vector3(3.0, 0.5, to - from))
 	walk.call(NOSE - 0.5, FRONT_WALL + 0.1, FLOOR)
 	walk.call(AFT_WALL - 0.1, BACK_WALL + 0.1, AFT)
-	walk.call(FRONT_WALL, AFT_WALL, TUNNEL_FLOOR)
+	_solid(body, Vector3(0, TUNNEL_FLOOR - 0.04, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(3.0, 0.08, AFT_WALL - FRONT_WALL))
 	for side: float in [-1.0, 1.0]:
 		_solid(body, Vector3(1.32 * side, 0.1, -11.3), Vector3(0.5, 2.6, 5.2))            # front cabin sides
 		_solid(body, Vector3(1.28 * side, -0.1, 1.9), Vector3(0.5, 2.6, 3.2))             # gunners' cabin sides
@@ -1106,8 +996,37 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.86 * side, AFT + 0.5, BLISTER.z), Vector3(0.40, 1.0, 0.44))  # side gunners' seats
 	_solid(body, Vector3(0, 0.1, NOSE - 0.25), Vector3(3.0, 2.6, 0.5))
 	# The pressure walls, closed below the tunnel.
-	_solid(body, Vector3(0, -0.40, FRONT_WALL + 0.25), Vector3(3.0, 1.5, 0.5))
-	_solid(body, Vector3(0, -0.40, AFT_WALL - 0.25), Vector3(3.0, 1.5, 0.5))
+	_solid(body, Vector3(0, -0.65, FRONT_WALL + 0.08), Vector3(3.0, 2.0, 0.16))
+	_solid(body, Vector3(0, -0.65, AFT_WALL - 0.08), Vector3(3.0, 2.0, 0.16))
+	# The bomb bays: a catwalk between the racks, the wing across it, and the doors below.
+	const BELLY := -1.60
+	var middle_ := (FRONT_WALL + AFT_WALL) * 0.5
+	_front_walk = StaticBody3D.new()
+	_front_walk.name = "FrontWalk"
+	_front_walk.collision_layer = 1
+	_front_walk.collision_mask = 0
+	add_child(_front_walk)
+	for part: Array in [[_front_walk, FRONT_WALL, WING[0]], [body, WING[0], AFT_WALL]]:
+		var long: float = part[2] - part[1]
+		var at: float = (part[1] + part[2]) * 0.5
+		_solid(part[0], Vector3(0, WALK - 0.17, at), Vector3(WALK_WIDE * 2.0, 0.34, long))
+		for side: float in [-1.0, 1.0]:
+			_solid(part[0], Vector3((RACKS + 0.40) * side, -0.75, at), Vector3(0.80, 2.0, long))
+	for side: float in [-1.0, 1.0]:
+		_solid(body, Vector3(1.0 * side, -0.75, middle_), Vector3(0.80, 2.0, AFT_WALL - FRONT_WALL))      # the sides of the body
+	_solid(body, Vector3(0, -0.10, (WING[0] + WING[1]) * 0.5), Vector3(3.0, 0.88, WING[1] - WING[0]))
+	_bay_floor = StaticBody3D.new()
+	_bay_floor.name = "BayFloor"
+	_bay_floor.collision_layer = 1
+	_bay_floor.collision_mask = 0
+	add_child(_bay_floor)
+	var from_ := FRONT_WALL
+	for bay: float in BAYS:
+		if bay - BAY_LONG * 0.5 > from_ + 0.01:
+			_solid(body, Vector3(0, BELLY - 0.10, (from_ + bay - BAY_LONG * 0.5) * 0.5), Vector3(1.2, 0.20, bay - BAY_LONG * 0.5 - from_))
+		_solid(_bay_floor, Vector3(0, BELLY - 0.10, bay), Vector3(1.2, 0.20, BAY_LONG))
+		from_ = bay + BAY_LONG * 0.5
+	_solid(body, Vector3(0, BELLY - 0.10, (from_ + AFT_WALL) * 0.5), Vector3(1.2, 0.20, AFT_WALL - from_))
 	_solid(body, Vector3(0, 0.1, BACK_WALL + 0.01), Vector3(3.0, 2.6, 0.10))
 	# The crawlway to the tail.
 	var length := TAIL_END + 0.4 - BACK_WALL

@@ -1,23 +1,30 @@
 class_name Bombs
 extends RefCounted
 ## The bombs a plane can carry: how many fit, what each does to the ground, and
-## what they look like. A bomb that weighs eight times as much reaches about twice
+## what they look like. The B-29's loads are those of its manuals. A bomb that weighs eight times as much reaches about twice
 ## as far. The armor piercing one is mostly steel: it goes through a roof, but its
 ## small charge does little to the neighbors.
 
-## load: for each bomb bay. The B-17 has one, the B-29 two.
+## b17, b29: how many in each bomb bay. Without a list the plane cannot take them.
+## short: how long it is in the B-29, whose bays are a little shorter here than the real ones.
+## alone: hangs in the middle of its bay, this high, and the racks come out for it.
+## scatters: into how many patches of fire it breaks up. nose: how blunt it is, as a part of its length.
 ## direct: what one does to the building it lands on, where 1 flattens it.
 ## reach: how many meters from a wall it still does harm. crater: meters of burnt ground.
 ## heavy: 1 breaks a big hall as easily as a shed.
 ## halls: how badly it can wreck the biggest halls, however many hit. Less than 1 leaves them standing.
 const KINDS := [
-	{"pounds": 100, "model": "M30", "load": 42, "direct": 0.20, "reach": 20.0, "crater": 5.0, "blast": 0.55, "heavy": 0.0, "halls": 0.4, "wide": 0.208, "long": 0.98, "use": "airfields, trucks and guns in the open"},
-	{"pounds": 250, "model": "M57", "load": 24, "direct": 0.37, "reach": 29.0, "crater": 7.0, "blast": 0.78, "heavy": 0.0, "halls": 0.7, "wide": 0.277, "long": 1.20, "use": "supply depots and light buildings"},
-	{"pounds": 500, "model": "M64", "load": 16, "direct": 0.62, "reach": 38.0, "crater": 9.0, "blast": 1.00, "heavy": 0.0, "halls": 1.0, "wide": 0.360, "long": 1.50, "use": "factories and rail yards"},
-	{"pounds": 1000, "model": "M65", "load": 8, "direct": 1.05, "reach": 53.0, "crater": 12.5, "blast": 1.35, "heavy": 0.3, "halls": 1.0, "wide": 0.478, "long": 1.77, "use": "strong buildings and bridges"},
-	{"pounds": 1600, "model": "AN-Mk 1", "load": 6, "direct": 1.60, "reach": 24.0, "crater": 8.0, "blast": 0.90, "heavy": 1.0, "halls": 1.0, "wide": 0.356, "long": 2.10, "use": "warships and concrete. Goes deep, with a small blast", "pierces": true},
-	{"pounds": 2000, "model": "M66", "load": 4, "direct": 1.60, "reach": 76.0, "crater": 17.0, "blast": 1.80, "heavy": 0.6, "halls": 1.0, "wide": 0.590, "long": 2.30, "use": "forts, submarine pens and big halls"},
+	{"pounds": 100, "model": "M30", "b17": [42], "b29": [16, 16], "direct": 0.20, "reach": 20.0, "crater": 5.0, "blast": 0.55, "heavy": 0.0, "halls": 0.4, "wide": 0.208, "long": 0.98, "use": "airfields, trucks and guns in the open"},
+	{"pounds": 250, "model": "M57", "b17": [24], "b29": [20, 20], "direct": 0.37, "reach": 29.0, "crater": 7.0, "blast": 0.78, "heavy": 0.0, "halls": 0.7, "wide": 0.277, "long": 1.20, "use": "supply depots and light buildings"},
+	{"pounds": 500, "model": "M64", "b17": [16], "b29": [20, 20], "direct": 0.62, "reach": 38.0, "crater": 9.0, "blast": 1.00, "heavy": 0.0, "halls": 1.0, "wide": 0.360, "long": 1.50, "short": 1.42, "use": "factories and rail yards"},
+	{"pounds": 1000, "model": "M65", "b17": [8], "b29": [6, 6], "direct": 1.05, "reach": 53.0, "crater": 12.5, "blast": 1.35, "heavy": 0.3, "halls": 1.0, "wide": 0.478, "long": 1.77, "use": "strong buildings and bridges"},
+	{"pounds": 1600, "model": "AN-Mk 1", "b17": [6], "b29": [6, 6], "direct": 1.60, "reach": 24.0, "crater": 8.0, "blast": 0.90, "heavy": 1.0, "halls": 1.0, "wide": 0.356, "long": 2.10, "use": "warships and concrete. Goes deep, with a small blast", "pierces": true},
+	{"pounds": 2000, "model": "M66", "b17": [4], "b29": [4, 4], "direct": 1.60, "reach": 76.0, "crater": 17.0, "blast": 1.80, "heavy": 0.6, "halls": 1.0, "wide": 0.590, "long": 2.30, "use": "forts, submarine pens and big halls"},
+	{"pounds": 500, "name": "incendiary", "model": "E46", "b29": [16, 16], "direct": 0.13, "reach": 16.0, "crater": 7.0, "blast": 0.40, "heavy": 0.0, "halls": 1.0, "wide": 0.370, "long": 1.50, "short": 1.42, "nose": 0.10, "use": "setting wide areas on fire. Each cluster scatters 38 napalm bomblets", "scatters": 7},
+	{"pounds": 4000, "model": "M56", "b29": [2, 2], "direct": 2.30, "reach": 112.0, "crater": 19.0, "blast": 2.40, "heavy": 0.5, "halls": 1.0, "wide": 0.800, "long": 2.75, "nose": 0.13, "use": "whole blocks. A thin case full of explosive"},
+	{"pounds": 6300, "name": "Pumpkin", "model": "Pumpkin", "b29": [1, 0], "direct": 3.20, "reach": 155.0, "crater": 27.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 1.290, "long": 2.75, "alone": -0.605, "use": "one great blast. The case of the Fat Man, filled with ordinary explosive"},
 ]
+const ORDER: Array[int] = [0, 1, 2, 6, 3, 4, 5, 7, 8]      # by weight
 const USUAL := 2
 const APART := 0.012           # between two bombs in the racks
 
@@ -25,7 +32,38 @@ static var _meshes: Dictionary[int, ArrayMesh] = {}
 
 
 static func title(kind: int) -> String:
-	return "%s lb" % ("%d,%03d" % [KINDS[kind].pounds / 1000, KINDS[kind].pounds % 1000] if KINDS[kind].pounds >= 1000 else str(KINDS[kind].pounds))
+	return ("%s lb" % ("%d,%03d" % [KINDS[kind].pounds / 1000, KINDS[kind].pounds % 1000] if KINDS[kind].pounds >= 1000 else str(KINDS[kind].pounds))) + (" " + str(KINDS[kind].name) if KINDS[kind].has("name") else "")
+
+
+## How many of them hang in each bay of this plane.
+static func aboard(plane: String, kind: int) -> Array:
+	return KINDS[kind].get(plane, [0])
+
+
+static func total(plane: String, kind: int) -> int:
+	return aboard(plane, kind).reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+
+
+## The next kind this plane can take.
+static func after(plane: String, kind: int) -> int:
+	var at := ORDER.find(kind)
+	for i in ORDER.size():
+		at = (at + 1) % ORDER.size()
+		if total(plane, ORDER[at]) > 0:
+			break
+	return ORDER[at]
+
+
+static func length(plane: String, kind: int) -> float:
+	return KINDS[kind].get("short", KINDS[kind].long) if plane == "b29" else KINDS[kind].long
+
+
+## The kind that a test asks for: its weight, or a name such as incendiary.
+static func named(what: String) -> int:
+	for i in KINDS.size():
+		if str(KINDS[i].get("name", "")).to_lower() == what.to_lower() and what != "":
+			return i
+	return weighing(int(what)) if what.is_valid_int() else USUAL
 
 
 ## Which kind weighs that much, or the usual one.
@@ -59,14 +97,39 @@ static func worst(kind: int, area: float) -> float:
 
 # --- how they hang ---------------------------------------------------------------
 
-## Where one side of a bomb bay holds its bombs, lowest first, on the right side of the
-## plane. edge: how far out the rack is, low and high: the space there is.
-static func places(hull: Hull, kind: int, bay: float, edge: float, low: float, high: float, long: float) -> Array[Vector3]:
+## Where all of them hang, in the order they fall: from the bottom up, left and right in
+## turn, one bay after the other.
+static func hung(hull: Hull, kind: int) -> Array[Vector3]:
+	var each: Array[Array] = []
+	var counts := aboard(hull.title, kind)
+	for i in counts.size():
+		var list: Array[Vector3] = []
+		if KINDS[kind].has("alone"):
+			if counts[i] > 0:
+				list.append(Vector3(0.0, KINDS[kind].alone, hull.bays[i]))
+		else:
+			for at in places(hull, kind, hull.bays[i], int(counts[i]) / 2):
+				list.append(at * Vector3(-1, 1, 1))
+				list.append(at)
+		each.append(list)
+	var out: Array[Vector3] = []
+	for n in each.map(func(list: Array) -> int: return list.size()).max():
+		for list in each:
+			if n < list.size():
+				out.append(list[n])
+	return out
+
+
+## Where one side of a bomb bay holds its bombs, lowest first, on the right side of the plane.
+static func places(hull: Hull, kind: int, bay: float, many: int) -> Array[Vector3]:
 	var k: Dictionary = KINDS[kind]
-	var many := int(k.load) / 2
+	var edge := hull.bay_space.x
+	var low := hull.bay_space.y
+	var high := hull.bay_space.z
+	var size := length(hull.title, kind)
 	var r: float = k.wide * 0.5
-	var step: float = k.long + 0.05
-	var along := maxi(int((long - k.long) / step) + 1, 1)
+	var step := size + 0.05
+	var along := maxi(int((hull.bay_space.w - size) / step) + 1, 1)
 	var out: Array[Vector3] = []
 	for column in 3:
 		var x: float = edge + r + column * (k.wide + 0.006)
@@ -113,7 +176,9 @@ static func mesh(kind: int) -> ArrayMesh:
 	var steel := SurfaceTool.new()
 	for st: SurfaceTool in [body, bands, steel]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nose := 0.36 if k.has("pierces") else 0.24       # how much of its length is the nose
+	if k.has("alone"):
+		return _pumpkin(kind)
+	var nose: float = 0.36 if k.has("pierces") else k.get("nose", 0.24)       # how much of its length is the nose
 	var profile: Array[Vector2] = []                     # how far back, how wide
 	for i in 11:
 		var t := i / 10.0
@@ -142,9 +207,52 @@ static func mesh(kind: int) -> ArrayMesh:
 	for z: float in [-0.10, 0.10]:                       # the lugs it hangs from
 		_box(steel, Vector3(0, r + 0.010, z * long), Vector3(0.016, 0.034, 0.040), Basis.IDENTITY)
 	var out := ArrayMesh.new()
-	var paints := [Materials.painted(Color(0.225, 0.235, 0.130), 0.10, 0.10, 0.60), Materials.painted(Color(0.60, 0.42, 0.07), 0.05, 0.05, 0.55), Materials.painted(Color(0.36, 0.36, 0.36), 0.05, 0.6, 0.45)]
+	var fire := k.has("scatters")
+	var paints := [Materials.painted(Color(0.36, 0.375, 0.36) if fire else Color(0.225, 0.235, 0.130), 0.10, 0.10, 0.60), Materials.painted(Color(0.33, 0.10, 0.22) if fire else Color(0.60, 0.42, 0.07), 0.05, 0.05, 0.55), Materials.painted(Color(0.36, 0.36, 0.36), 0.05, 0.6, 0.45)]
 	for i in 3:
 		var st: SurfaceTool = [body, bands, steel][i]
+		st.index()
+		st.commit(out)
+		out.surface_set_material(i, paints[i])
+	_meshes[kind] = out
+	return out
+
+
+## The Fat Man's egg with its square tail, painted mustard yellow, its seams black.
+static func _pumpkin(kind: int) -> ArrayMesh:
+	var k: Dictionary = KINDS[kind]
+	var r: float = k.wide * 0.5
+	var long: float = k.long
+	var body := SurfaceTool.new()
+	var seams := SurfaceTool.new()
+	var steel := SurfaceTool.new()
+	for st: SurfaceTool in [body, seams, steel]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var egg := func(t: float) -> float:
+		return sqrt(maxf(1.0 - pow(absf(t - 0.33) / 0.33, 2.15), 0.0)) if t < 0.33 else cos((t - 0.33) * 1.92)
+	var profile: Array[Vector2] = []
+	for i in 29:
+		var t := 0.80 * pow(i / 28.0, 1.35)
+		profile.append(Vector2(t, egg.call(t)))
+	profile.append(Vector2(0.80, 0.0))
+	_turned(body, profile, r, long)
+	for t: float in [0.105, 0.33, 0.60]:                 # sealed with black tar
+		var w: float = egg.call(t)
+		_turned(seams, [Vector2(t - 0.010, w * 0.985), Vector2(t - 0.008, w + 0.006), Vector2(t + 0.008, w + 0.006), Vector2(t + 0.010, w * 0.985)], r, long)
+	for i in 4:
+		var turn := Basis(Vector3.BACK, i * PI * 0.5)
+		# The box, and the plates that hold it.
+		_box(body, turn * Vector3(0, r * 0.70, 0.355 * long), Vector3(r * 1.41, 0.010, 0.290 * long), turn)
+		_box(body, turn * Vector3(0, r * 0.46, 0.290 * long), Vector3(0.010, r * 0.50, 0.400 * long), turn)
+		_box(body, turn * Vector3(0, r * 0.53, 0.440 * long), Vector3(r * 1.06, r * 0.34, 0.010), turn)
+		var fuze := turn * Basis(Vector3.BACK, PI * 0.25) * Vector3(0, r * 0.30, -0.485 * long)
+		_box(steel, fuze, Vector3(0.050, 0.050, 0.060), turn)
+	for side: float in [-1.0, 1.0]:
+		_box(steel, Vector3(0.030 * side, r + 0.030, -0.17 * long), Vector3(0.020, 0.090, 0.130), Basis.IDENTITY)
+	var out := ArrayMesh.new()
+	var paints := [Materials.painted(Color(0.37, 0.262, 0.062), 0.12, 0.04, 0.60), Materials.painted(Color(0.030, 0.030, 0.030), 0.0, 0.0, 0.75), Materials.painted(Color(0.36, 0.36, 0.36), 0.05, 0.6, 0.45)]
+	for i in 3:
+		var st: SurfaceTool = [body, seams, steel][i]
 		st.index()
 		st.commit(out)
 		out.surface_set_material(i, paints[i])

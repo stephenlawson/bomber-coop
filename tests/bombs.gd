@@ -20,18 +20,21 @@ func _ready() -> void:
 		add_child(hull)
 		for kind in Bombs.KINDS.size():
 			var k: Dictionary = Bombs.KINDS[kind]
-			var most := 0
-			for bay in hull.bays:
-				most = maxi(most, Bombs.places(hull, kind, bay, hull.bay_space.x, hull.bay_space.y, hull.bay_space.z, hull.bay_space.w).size())
-			_check(most * 2 == k.load, "%s: %d x %s fit in each bay, there is room for %d" % [plane, k.load, Bombs.title(kind), most * 2])
-			if most * 2 != k.load:
+			var many := Bombs.total(plane, kind)
+			if many == 0:
+				_check(plane == "b17" and kind > 5, "%s: takes no %s" % [plane, Bombs.title(kind)])
 				continue
 			hull.load_bombs(kind)
+			_check(hull._places.size() == many, "%s: %s x %s fit, %d in all" % [plane, Bombs.aboard(plane, kind), Bombs.title(kind), hull._places.size()])
+			var size := Bombs.length(plane, kind)
+			if k.has("alone"):
+				_check(Bombs._fits(hull, hull._places[0].z, 0.0, hull._places[0].y, k.wide * 0.5, size * 0.5) and hull._places[0].y + float(k.wide) * 0.5 < HullB29.TUNNEL - HullB29.TUNNEL_WIDE - 0.05, "%s: clear of the doors and the tunnel" % plane)
+				continue
 			var least := INF
 			for i in hull._places.size():
 				for j in i:
 					var off := (hull._places[i] - hull._places[j]).abs()
-					if off.z < float(k.long) - 0.01:
+					if off.z < size - 0.01:
 						least = minf(least, Vector2(off.x, off.y).length() - float(k.wide))
 			_check(least > 0.0, "%s: and none touches another, %.0f mm apart" % [plane, least * 1000.0])
 			var early := hull._places[0].y
@@ -40,7 +43,7 @@ func _ready() -> void:
 		hull.queue_free()
 	# Harm: to a big hall, a shed, and next to a wall.
 	var before := -1.0
-	for kind: int in [0, 1, 2, 3, 5]:
+	for kind: int in [0, 1, 2, 3, 5, 7, 8]:
 		var hall := Bombs.harm(kind, 130.0 * 160.0, 0.0)
 		_check(hall > before, "%s does %.2f to a big hall, %.2f to a shed, %.2f at 15 m, and reaches %d m" % [Bombs.title(kind), hall, Bombs.harm(kind, 80.0 * 40.0, 0.0), Bombs.harm(kind, 80.0 * 40.0, 15.0), Bombs.KINDS[kind].reach])
 		before = hall
@@ -51,11 +54,11 @@ func _ready() -> void:
 	# On the ground the host may load others, in the air nobody can.
 	m.ask_load.rpc_id(1, 0)
 	await get_tree().create_timer(0.3).timeout
-	_check(Mission.kind == 0 and m.bombs == Mission.load_size and Mission.load_size == 42 * game.hull.bays.size() and Mission.stick * 2 == Mission.load_size, "on the runway others are loaded: %d x %s" % [Mission.load_size, Bombs.title(Mission.kind)])
+	_check(Mission.kind == 0 and m.bombs == Mission.load_size and Mission.load_size == Bombs.total(game.hull.title, 0) and Mission.stick * 2 == Mission.load_size, "on the runway others are loaded: %d x %s" % [Mission.load_size, Bombs.title(Mission.kind)])
 	var told := m.pack()
 	m.use_load(5)
 	m.apply(told)
-	_check(Mission.kind == 0 and Mission.load_size == 42 * game.hull.bays.size(), "friends hear of it")
+	_check(Mission.kind == 0 and Mission.load_size == Bombs.total(game.hull.title, 0), "friends hear of it")
 	if game.hull.holes:
 		while not game.hull.holes._to_learn.is_empty():
 			await get_tree().process_frame
@@ -69,6 +72,8 @@ func _ready() -> void:
 				known += 1
 		_check(gone == 0 and known == Mission.load_size, "the bullet holes know the new bombs, %d, and none of the old, %d" % [known, gone])
 	for kind in Bombs.KINDS.size():
+		if Bombs.total(game.hull.title, kind) == 0:
+			continue
 		var s := FlightState.new()
 		s.x = Land.TARGET.x - 6000.0
 		s.z = Land.TARGET.y
@@ -82,7 +87,7 @@ func _ready() -> void:
 		m.doors_open = true
 		m.doors = 1.0
 		var many := Mission.load_size
-		for drop in 2:
+		for drop in mini(2, many):
 			# So that the middle of each drop lands on the works.
 			s.x += Land.TARGET.x + (-80.0 if drop == 0 else 120.0) - Mission.impact(s)[0]
 			s.z += Land.TARGET.y - 80.0 - Mission.impact(s)[1]
@@ -90,7 +95,7 @@ func _ready() -> void:
 			game.flight.begin(s)
 			if not m.release(s.pack()):
 				_check(false, "the drop goes")
-		_check(m.bombs == 0 and m.falling.size() == many, "two drops empty the bays, %d bombs" % many)
+		_check(m.bombs == 0 and m.falling.size() == many, "%s the bays, %d bombs" % ["two drops empty" if many > 1 else "one drop empties", many])
 		await get_tree().create_timer(Mission.fall_time(Mission.BRIEFED, 0.0) + 3.5).timeout
 		var sum := 0.0
 		for h in m.harm:

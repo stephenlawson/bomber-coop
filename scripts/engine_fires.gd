@@ -247,7 +247,7 @@ func update(delta: float) -> void:
 func _add_lamps() -> void:
 	_box = Node3D.new()
 	add_child(_box)
-	_box.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.80, HullB29.FLOOR + 1.262, -11.085))
+	_box.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0.665, HullB29.FLOOR + 1.380, -11.100))
 	var kit := MeshKit.new()
 	kit.material("steel", Materials.painted(Color(0.075, 0.08, 0.07), 0.3, 0.2, 0.6))
 	kit.material("rim", Materials.painted(Color(0.42, 0.42, 0.40), 0.2, 0.8, 0.4))

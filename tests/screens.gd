@@ -10,8 +10,8 @@ var _tag := ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_folder = Args.text("out", OS.get_user_data_dir() + "/screens")
-	Mission.kind = Bombs.weighing(int(Args.number("bombs", 500)))
-	Mission.load_size = Bombs.KINDS[Mission.kind].load * int(Args.number("bays", 1))
+	Mission.kind = Bombs.named(Args.text("bombs", "500"))
+	Mission.load_size = Bombs.total("b29" if Args.number("bays", 1) > 1.0 else "b17", Mission.kind)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	await get_tree().process_frame
 	_tag = "%dx%d" % [get_window().size.x, get_window().size.y]

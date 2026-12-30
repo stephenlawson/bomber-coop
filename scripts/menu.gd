@@ -53,9 +53,6 @@ func _ready() -> void:
 	_plane.custom_minimum_size.y = 42
 	_plane.item_selected.connect(func(which: int) -> void: plane_picked.emit(PLANES[which]))
 	box.add_child(_plane)
-	for i in Bombs.KINDS.size():
-		_load.add_item(Bombs.title(i))
-	_load.select(Mission.kind)
 	_load.custom_minimum_size.y = 42
 	box.add_child(_load)
 	for text: String in ["AI crew: green", "AI crew: trained", "AI crew: veteran", "No AI crew, players only"]:
@@ -109,15 +106,20 @@ func show_plane(which: String) -> void:
 
 
 ## How many of each kind the plane takes.
-func show_bombs(bays: int) -> void:
-	for i in Bombs.KINDS.size():
-		_load.set_item_text(i, "Bombs: %d x %s" % [Bombs.KINDS[i].load * bays, Bombs.title(i)])
-		_load.set_item_tooltip(i, "%s: %s. Blast reaches %d m." % [Bombs.KINDS[i].model, Bombs.KINDS[i].use, Bombs.KINDS[i].reach])
+func show_bombs(plane: String) -> void:
+	_load.clear()
+	for i in Bombs.ORDER:
+		if Bombs.total(plane, i) == 0:
+			continue
+		_load.add_item("Bombs: %d x %s" % [Bombs.total(plane, i), Bombs.title(i)], i)
+		_load.set_item_tooltip(_load.item_count - 1, "%s: %s. Blast reaches %d m." % [Bombs.KINDS[i].model, Bombs.KINDS[i].use, Bombs.KINDS[i].reach])
+		if i == Mission.kind:
+			_load.select(_load.item_count - 1)
 
 
 ## Which kind to take along.
 func bombs() -> int:
-	return _load.selected
+	return _load.get_selected_id()
 
 
 func show_marks(yes: bool) -> void:

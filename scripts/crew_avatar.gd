@@ -25,6 +25,7 @@ var ducked := false     # curled up, taking cover
 var _duck := 0.0
 var stoop := 0.0        # how far they bend their knees to look along it
 
+var bent := 0.0         # how far they stoop under a low roof
 var down := false       # passed out, flat on the back
 var lie_at := Vector3.ZERO    # where there is room for that
 var lie_turn := Basis.IDENTITY
@@ -132,6 +133,9 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 	_head.rotation = Vector3(clampf(pitch, -0.6, 0.6), glance, 0)
 	if standing:
 		_body.position.y = -stoop
+	if bent > 0.0 and not crawl and not seated:
+		_body.position.y = -bent * 0.72
+		_head.rotation.x += 0.45
 	if crawl:
 		# On elbows and knees: tipped forward, with the head at the eyes.
 		_body.rotation = Vector3(-1.32, body, 0)
@@ -152,7 +156,8 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 		else:
 			_lie(crawl)
 		return
-	_turn("trunk", Basis(Vector3.RIGHT, lerpf(0.08 if seated else -0.05 * _pace, -0.62, _duck)))
+	var bows := bent > 0.0 and not crawl and not seated
+	_turn("trunk", Basis(Vector3.RIGHT, lerpf(0.08 if seated else (-0.72 if bows else -0.05 * _pace), -0.62, _duck)))
 	for side: float in [-1.0, 1.0]:
 		var key := "l" if side < 0.0 else "r"
 		var phase := _stride + (0.0 if side < 0.0 else PI)
@@ -186,6 +191,11 @@ func animate(yaw: float, pitch: float, body: float, seated: bool, crawl: bool, s
 			knee = -hip * 2.0
 			arm = 1.22 if holding else 1.02
 			elbow = 0.72 if holding else 0.62
+		if bows:
+			var knees := acos(clampf(1.0 - bent * 0.72 / (LEG * 2.0), 0.0, 1.0))
+			hip = knees + swing * 0.35 * _pace + 0.10 * side
+			knee = -knees * 2.0 + swing * 0.20 * _pace
+			arm += 0.70
 		if _duck > 0.0:
 			# Curled up with the hands over the head.
 			if not seated and not standing:

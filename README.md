@@ -99,18 +99,27 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 | Left button | Drops half the bombs where the mark is |
 | L | On the ground before take-off: loads other bombs. The host can do this from anywhere |
 
-**Bombs.** The host picks one of six sizes in the menu. The B-29 has two bomb bays and takes twice as many.
+**Bombs.** The host picks a kind in the menu. The B-29's loads are those of the real one, for both bomb bays together. There is no figure for 250 lb bombs, so it takes as many as of the 500 lb ones.
 
 | Bomb | B-17 | B-29 | Blast reaches | Good against |
 |---|---|---|---|---|
-| 100 lb M30 | 42 | 84 | 20 m | Guns and small buildings. Only pocks the roofs of big halls |
-| 250 lb M57 | 24 | 48 | 29 m | Light buildings. Big halls stay standing |
-| 500 lb M64 | 16 | 32 | 38 m | Factories |
-| 1,000 lb M65 | 8 | 16 | 53 m | Strong buildings |
+| 100 lb M30 | 42 | 32 | 20 m | Guns and small buildings. Only pocks the roofs of big halls |
+| 250 lb M57 | 24 | 40 | 29 m | Light buildings. Big halls stay standing |
+| 500 lb M64 | 16 | 40 | 38 m | Factories |
+| 500 lb E46 incendiary | | 32 | 16 m around each fire | Wide areas. Each cluster scatters and sets roofs on fire |
+| 1,000 lb M65 | 8 | 12 | 53 m | Strong buildings |
 | 1,600 lb AN-Mk 1 | 6 | 12 | 24 m | One direct hit flattens anything, but the blast is small |
 | 2,000 lb M66 | 4 | 8 | 76 m | One flattens a hall and hurts its neighbors |
+| 4,000 lb M56 | | 4 | 112 m | Whole blocks |
+| 6,300 lb Pumpkin | | 1 | 155 m | One chance. The Fat Man's case with ordinary explosive, alone in the front bay |
 
 ![2,000 lb bombs on the engine works](docs/images/bombs_2000.jpg)
+
+![A Pumpkin bomb, seen through the window in the door](docs/images/b29_pumpkin.jpg)
+
+**The B-29's bomb bays.** A round door under each end of the tunnel leads to one. While bombs hang there, E only looks through its window. Once they are gone, E opens the door and you can climb in, stoop along the catwalk and crawl under the wing to the other bay. Beside the catwalk are only the bomb bay doors. Closed, they hold you. Open, they don't, and whoever steps off falls out and dies.
+
+![The open bomb bay from the catwalk](docs/images/b29_bay.jpg)
 
 The navigator gets a chart with the plane's real position and the heading to steer (F folds it away). Everyone else has to ask.
 
@@ -197,7 +206,7 @@ Bullets and flak splinters that come through the cabin can hit the crew. A wound
 
 ### Dying
 
-You can die from too many hits (four or five), from staying in a fire, or from bleeding with nobody to help. Then you watch the others:
+You can die from too many hits (four or five), from staying in a fire, from bleeding with nobody to help, or from falling out of an open bomb bay. Then you watch the others:
 
 | Control | What it does |
 |---|---|

@@ -24,6 +24,7 @@ extends Node
 ##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture.
 ##                            --reload-at=0.5 stops halfway through it
 
+##   --ways --belly           the round doors to the B-29's bomb bays are open, and the doors under them (needs --mission)
 ##   --briefing               the paper with the mission on it (needs --mission)
 ##   --bombed=2.5             half the bombs aboard hit the works that many seconds before the picture (needs --mission)
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
@@ -230,6 +231,7 @@ func _run() -> void:
 		person.carrying = spot[2] == "carry"
 		person.armed = spot[2] == "pistol"
 		person.dressed = spot.size() > 3 and spot[3]
+		person.bent = CrewMember.EYE - game.hull.stoop(spot[0]) if spot[2] in ["walk", "stoop"] and game.hull.stoop(spot[0]) > 0.6 else 0.0
 		if not b17 and spot[2] == "seat":
 			for station: String in game.hull.stations:
 				if (game.hull.stations[station].seat as Vector3).distance_to(spot[0]) < 0.6:
@@ -261,6 +263,11 @@ func _run() -> void:
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
 	await _bleed()
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
+	if Args.has("ways"):                   # the round doors to the bomb bays
+		game.bay_doors.apply([true, true])
+	if Args.has("belly"):                  # and the bomb bay doors
+		game.mission.doors_open = true
+		game.mission.doors = 1.0
 	if Args.has("bombed"):
 		bomb_the_works(game)
 		await get_tree().create_timer(Args.number("bombed")).timeout
@@ -303,7 +310,7 @@ static func bomb_the_works(to: Node) -> void:
 	to.flak.on = false
 	for i in Mission.stick:
 		var along := (i - (Mission.stick - 1) * 0.5) * Mission.every * 200.0
-		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO})
+		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO, "number": i})
 	m._show()
 
 

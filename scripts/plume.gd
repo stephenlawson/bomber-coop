@@ -10,6 +10,7 @@ var _lasts := 0.0          # 0 for smoke that never ends
 
 
 static var _order := 0
+var _burns := 0.0        # how high its flames reach
 
 
 static func _make(counts: Array, reach: float) -> Plume:
@@ -63,6 +64,14 @@ static func column(high: float, wide: float, tint: Color, thick := 0.75, fire :=
 	return out
 
 
+## A patch of fire that burns down within a minute and removes itself.
+static func flames(size: float) -> Plume:
+	var out := column(75.0 * size, 12.0 * size, Color(0.045, 0.041, 0.038), 0.42, true)
+	out._lasts = randf_range(38.0, 60.0)
+	out._burns = 75.0 * size
+	return out
+
+
 ## One bomb going off. It removes itself afterwards.
 static func blast(size: float) -> Plume:
 	var out := _make([12, 7, 14], 300.0)
@@ -96,6 +105,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	age += delta
-	_mat.set_shader_parameter("age", age)
+	if _burns > 0.0:
+		_mat.set_shader_parameter("high", _burns * clampf((_lasts - age) / 12.0, 0.02, 1.0))
+	else:
+		_mat.set_shader_parameter("age", age)
 	if age > _lasts:
 		queue_free()

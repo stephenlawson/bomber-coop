@@ -96,6 +96,7 @@ func begin(mission: bool) -> void:
 	game.wounds.clear()
 	game.fires.clear()
 	game.engine_fires.clear()
+	game.bay_doors.clear()
 	game.sidearm.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
@@ -105,8 +106,10 @@ func begin(mission: bool) -> void:
 ## Fills the racks with one kind of bomb.
 func use_load(what: int) -> void:
 	kind = clampi(what, 0, Bombs.KINDS.size() - 1)
-	load_size = Bombs.KINDS[kind].load * game.hull.bays.size()
-	stick = load_size / 2
+	if Bombs.total(game.hull.title, kind) == 0:
+		kind = Bombs.USUAL           # the other plane's
+	load_size = Bombs.total(game.hull.title, kind)
+	stick = ceili(load_size / 2.0)
 	every = Bombs.every(stick)
 	bombs = load_size
 	game.hull.load_bombs(kind)
@@ -296,7 +299,7 @@ func _result(s: FlightState) -> Dictionary:
 		"title": "MISSION REPORT",
 		"lines": [
 			["Buildings destroyed", "%d of %d" % [flat, harm.size()]], ["Buildings damaged", str(hurt)],
-			["Bombs dropped", "%d of %d, %s each" % [load_size - bombs, load_size, Bombs.title(kind)]], ["Fighters shot down", str(shot)],
+			["Bombs dropped", "%d of %d x %s" % [load_size - bombs, load_size, Bombs.title(kind)]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
 			["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()], ["Engine fires", game.engine_fires.report()],
@@ -478,8 +481,18 @@ func _land_bomb(bomb: Dictionary) -> void:
 	var x: float = bomb.x + bomb.v.x * bomb.lasts + bomb.stray.x
 	var z: float = bomb.z + bomb.v.z * bomb.lasts + bomb.stray.y
 	var made: Dictionary = Bombs.KINDS[kind]
+	var hits: Array[Vector2] = [Vector2(x, z)]
+	if made.has("scatters"):
+		# The cluster comes apart on the way down. The same everywhere, so that everyone sees the same fires.
+		var luck := RandomNumberGenerator.new()
+		luck.seed = int(bomb.stray.x * 1000.0) * 31 + int(bomb.number)
+		for i in int(made.scatters) - 1:
+			hits.append(Vector2(x, z) + Vector2(luck.randfn(0.0, 27.0), luck.randfn(0.0, 27.0)))
 	if _scenery:
 		_scenery.explode(x, z, made.blast)
+		if made.has("scatters"):
+			for hit in hits:
+				_scenery.burn(hit.x, hit.y)
 	var s: FlightState = game.flight.shown
 	var away_by := Vector3(x - s.x, -s.altitude, z - s.z)
 	get_tree().create_timer(away_by.length() / 340.0).timeout.connect(func() -> void:
@@ -493,9 +506,10 @@ func _land_bomb(bomb: Dictionary) -> void:
 			craters.remove_at(0)
 	for i in Land.WORKS.size():
 		var w: Array = Land.WORKS[i]
-		var off := Vector2(absf(x - Land.TARGET.x - w[0]) - w[2] * 0.5, absf(z - Land.TARGET.y - w[1]) - w[4] * 0.5)
-		var gap := Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length()
-		harm[i] = maxf(harm[i], minf(Bombs.worst(kind, w[2] * w[4]), harm[i] + Bombs.harm(kind, w[2] * w[4], gap)))
+		for hit in hits:
+			var off := Vector2(absf(hit.x - Land.TARGET.x - w[0]) - w[2] * 0.5, absf(hit.y - Land.TARGET.y - w[1]) - w[4] * 0.5)
+			var gap := Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length()
+			harm[i] = maxf(harm[i], minf(Bombs.worst(kind, w[2] * w[4]), harm[i] + Bombs.harm(kind, w[2] * w[4], gap)))
 
 
 # --- what to tell the crew -------------------------------------------------
@@ -506,7 +520,7 @@ func briefing() -> Array:
 		"Target: Aircraft engine works on the coast",
 		"Course: 025 out, 205 home, 21 miles each way",
 		"Altitude: 4,000 feet, just under the clouds",
-		"Load: %d bombs, %s each, in two drops of %d" % [load_size, Bombs.title(kind), stick],
+		"Load: %d x %s, in two drops of %d" % [load_size, Bombs.title(kind), stick] if load_size > 1 else "Load: one %s bomb. Make it count" % Bombs.title(kind),
 		"Bomb type: %s, for %s." % [Bombs.KINDS[kind].model, Bombs.KINDS[kind].use],
 		"",
 		"CREW",

@@ -92,7 +92,7 @@ func _entry() -> PackedVector2Array:
 
 
 ## How far a spot on the skin is from the nearest window. Inside one it is negative.
-func _room(z: float, a: float) -> float:
+func _clear_of(z: float, a: float) -> float:
 	var out := 9.0
 	var at := Vector2(z, a)
 	for i in _windows.size():
@@ -144,80 +144,12 @@ func _spot(at: Vector2, off: Vector2, inset: float) -> Vector3:
 # --- frames and stringers -----------------------------------------------------------------
 
 func _add_ribs() -> void:
-	const HAT: Array[Vector2] = [Vector2(-0.030, 0.003), Vector2(-0.030, 0.0055), Vector2(-0.012, 0.006), Vector2(-0.010, 0.044), Vector2(-0.006, 0.048),
-		Vector2(0.012, 0.048), Vector2(0.016, 0.045), Vector2(0.016, 0.041), Vector2(-0.006, 0.041), Vector2(-0.007, 0.006), Vector2(-0.007, 0.003)]
-	const DEEP: Array[Vector2] = [Vector2(-0.036, 0.003), Vector2(-0.036, 0.007), Vector2(-0.006, 0.008), Vector2(-0.005, 0.104), Vector2(-0.034, 0.105), Vector2(-0.036, 0.110),
-		Vector2(0.036, 0.110), Vector2(0.034, 0.105), Vector2(0.005, 0.104), Vector2(0.006, 0.008), Vector2(0.036, 0.007), Vector2(0.036, 0.003)]
 	for z in RIBS:
 		for run in _runs(z, 0.052):
-			_rib(z, run, HAT, 0.0)
+			_frame_rib(z, run, HAT, 0.0)
 	for z in BIG:
 		for run in _runs(z, 0.052):
-			_rib(z, run, DEEP, 0.110)
-
-
-## The parts of a frame at z that are clear of windows and not under the floor.
-func _runs(z: float, apart: float) -> Array[PackedFloat32Array]:
-	var out: Array[PackedFloat32Array] = []
-	var run := PackedFloat32Array()
-	const MANY := 112
-	for i in MANY + 1:
-		var a := lerpf(-PI, PI, i / float(MANY))
-		var free := _hull.skin(z, a).y > _ground(z) - 0.02 and _room(z, a) > apart
-		if free:
-			run.append(a)
-		if (not free or i == MANY) and run.size() > 0:
-			if run.size() > 2:
-				out.append(run.duplicate())
-			run.clear()
-	return out
-
-
-const EDGE := 0.036
-
-
-func _rib(z: float, run: PackedFloat32Array, shape: Array[Vector2], deep: float) -> void:
-	var key := _paint(z)
-	# The skin a little in front of and behind the frame, and which way is in.
-	var ahead := PackedVector3Array()
-	var behind := PackedVector3Array()
-	var inward := PackedVector3Array()
-	for a in run:
-		ahead.append(_hull.skin(z - EDGE, a))
-		behind.append(_hull.skin(z + EDGE, a))
-		inward.append(_hull.skin(z, a, 1.0) - _hull.skin(z, a))
-	var on_skin := func(i: int, off: Vector2) -> Vector3: return ahead[i].lerp(behind[i], (off.x / EDGE + 1.0) * 0.5) + inward[i] * off.y
-	var rows: Array[PackedVector3Array] = []
-	for h in shape:
-		var row := PackedVector3Array()
-		for i in run.size():
-			row.append(on_skin.call(i, h))
-		rows.append(row)
-	var top := _hull.skin(z, run[0], 1.0) - _hull.skin(z, run[0])
-	_folded(_kit, key, rows, top, 4 if deep == 0.0 else 5)
-	var gone := 0.02
-	var holes := 0.10
-	for i in range(1, run.size()):
-		var step := ahead[i].distance_to(ahead[i - 1])
-		gone += step
-		holes += step
-		if gone > 0.040:
-			gone = 0.0
-			var into := inward[i].normalized()
-			_rivet(_kit, "rivets_" + key, on_skin.call(i, Vector2(-0.021, 0.0060)), into, 0.0046)
-			if deep > 0.0:
-				for off: float in [-0.022, 0.022]:
-					_rivet(_kit, "rivets_" + key, on_skin.call(i, Vector2(off, deep)), into, 0.0055)
-		if deep > 0.0 and holes > 0.21:              # lightening holes with a pressed rim
-			holes = 0.0
-			var at := _hull.skin(z, run[i], 0.056)
-			_kit.tube("hole", at - Vector3(0, 0, 0.0062), at + Vector3(0, 0, 0.0062), 0.026, -1.0, 24)
-			for face: float in [-1.0, 1.0]:
-				var rim := PackedVector3Array()
-				for k in 24:
-					var t := k * TAU / 24.0
-					rim.append(at + Vector3(cos(t) * 0.028, sin(t) * 0.028, face * 0.0062))
-				_kit.hose(key, rim, 0.0032, 6, true)
+			_frame_rib(z, run, DEEP, 0.110)
 
 
 func _add_stringers() -> void:
@@ -232,23 +164,13 @@ func _add_stringers() -> void:
 			var many := int((part[1] - part[0]) / 0.07)
 			for i in many + 1:
 				var z := lerpf(part[0] + 0.012, part[1] - 0.012, i / float(many))
-				var free := _hull.skin(z, a).y > _ground(z) + 0.03 and _room(z, a) > 0.046
+				var free := _hull.skin(z, a).y > _ground(z) + 0.03 and _clear_of(z, a) > 0.046
 				if free:
 					run.append(z)
 				if (not free or i == many) and run.size() > 0:
 					if run.size() > 2:
 						_stringer(a, run)
 					run.clear()
-
-
-func _stringer(a: float, run: PackedFloat32Array) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for h: Vector2 in [Vector2(-0.011, 0.002), Vector2(-0.011, 0.0045), Vector2(0.004, 0.005), Vector2(0.005, 0.020), Vector2(0.0075, 0.020), Vector2(0.0085, 0.002)]:
-		var row := PackedVector3Array()
-		for z in run:
-			row.append(_hull.skin(z, a + h.x / 1.15, h.y))
-		rows.append(row)
-	_folded(_kit, _paint((run[0] + run[run.size() - 1]) * 0.5), rows, _hull.skin(run[0], a, 1.0) - _hull.skin(run[0], a), 1)
 
 
 # --- walls ------------------------------------------------------------------------------
@@ -348,20 +270,6 @@ func _stiffen(z: float, face: float, key: String) -> void:
 		_channel(Vector3(x, FLOOR + DOOR.y + 0.06, z), Vector3(x, _hull.skin(z, 0.15).y - 0.06, z), face, key)
 
 
-func _channel(from: Vector3, to: Vector3, face: float, key: String) -> void:
-	var along := (to - from).normalized()
-	var out := Vector3(0, 0, face)
-	var across := along.cross(out)
-	var rows: Array[PackedVector3Array] = []
-	for step: Vector2 in [Vector2(-0.026, 0.0), Vector2(-0.026, 0.003), Vector2(-0.011, 0.003), Vector2(-0.009, 0.020), Vector2(0.009, 0.020), Vector2(0.011, 0.003), Vector2(0.026, 0.003), Vector2(0.026, 0.0)]:
-		rows.append(PackedVector3Array([from + across * step.x + out * step.y, to + across * step.x + out * step.y]))
-	_folded(_kit, key, rows, out, 3)
-	var many := int(from.distance_to(to) / 0.055)
-	for i in many:
-		for off: float in [-0.018, 0.018]:
-			_rivet(_kit, "rivets_" + key, from.lerp(to, (i + 0.5) / many) + across * off + out * 0.003, out, 0.0045)
-
-
 # --- floors ------------------------------------------------------------------------------
 
 func _add_floor() -> void:
@@ -376,7 +284,7 @@ func _add_floor() -> void:
 		_kit.box("metal", at + Vector3(0, 0.004, 0.186), Vector3(0.84, 0.040, 0.006))
 		_kit.box("drab", at - Vector3(0, 0.10, -0.170), Vector3(0.80, 0.17, 0.008))
 		for side: float in [-1.0, 1.0]:                # boards beside them, down to the skin
-			var far := _hull._half_width(at.y, at.z)
+			var far: float = _hull._half_width(at.y, at.z)
 			_kit.box("drab_wall", Vector3((0.42 + far) * 0.5 * side, at.y - 0.002, at.z), Vector3(far - 0.42, 0.020, 0.40))
 			_kit.box("drab", Vector3(0.43 * side, at.y - 0.05, at.z), Vector3(0.012, 0.12, 0.40))
 	_kit.box("dull", Vector3(0, HullB17.DECK - 0.02, (HIGH + HullB17.COCKPIT_FRONT - 0.4) * 0.5), Vector3(2.24, 0.04, HIGH - HullB17.COCKPIT_FRONT + 0.4))
@@ -495,5 +403,5 @@ func _add_stencils() -> void:
 			var y := random.randf_range(0.10, 0.75) if z < BACK else random.randf_range(0.0, 0.35)
 			var place := _hung(side, y, z, 0.013)
 			var a := atan2(place.origin.x, place.origin.y - _hull.middle(z))
-			if _room(z, a) > 0.22:
+			if _clear_of(z, a) > 0.22:
 				_words("ALCLAD 24S-T", place, 0.024, Color(0.22, 0.25, 0.33, 0.55))

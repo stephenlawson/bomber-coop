@@ -100,7 +100,8 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 - `scripts/mission.gd` holds the steps: take off, fly out, bomb run, fly home, land, report. The host decides them and tells everyone. Late joiners get the whole state in one message.
 - The bombardier's PC works out when to let go, and the host works out where the bombs land and what they break.
-- `scripts/bombs.gd` lists the six bombs: load, harm, reach, crater and size. It also finds room for them in the bays and draws them. A heavy bomb flattens a hall with one hit, and 100 and 250 lb bombs cannot flatten the biggest halls at all. `--bombs=2000` picks a size for tests, and `--keys=bombs --mission` checks them.
+- `scripts/bombs.gd` lists the bombs: how many hang in each bay of each plane, harm, reach, crater and size. It also finds room for them in the bays and draws them. A heavy bomb flattens a hall with one hit, and 100 and 250 lb bombs cannot flatten the biggest halls at all. `--bombs=2000`, `--bombs=incendiary` or `--bombs=pumpkin` picks one for tests, and `--keys=bombs --mission` checks them.
+- `scripts/bay_doors.gd` is the round doors to the B-29's bomb bays. The host decides whether one opens. The floor of a bay is only solid while its doors are closed (`hold_floor` in `scripts/hull_b29.gd`). The PC of whoever falls notices it and tells the host, who lets them die. `stoop` in the hull files says how low the roof is. `--solo --mission --homeward --start=0,-20000,3000,0 --keys=bay` tests all of it.
 - The bombsight holds one spot on the ground, however the plane leans (`scripts/bomb_sight.gd`). Its mark shows where bombs would land if dropped now.
 - Fighters stay away near the airfield, so nobody is attacked while taking off or landing.
 - The airfield, harbor and factory are in `scripts/scenery*.gd`. Everything is one paint shader with its colors in the mesh, so a whole truck is one draw call.

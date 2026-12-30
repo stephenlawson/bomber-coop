@@ -155,7 +155,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for id: int in game.wounds.people:
 		var bad := leaks(id)
-		if bad <= 0.0 or not game.crew.has(id):
+		if bad <= 0.0 or not game.crew.has(id) or game.crew[id].falling:
 			_trails.erase(id)
 		else:
 			_follow(game.crew[id], bad, delta)
