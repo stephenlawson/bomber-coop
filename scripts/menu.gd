@@ -27,6 +27,8 @@ var _level := OptionButton.new()
 var _box := ScrollContainer.new()
 var _reach := OptionButton.new()
 var _panel: SettingsPanel
+var _notice := UpdateNotice.new()
+var _waiting := false          # for an answer from a host
 var _buttons: Array[Button] = []
 
 
@@ -109,17 +111,32 @@ func _ready() -> void:
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.custom_minimum_size = Vector2(380, 60)
 	box.add_child(_message)
+	var version := _label(Updates.title(), 14, Color(0.7, 0.69, 0.6))
+	add_child(version)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
+	add_child(_notice)
+	Updates.changed.connect(_arrange)
+	_arrange()
+	Updates.check()
+
+
+## The settings take the place of all the rest, and so does an update once it
+## is on its way.
+func _arrange() -> void:
+	_box.visible = _panel == null and not Updates.busy
+	_notice.visible = _panel == null and not _waiting and Updates.wanted()
 
 
 func settings() -> void:
-	_box.visible = false
 	_panel = SettingsPanel.new()
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 90)
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_arrange()
 	_panel.closed.connect(func() -> void:
 		_panel = null
-		_box.visible = true)
+		_arrange()
+		Updates.check())         # in case it was just switched on
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -193,6 +210,8 @@ func _player() -> String:
 
 func say(text: String, busy := false) -> void:
 	_message.text = text
+	_waiting = busy
+	_arrange()
 	for b in _buttons:
 		b.disabled = busy
 

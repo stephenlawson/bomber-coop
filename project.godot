@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 Args="*res://scripts/args.gd"
 Prefs="*res://scripts/prefs.gd"
 Net="*res://scripts/net.gd"
+Updates="*res://scripts/updates.gd"
 
 [display]
 

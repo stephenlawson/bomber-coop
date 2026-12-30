@@ -16,6 +16,8 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 2. Open the folder and double-click **Bomber Co-op.exe**. Nothing needs to be installed.
 3. If Windows shows a blue warning, pick **More info**, then **Run anyway**.
 
+**New versions:** the start screen says when there is one, and **Update now** fetches it and replaces the old one, so nothing piles up on your drive. Your version is in the lower right corner. v0.8 and older cannot do this yet: download the zip once more, then delete the old folder.
+
 To play together, see [Play with friends](#play-with-friends). Do not use the green **Code** button for playing, it does not contain the exe.
 
 ![A Zero goes down in flames under the bomber](docs/images/shot_down.jpg)
@@ -70,7 +72,7 @@ One person hosts, and up to five others join. Only the host has something to set
 
 ### If you are joining
 
-1. [Download the game](#download) and extract it. Everyone needs the same version. Yours is at the top of `How to play.txt`.
+1. [Download the game](#download) and extract it. Everyone needs the same version. Yours is in the lower right corner of the start screen, or for v0.8 and older at the top of `How to play.txt`.
 2. Start **Bomber Co-op.exe** and type your name.
 3. Type the address the host sent you under **Host's address**.
 4. Pick **Join a flight**. That's all.
@@ -170,7 +172,7 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 
 ## Settings
 
-Pick **Settings** on the start screen, or press Esc in the plane. Every change works at once, and the game remembers it.
+Pick **Settings** on the start screen, or press Esc in the plane. Every change works at once, and the game remembers it. **Check for updates**, under On screen, is the only thing the game asks the internet by itself. It sends nothing about you.
 
 | Tab | What you can set |
 |---|---|

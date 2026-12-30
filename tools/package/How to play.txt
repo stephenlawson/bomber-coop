@@ -23,7 +23,17 @@ HOST A FLIGHT
   - Use Tailscale (free, https://tailscale.com). You and your friends install
     it, you share your PC with them, and they join at your Tailscale address.
 
-Everyone needs the same version. Yours is at the top of this file.
+Everyone needs the same version. Yours is at the top of this file and in the
+lower right corner of the start screen.
+
+NEW VERSIONS
+  The start screen says when there is a new version. "Update now" downloads and
+  installs it in place of the old one, then starts the game again. If that does
+  not work, get the zip from
+  https://github.com/stephenlawson/bomber-coop/releases/latest
+  Version 0.8 and older cannot do this. Replace those by hand once, and delete
+  the old folder.
+  The check can be switched off in the settings, under "On screen".
 
 KEYS
   Mouse look, W A S D walk or fly, E take or leave a seat, Tab briefing,

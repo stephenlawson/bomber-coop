@@ -7,7 +7,7 @@ extends Node
 signal changed(key: String)
 
 const FILE := "user://settings.cfg"
-const TESTS := ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed", "watch", "prefs", "no-marks"]
+const TESTS := ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed", "watch", "prefs", "no-marks", "update-server"]
 const PICTURE := ["scale", "smooth", "shadows", "sunbeams", "corners"]
 ## What each quality means, in the order of PICTURE.
 const QUALITY := {
@@ -46,6 +46,7 @@ const ALL := {
 	"plane_card": ["On screen", "Outline of the plane and crew", true, null, "P switches it during the flight."],
 	"names": ["On screen", "Names on seats and doorways", true, null, "The one you would get with E always shows."],
 	"numbers": ["On screen", "Speed and connection details", false, null, "F3 switches it during the flight."],
+	"updates": ["On screen", "Check for updates", true, null, "Asks GitHub for a newer version when the game starts. Nothing is downloaded before you say so."],
 	"player": ["", "", "Airman"],
 	"address": ["", "", ""],
 }

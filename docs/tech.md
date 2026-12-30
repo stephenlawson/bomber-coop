@@ -186,6 +186,14 @@ Releases suit players better than "clone and run", because they skip installing 
 
 **The zip:** push a version tag (`git tag v0.2`, `git push origin v0.2`) and GitHub builds it, tries it and publishes it with instructions (`.github/workflows/release.yml`, `.github/release-notes.md`). `python tools/build.py` makes the same zip on this PC in `build/`. The exe is Godot's own program under another name, with the game in a `.pck` file beside it. That avoids downloading the large export templates, and keeps Godot's signature valid. The cost is a bigger exe, since it still contains the Godot editor. Test arguments work on it as usual, after `--`.
 
+**New versions:** the game updates itself (`scripts/updates.gd` asks and downloads, `scripts/update_files.gd` checks and swaps, `scripts/update_notice.gd` is the sheet on the start screen). v0.8 and older cannot, so those players replace the folder by hand once.
+
+- `tools/build.py` puts the version into the `.pck` as `version.txt`. Only builds named like `v0.9` ever ask. Running from the source, `--headless` and any option after `--` switch the check off.
+- It asks GitHub's API for the latest release, once per start and only on the start screen. The release needs `Bomber-Co-op.zip` with GitHub's SHA-256, or the player is sent to the download page. The "New in" part of the release notes is shown as it is.
+- The zip must hold just the exe, the `.pck` and the three texts. More `.txt` files are ignored. **Any other new file makes every older version refuse the update**, so then players have to download by hand.
+- Windows lets a running game rename its files. The old `.pck` becomes `Bomber Co-op.exe.pck`, a name Godot also tries when `Bomber Co-op.pck` is missing or broken. So after a power cut halfway the old version starts and puts itself back. The exe is only swapped if it changed, which means a new Godot. The old files go 20 seconds after the new version started.
+- `--keys=update` tests all rules without a network. `python tests/update_test.py <folder>` updates a real packed game from a pretend GitHub on this PC, and breaks it in every way: wrong checksum, lost connection, full drive, power cut. It needs two builds, made with `VERSION=v0.8` and `VERSION=v0.9`.
+
 **Where assets live:** in the repo, through Git LFS (large-file storage). The free plan covers 10 GiB stored and 10 GiB downloaded a month. Every clone uses up that download allowance, which is another reason to send players to Releases.
 
 **S3 is a fallback, not the starting point.** It costs money per download, and the game would need a separate step to fetch and version its assets. Consider it only if the assets outgrow the free allowance.
