@@ -682,7 +682,9 @@ func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 			_shots.fire(from, way * GUN_SPEED, Shots.MINE if shooting[turret] != 0 else Shots.OURS, single or _bursts.get(turret, 0) % 2 == 0, lasts, shooting[turret])
 			_count_round(shooting[turret], 0)
 			_bursts[turret] = _bursts.get(turret, 0) + 1
-			_smoke.puff(Smoke.FLASH, from + way * 0.25, Vector3.ZERO, 0.035, randf_range(0.7, 1.2), 0.5)
+			# Small for a gunner who sits right between the barrels.
+			var seen := 0.45 if game.hull.stations.get(turret, {}).get("hidden", false) and shooting[turret] == Net.my_id() else 1.0
+			_smoke.puff(Smoke.FLASH, from + way * 0.25, Vector3.ZERO, 0.035, randf_range(0.7, 1.2) * seen, 0.5 * seen)
 		_gun_timers[turret] = left
 
 

@@ -46,8 +46,10 @@ void vertex() {
 	at += vec3(3.4, 0.0, 1.6) * age * 0.8;
 	if (kind == 2) {
 		at = way * wide * 0.15;
-		size = wide * mix(1.0, 1.7, c.x) * (0.6 + 4.0 * age);
-		alpha = 1.0 - smoothstep(0.05, 0.17, age);
+		// A quick spark in the middle of the smoke, not a ball of fire. One close by
+		// must not fill a turret's window.
+		size = wide * mix(0.35, 0.62, c.x) * (0.6 + 3.0 * age) * mix(1.0, 0.7, muzzle);
+		alpha = (1.0 - smoothstep(0.02, 0.09, age)) * mix(0.55, 1.0, smoothstep(40.0, 260.0, length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz)));
 	}
 	vec4 middle = VIEW_MATRIX * MODEL_MATRIX * vec4(at, 1.0);
 	float spin = fract(c.z * 5.0 + seed) * TAU + age * 0.06 * (c.y - 0.5);
@@ -71,7 +73,7 @@ void fragment() {
 	float air = 1.0 - exp(-look.w / 26000.0);
 	if (look.z > 1.5) {
 		float hot = soft * look.x;
-		ALBEDO = mix(vec3(1.0, 0.20, 0.02), vec3(7.0, 3.9, 1.3), hot) * hot * 1.7 * (1.0 - air);
+		ALBEDO = mix(vec3(1.0, 0.20, 0.02), vec3(3.4, 1.8, 0.6), hot) * hot * 1.2 * (1.0 - air);
 		ALPHA = hot * 0.3;
 		PREMUL_ALPHA_FACTOR = 1.0;
 	} else {

@@ -1,5 +1,5 @@
 class_name B17Nose
-extends RefCounted
+extends B17Shapes
 ## The B-17G's nose, after photographs: ribs and stringers, riveted window frames,
 ## the two cheek guns with their belts of cartridges, and everything round the
 ## bombardier and the navigator. The left gun sits further forward than the right one.
@@ -15,13 +15,8 @@ const RIBS: Array[float] = [-11.345, -11.145, -10.895, -10.60, -10.29, -10.02, -
 ## Where each gun comes out of the skin (z, y), and which way it points: turned out, tilted.
 const GUNS := {"left": [Vector2(-11.010, 0.270), Vector2(0.50, 0.03)], "right": [Vector2(-10.405, 0.215), Vector2(0.80, 0.05)]}
 const GUN_IN := 0.36                # how far the ball is ahead of the middle of the gun model
-const ROUND_APART := 0.0245         # from one cartridge to the next
 
-var _hull: HullB17
-var _kit := MeshKit.new()           # what is inside
 var _out := MeshKit.new()           # what is on the skin
-var _rivet_mesh: ArrayMesh
-var _rounds: Array[Transform3D] = []
 # The tables.
 var _first := 0.0
 var _step := 0.02
@@ -38,7 +33,7 @@ var _dome: Array = []
 
 
 func _init(hull: HullB17) -> void:
-	_hull = hull
+	super(hull)
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/b17_nose.json"))
 	_first = table.first
 	_step = table.step
@@ -192,197 +187,7 @@ func _outside(box: Array, u: float, v: float) -> float:
 	return Vector2(maxf(x, 0.0), maxf(y, 0.0)).length() + minf(maxf(x, y), 0.0) - r
 
 
-# --- shapes ----------------------------------------------------------------------
-
-## Strips between lines of points, with sharp folds along the lines. up: roughly
-## which way strip number which faces at its start.
-func _folded(kit: MeshKit, key: String, rows: Array[PackedVector3Array], up: Vector3, which := 0, closed := false) -> void:
-	var many := rows[0].size()
-	var last := many - (0 if closed else 1)
-	var flip := (rows[which][1] - rows[which][0]).cross(rows[which + 1][0] - rows[which][0]).dot(up) < 0.0
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := 0
-	for r in rows.size() - 1:
-		for i in many:
-			var before := i - 1 if i > 0 else (many - 1 if closed else 0)
-			var after := i + 1 if i < many - 1 else (0 if closed else i)
-			var n := (rows[r][after] - rows[r][before] + rows[r + 1][after] - rows[r + 1][before]).cross(rows[r + 1][i] - rows[r][i]).normalized()
-			for k in 2:
-				st.set_normal(-n if flip else n)
-				st.set_uv(Vector2(i * 0.02, (r + k) * 0.02))
-				st.add_vertex(rows[r + k][i])
-		for i in last:
-			var a := base + i * 2
-			var b := base + (i + 1) % many * 2
-			for v: int in ([a, b, a + 1, b, b + 1, a + 1] if flip else [a, a + 1, b, b, a + 1, b + 1]):
-				st.add_index(v)
-		base += many * 2
-	st.index()
-	kit.add(key, st.commit(), Transform3D.IDENTITY)
-
-
-## The same with soft folds. The rows go round, and the shape is closed.
-func _soft(kit: MeshKit, key: String, rows: Array[PackedVector3Array], place: Transform3D) -> void:
-	var many := rows[0].size()
-	var middle := Vector3.ZERO
-	for row in rows:
-		middle += row[0] + row[many / 2]
-	middle /= rows.size() * 2.0
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := rows.size() / 2
-	var test := (rows[half][1] - rows[half][0]).cross(rows[half + 1][0] - rows[half - 1][0])
-	var flip := test.dot(rows[half][0] - middle) < 0.0
-	for r in rows.size():
-		for i in many:
-			var across := rows[r][(i + 1) % many] - rows[r][posmod(i - 1, many)]
-			var n := across.cross(rows[mini(r + 1, rows.size() - 1)][i] - rows[maxi(r - 1, 0)][i])
-			if rows[r][0].distance_to(rows[r][many / 2]) < 1e-6:      # the row is a single point
-				n = (rows[r][0] - middle) * (-1.0 if flip else 1.0)
-			st.set_normal(-n.normalized() if flip else n.normalized())
-			st.set_uv(Vector2(i / float(many), r * 0.1))
-			st.add_vertex(rows[r][i])
-	for r in rows.size() - 1:
-		for i in many:
-			var a := r * many + i
-			var b := r * many + (i + 1) % many
-			for v: int in ([a, b, a + many, b, b + many, a + many] if flip else [a, a + many, b, b, a + many, b + many]):
-				st.add_index(v)
-	kit.add(key, st.commit(), place)
-
-
-## Turned on a lathe: pairs of how wide and how far along.
-func _lathe(kit: MeshKit, key: String, profile: Array[Vector2], place: Transform3D, sides := 28) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for p in profile:
-		var row := PackedVector3Array()
-		for i in sides:
-			var a := i * TAU / sides
-			row.append(Vector3(cos(a) * p.x, p.y, sin(a) * p.x))
-		rows.append(row)
-	_soft(kit, key, rows, place)
-
-
-## A cushion: square with round corners, thicker in the middle, with a seam round it.
-## bend curves it, as the back of a chair.
-func _pad(key: String, place: Transform3D, half: Vector3, square := 3.2, bend := 0.0) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var seam := PackedVector3Array()
-	for step: Array in [[0.0, 1.0], [0.45, 0.98], [0.75, 0.90], [0.90, 0.74], [0.97, 0.48], [1.0, 0.0], [0.97, -0.48], [0.90, -0.74], [0.75, -0.90], [0.0, -0.95]]:
-		var row := PackedVector3Array()
-		for i in 48:
-			var a := i * TAU / 48.0
-			var x: float = signf(cos(a)) * pow(absf(cos(a)), 2.0 / square) * half.x * step[0]
-			var z: float = signf(sin(a)) * pow(absf(sin(a)), 2.0 / square) * half.z * step[0]
-			row.append(Vector3(x, half.y * float(step[1]) + bend * x * x, z))
-			if step[1] == 0.48:
-				seam.append(place * Vector3(x * 1.004, half.y * 0.50 + bend * x * x, z * 1.004))
-		rows.append(row)
-	_soft(_kit, key, rows, place)
-	_kit.hose(key, seam, 0.0045, 8, true)
-
-
-## A box with rounded edges.
-func _case(key: String, place: Transform3D, size: Vector3, edge := 0.010) -> void:
-	var rows: Array[PackedVector3Array] = []
-	var h := size * 0.5
-	for step: Array in [[-1.0, edge * 1.02, -1.0], [-1.0, edge, 0.0], [-0.7, edge * 0.3, 0.0], [0.0, 0.0, edge], [0.0, 0.0, size.y - edge], [0.7, edge * 0.3, size.y], [1.0, edge, size.y], [1.0, edge * 1.02, -1.0]]:
-		var row := PackedVector3Array()
-		var y: float = -h.y if step[2] == 0.0 or step[0] == -1.0 else h.y if step[0] == 1.0 or step[2] == size.y else float(step[2]) - h.y
-		if absf(step[0]) == 0.7:
-			y -= signf(step[0]) * edge * 0.3
-		var sunk := 1.0 if step[2] != -1.0 else 0.0
-		for corner: Array in [[1, 1, 0.0], [-1, 1, 0.5], [-1, -1, 1.0], [1, -1, 1.5]]:
-			for k in 5:
-				var a: float = (corner[2] + k / 8.0) * PI
-				var x: float = corner[0] * (h.x - edge) + cos(a) * edge
-				var z: float = corner[1] * (h.z - edge) + sin(a) * edge
-				var t: float = step[1]
-				row.append(Vector3(x - signf(x) * t, y, z - signf(z) * t) * Vector3(sunk, 1.0, sunk))
-		rows.append(row)
-	_folded_box(key, rows, place)
-
-
-func _folded_box(key: String, rows: Array[PackedVector3Array], place: Transform3D) -> void:
-	var placed: Array[PackedVector3Array] = []
-	for row in rows:
-		placed.append(place * row)
-	_folded(_kit, key, placed, place.basis.x, 3, true)
-
-
-func _rivet(kit: MeshKit, key: String, at: Vector3, out: Vector3, size := 0.0052) -> void:
-	if _rivet_mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_normal(Vector3.UP)
-		st.add_vertex(Vector3(0, 0.55, 0))
-		for i in 6:
-			var a := i * TAU / 6.0
-			st.set_normal(Vector3(cos(a), 0.45, sin(a)).normalized())
-			st.add_vertex(Vector3(cos(a), -0.10, sin(a)))
-		for i in 6:
-			for v: int in [0, 1 + i, 1 + (i + 1) % 6]:
-				st.add_index(v)
-		_rivet_mesh = st.commit()
-	kit.add(key, _rivet_mesh, Transform3D(MeshKit.aim(out).scaled(Vector3.ONE * size), at))
-
-
-func _screw(key: String, at: Vector3, out: Vector3, size := 0.007) -> void:
-	_kit.tube(key, at, at + out * size * 0.6, size, size * 0.9, 6)
-
-
-## A smooth line through a few points.
-func _curve(points: Array[Vector3], many := 24) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var last := points.size() - 1
-	for i in many + 1:
-		var t := i / float(many) * last
-		var k := mini(int(t), last - 1)
-		out.append(points[k].cubic_interpolate(points[k + 1], points[maxi(k - 1, 0)], points[mini(k + 2, last)], t - k))
-	return out
-
-
-func _words(text: String, place: Transform3D, tall: float, color: Color, wide := 0.0) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.font_size = 48
-	label.outline_size = 0
-	label.pixel_size = tall / 48.0
-	label.modulate = color
-	label.shaded = true
-	label.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-	label.double_sided = false
-	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	label.visibility_range_end = 6.0
-	label.line_spacing = 2.0
-	if wide > 0.0:
-		label.width = wide / label.pixel_size
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.transform = place
-	_hull.add_child(label)
-
-
 # --- the shell -----------------------------------------------------------------------
-
-## The outline of a window, as pairs of a spot and which way is out.
-func _outline(box: Array) -> Array[PackedVector2Array]:
-	var out: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
-	var r: float = box[4]
-	var corners := [Vector2(box[1] - r, box[3] - r), Vector2(box[0] + r, box[3] - r), Vector2(box[0] + r, box[2] + r), Vector2(box[1] - r, box[2] + r)]
-	for c in 4:
-		for k in 9:
-			var way := Vector2.from_angle((c + k / 8.0) * PI * 0.5)
-			out[0].append(corners[c] + way * r)
-			out[1].append(way)
-		var next: Vector2 = corners[(c + 1) % 4]
-		var way := Vector2.from_angle((c + 1) * PI * 0.5)
-		var cuts := maxi(int(corners[c].distance_to(next) / 0.04), 1)
-		for k in range(1, cuts):
-			out[0].append(corners[c].lerp(next, k / float(cuts)) + way * r)
-			out[1].append(way)
-	return out
-
 
 func _add_frames() -> void:
 	for side: float in [-1.0, 1.0]:
@@ -710,62 +515,7 @@ func _add_belt(side: float, at: Vector3, turn: Basis) -> void:
 	_kit.tube("steel", feed + out * 0.024 - turn.y * 0.028 + turn.z * 0.078, feed + out * 0.024 - turn.y * 0.028 - turn.z * 0.078, 0.009, -1.0, 14)
 
 
-## All the cartridges in one go: brass, copper and the steel links between them.
-func _add_rounds(parent: Node3D) -> void:
-	var mesh := ArrayMesh.new()
-	var brass := MeshKit.new()
-	_lathe(brass, "brass", [Vector2(0.0, -0.068), Vector2(0.0100, -0.068), Vector2(0.0102, -0.066), Vector2(0.0086, -0.063), Vector2(0.0102, -0.060), Vector2(0.0098, 0.004), Vector2(0.0070, 0.015), Vector2(0.0069, 0.030), Vector2(0.0, 0.030)], Transform3D.IDENTITY, 10)
-	_lathe(brass, "copper", [Vector2(0.0, 0.028), Vector2(0.0064, 0.028), Vector2(0.0064, 0.040), Vector2(0.0050, 0.055), Vector2(0.0026, 0.066), Vector2(0.0, 0.070)], Transform3D.IDENTITY, 8)
-	brass.tube("link", Vector3(0, -0.044, 0), Vector3(0, -0.028, 0), 0.0120, -1.0, 10)
-	brass.tube("link", Vector3(0, -0.012, 0), Vector3(0, 0.002, 0), 0.0120, -1.0, 10)
-	brass.box("link", Vector3(ROUND_APART * 0.5, -0.021, 0.0105), Vector3(ROUND_APART, 0.016, 0.0020))
-	var looks := {"brass": Materials.painted(Color(0.50, 0.385, 0.195), 0.04, 0.80, 0.36), "copper": Materials.painted(Color(0.40, 0.245, 0.165), 0.03, 0.78, 0.38),
-		"link": Materials.painted(Color(0.20, 0.20, 0.205), 0.05, 0.70, 0.40)}
-	for key: String in looks:
-		var st: SurfaceTool = brass._tools[key]
-		st.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, looks[key])
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = _rounds.size()
-	for i in _rounds.size():
-		many.set_instance_transform(i, _rounds[i])
-	var node := MultiMeshInstance3D.new()
-	node.name = "belts"
-	node.multimesh = many
-	parent.add_child(node)
-
-
 # --- furniture --------------------------------------------------------------------------
-
-## A swivel chair on a post: a round or square cushion, and a padded back on a steel strap.
-func _chair(foot: Vector3, high: float, facing: float, wide: float, square: float, back_high: float) -> void:
-	var turn := Basis(Vector3.UP, facing)
-	_lathe(_kit, "olive", [Vector2(0.0, 0.0), Vector2(0.100, 0.0), Vector2(0.100, 0.008), Vector2(0.055, 0.016), Vector2(0.040, 0.040), Vector2(0.0, 0.040)], Transform3D(turn, foot), 32)
-	for i in 6:
-		var a := i * TAU / 6.0
-		_screw("steel", foot + Vector3(cos(a) * 0.080, 0.009, sin(a) * 0.080), Vector3.UP)
-	var seat := foot + Vector3(0, high, 0)
-	_kit.tube("black", foot + Vector3(0, 0.03, 0), seat - Vector3(0, 0.09, 0), 0.027, -1.0, 24)
-	_kit.tube("steel", foot + Vector3(0, high * 0.42, 0), foot + Vector3(0, high * 0.42 + 0.035, 0), 0.034, -1.0, 24)
-	_kit.tube("steel", foot + turn * Vector3(0.030, high * 0.42 + 0.018, 0), foot + turn * Vector3(0.085, high * 0.42 + 0.018, 0), 0.006, -1.0, 10)
-	_kit.ball("rubber", foot + turn * Vector3(0.090, high * 0.42 + 0.018, 0), Vector3.ONE * 0.022)
-	_kit.tube("black", seat - Vector3(0, 0.090, 0), seat - Vector3(0, 0.066, 0), 0.030, 0.085, 28)
-	_case("black", Transform3D(turn, seat - Vector3(0, 0.061, 0)), Vector3(wide * 1.5, 0.014, wide * 1.5), 0.006)
-	_pad("pad", Transform3D(turn, seat - Vector3(0, 0.026, 0)), Vector3(wide, 0.034, wide * 0.94), square)
-	# The strap from under the seat up to the back.
-	var strap := PackedVector3Array()
-	for p: Vector3 in _curve([Vector3(0, -0.063, 0.05), Vector3(0, -0.063, wide * 0.80), Vector3(0, -0.035, wide + 0.050), Vector3(0, back_high * 0.55, wide + 0.066), Vector3(0, back_high, wide + 0.066)], 22):
-		strap.append(seat + turn * p)
-	for i in strap.size() - 1:
-		var along := (strap[i + 1] - strap[i]).normalized()
-		_kit.bar("black", strap[i] - along * 0.002, strap[i + 1] + along * 0.002, 0.044, 0.008, along.cross(turn.x))
-	var upright := turn * Basis(Vector3.RIGHT, -PI * 0.5 + 0.10)
-	_pad("pad", Transform3D(upright, seat + turn * Vector3(0, back_high, wide + 0.030)), Vector3(wide * 0.94, 0.027, 0.088), 2.8, 0.55)
-	for y: float in [-0.022, 0.022]:
-		_screw("steel", seat + turn * Vector3(0, back_high + y, wide + 0.069), turn.z)
-
 
 func _add_seats() -> void:
 	var bombardier: Vector3 = _hull.stations.bombardier.seat

@@ -138,6 +138,8 @@ func _ready() -> void:
 		get_tree().physics_frame.connect(func() -> void: game.me().firing = game.fires.held.has(1))
 	if Args.has("pistol"):
 		_draw.call_deferred()
+	if Args.has("flash"):
+		_hold_flash.call_deferred()
 	if Args.has("snap"):
 		await get_tree().create_timer(Args.number("at", 5.0)).timeout
 		for i in int(Args.number("count", 1)):
@@ -314,6 +316,21 @@ func _bleed() -> void:
 			data[i] += Args.number("blood-age")
 		game.wounds.blood.apply([parcel[5][0], data])
 		await get_tree().create_timer(1.0).timeout
+
+
+## --flash="40,0.05": a shell bursts that many meters in front of me, held at this many
+## seconds after the bang. A third number of 1 makes it the flash of a gun firing.
+func _hold_flash() -> void:
+	await get_tree().create_timer(maxf(Args.number("at", 5.0) - 0.4, 0.5)).timeout
+	var n := Args.text("flash").split_floats(",")
+	var view := get_viewport().get_camera_3d()
+	for i in 3:
+		var puff := FlakPuff.new(n.size() > 2 and n[2] > 0.5)
+		game.add_child(puff)
+		puff.global_position = view.global_transform * Vector3((i - 1) * n[0] * 0.55, (i % 2) * n[0] * 0.2, -n[0] * (1.0 + 0.5 * (i % 2)))
+		puff.set_process(false)
+		puff.set_instance_shader_parameter("age", n[1])
+		puff.set_instance_shader_parameter("seed", 0.3 * i + 0.1)
 
 
 ## --strafe="x,z,altitude,right,ahead,spread": the plane hangs still over this spot and

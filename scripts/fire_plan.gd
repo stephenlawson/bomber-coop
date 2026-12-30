@@ -55,13 +55,13 @@ func _b17(hull: Hull) -> void:
 	const LOW := HullB17.FLOOR
 	_spot(0, Vector3(0.72, HullB17.DECK, -7.90), 1.20)     # behind the copilot
 	_spot(0, Vector3(0.62, LOW, -6.42), 1.35)
-	_spot(1, Vector3(-0.72, 0.02, -2.42), 0.95)            # the radio desk
+	_spot(1, Vector3(-0.72, 0.02, -2.72), 0.95)            # the radio desk
 	_spot(1, Vector3(0.64, LOW, -2.70), 1.40)
-	_spot(2, Vector3(0.68, LOW, 0.05), 1.40)
+	_spot(2, Vector3(-0.66, LOW, 0.22), 1.40)             # beside the ball turret
 	_spot(2, Vector3(-0.55, LOW + 0.20, 3.40), 1.15)       # a kit bag
 	_spot(3, Vector3(0.38, HullB17._crawlway(5.9) - 0.08, 5.9), 0.95)
 	_tool(0, Vector3(-0.62, 0.42, HullB17.COCKPIT_WALL - 0.012), Vector3.FORWARD)
-	_on_skin(hull, 2, -1.0, 0.27, -0.55)
+	_on_skin(hull, 2, 1.0, 0.27, -0.55)
 
 
 func _spot(area: int, at: Vector3, tall: float) -> void:

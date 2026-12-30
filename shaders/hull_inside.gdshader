@@ -8,6 +8,11 @@ render_mode cull_front;
 uniform vec3 paint : source_color = vec3(0.24, 0.27, 0.17);
 uniform vec3 front_paint : source_color = vec3(0.24, 0.27, 0.17);     // the nose may have its own paint
 uniform float front_until = -100.0;
+uniform vec3 room_paint : source_color = vec3(0.24, 0.27, 0.17);      // and so may one room, from and to
+uniform vec2 room = vec2(0.0);
+uniform vec3 metal_paint : source_color = vec3(0.60, 0.605, 0.60);    // bare metal from here back
+uniform float metal_from = 100.0;
+uniform bool rivets = true;
 uniform vec3 bare : source_color = vec3(0.66, 0.67, 0.65);
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float base_metal : hint_range(0.0, 1.0) = 0.15;
@@ -87,10 +92,19 @@ void fragment() {
 	float fine = three_way(local_pos + 3.7, n, 2.3);
 	float tiny = three_way(local_pos + 9.1, n, 9.0);
 	// Small chips where the fine and tiny patterns both peak, soft grime elsewhere.
-	float scratch = smoothstep(0.62, 0.74, tiny * 0.60 + fine * 0.30 + broad * 0.17) * (local_pos.z < front_until ? wear * 0.3 : wear);
-	vec3 color = mix((local_pos.z < front_until ? front_paint : paint) * mix(0.80, 1.14, broad) * mix(0.93, 1.07, tiny), bare * 0.8, scratch * 0.7);
+	bool in_front = local_pos.z < front_until;
+	bool in_room = local_pos.z > room.x && local_pos.z < room.y;
+	bool is_bare = local_pos.z > metal_from && !in_room;
+	float scratch = smoothstep(0.62, 0.74, tiny * 0.60 + fine * 0.30 + broad * 0.17) * (in_front || in_room ? wear * 0.3 : wear);
+	vec3 color = mix((in_front ? front_paint : in_room ? room_paint : paint) * mix(0.80, 1.14, broad) * mix(0.93, 1.07, tiny), bare * 0.8, scratch * 0.7);
 	float metal = mix(base_metal, 0.7, scratch);
 	float rough = clamp(roughness_mid + (fine - 0.5) * 0.30 - scratch * 0.12, 0.2, 0.98);
+	if (is_bare) {          // sheet metal: rolling marks along it and dull stains
+		float rolled = texture(grime, vec2(local_pos.z * 0.12, atan(local_pos.x, local_pos.y - 0.1) * 9.0)).r;
+		color = metal_paint * mix(0.90, 1.08, broad) * mix(0.95, 1.04, rolled);
+		metal = 0.55;
+		rough = clamp(0.40 + (fine - 0.5) * 0.14 + (rolled - 0.5) * 0.10, 0.2, 0.8);
+	}
 	// Two rows of rivets beside every rib. Ribs are 0.7 m apart along the plane.
 	float around = atan(local_pos.x, local_pos.y - 0.2) * 1.25;
 	vec2 cell = vec2(0.055, 0.70);
@@ -100,7 +114,9 @@ void fragment() {
 	float fade = 1.0 - smoothstep(0.004, 0.014, px);
 	float head = (1.0 - smoothstep(0.0040, 0.0055 + px, d)) * fade;
 	float ring = (1.0 - smoothstep(0.006, 0.009 + px, d)) * fade;
-	color *= 1.0 - 0.35 * (ring - head) + 0.22 * head;
+	if (rivets) {
+		color *= 1.0 - 0.35 * (ring - head) + 0.22 * head;
+	}
 	// Paint flakes off around a bullet hole.
 	float torn = 1.0 - smoothstep(1.3, 2.0, hole.x + (tiny - 0.5) * 1.6);
 	color = mix(color * (1.0 - 0.35 * (1.0 - smoothstep(1.6, 3.0, hole.x))), bare * 0.85, torn);

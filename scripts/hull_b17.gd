@@ -121,11 +121,16 @@ func _init() -> void:
 	var up := Vector3(0, 0.02, 0)
 	walkway = [
 		{"at": Vector3(0.0, NOSE_FLOOR, -10.74) + up}, {"at": Vector3(0.0, NOSE_FLOOR, -10.20) + up}, {"at": HATCH + up, "climb": true},
-		{"at": Vector3(0.0, DECK, RAMP_FRONT) + up}, {"at": Vector3(0.0, FLOOR, RAMP_BACK) + up}, {"at": back + up},
+		{"at": Vector3(0.0, DECK, RAMP_FRONT) + up}, {"at": Vector3(0.0, FLOOR, RAMP_BACK) + up},
+		{"at": Vector3(0.0, FLOOR, -1.00) + up}, {"at": Vector3(0.44, FLOOR, -0.45) + up}, {"at": Vector3(0.44, FLOOR, 0.25) + up}, {"at": Vector3(0.0, FLOOR, 0.80) + up},      # round the ball turret
+		{"at": back + up},
 		{"at": Vector3(0.0, _crawlway(4.62), 4.62) + up, "climb": true}, {"at": Vector3(0.0, _crawlway(9.6), 9.6) + up},
 	]
+	var round_ball: Array[Vector3] = [Vector3(0, 0, -1.10), Vector3(0.44, 0, -0.45), Vector3(0.44, 0, 0.25), Vector3(0, 0, 0.80)]
 	path = [
-		{"at": back, "use": true}, {"at": Vector3(0, 0, 9.6), "turn": true}, {"at": back}, {"at": HATCH, "use": true},
+		{"at": round_ball[0]}, {"at": round_ball[1]}, {"at": round_ball[2]}, {"at": round_ball[3]}, {"at": back, "use": true},
+		{"at": Vector3(0, 0, 9.6), "turn": true}, {"at": back},
+		{"at": round_ball[3]}, {"at": round_ball[2]}, {"at": round_ball[1]}, {"at": round_ball[0]}, {"at": HATCH, "use": true},
 		{"at": Vector3(0, 0, -10.8), "turn": true}, {"at": HATCH},
 	]
 
@@ -166,14 +171,10 @@ func _ready() -> void:
 		return
 	_setup_materials()
 	_add_airframe()
-	_add_ribs()
-	_add_floor()
-	for z: float in [COCKPIT_WALL, RADIO_WALL, WAIST_WALL]:
-		_add_bulkhead(z, FLOOR)
+	_add_hatch()
 	_add_bulkhead(COCKPIT_FRONT - 0.45, FLOOR, false)
 	_add_cockpit()
 	_add_bomb_bay()
-	_add_radio_room()
 	_add_waist()
 	_add_crawlway()
 	_add_details()
@@ -181,6 +182,10 @@ func _ready() -> void:
 	add_child(guns)
 	guns.build()
 	_nose.build()
+	B17Shell.new(self).build()
+	B17RadioRoom.new(self).build()
+	B17Waist.new(self).build()
+	B17FlightDeck.new(self).build()
 	_kit.finish(self)
 	_add_lights()
 	_tuck_in(["prop_radio_desk", "canvas", "alloy", "wood", "frame", "b17_deck"], _racks)      # the racks for the fins of the lowest bombs
@@ -215,6 +220,11 @@ func _add_airframe() -> void:
 			inside.set_shader_parameter("glass_map", glass_map)
 			inside.set_shader_parameter("front_paint", B17Nose.DARK)
 			inside.set_shader_parameter("front_until", B17Nose.WALL)
+			inside.set_shader_parameter("room_paint", B17Shapes.GREEN)
+			inside.set_shader_parameter("room", Vector2(RADIO_WALL, WAIST_WALL))
+			inside.set_shader_parameter("metal_paint", B17Shapes.METAL)
+			inside.set_shader_parameter("metal_from", COCKPIT_WALL)
+			inside.set_shader_parameter("rivets", false)
 			_second_look(part, inside, 1)
 			var window := Vector4(WINDOW.x, WINDOW.y, WINDOW.z * 0.5, WINDOW.w * 0.5)
 			var under_turret := Vector3(TOP_GUNS.z, HOLE, 1.0)
@@ -276,54 +286,13 @@ func _cover_slot(from: float, to: float, wide: int, inset: float, outside: bool)
 	if outside:
 		_commit(st, "roof_outside", Materials.painted(Color(0.265, 0.285, 0.165), 0.10, 0.10, 0.62)).layers = OUTSIDE_LAYER
 	else:
-		_commit(st, "roof", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58))
+		_commit(st, "roof", Materials.painted(B17Shapes.METAL * 0.9, 0.0, 0.60, 0.40))
 
 
 # --- interior --------------------------------------------------------------
 
-func _add_ribs() -> void:
-	var z := -7.7      # further forward it is all windows
-	while z < FLOOR_BACK:
-		for i in SIDES:
-			var a0 := i * TAU / SIDES - PI
-			var a1 := a0 + TAU / SIDES
-			# Under the floor. The ball turret's ring upsets the shape there.
-			var hidden := z > RAMP_BACK and absf((a0 + a1) * 0.5) > deg_to_rad(142.0)
-			var by_turret := absf(a0 + a1) < 1.2 and Vector2(skin(z, (a0 + a1) * 0.5).x, z - TOP_GUNS.z).length() < HOLE + 0.03
-			if not hidden and not by_turret and not is_window(z, (a0 + a1) * 0.5, 2):
-				_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
-		z += 0.70
-	# Long stringers, broken where there are windows.
-	for degrees: float in [14.0, 30.0, 47.0, 64.0, 82.0, 100.0, 118.0]:
-		for side: float in [-1.0, 1.0]:
-			var a := deg_to_rad(degrees * side)
-			var start := RAMP_BACK
-			while start < FLOOR_BACK - 0.05:
-				if not is_window(start + 0.17, a) and not is_window(start, a) and not is_window(start + 0.35, a):
-					_kit.bar("frame", skin(start, a, 0.028), skin(start + 0.35, a, 0.028), 0.022, 0.025,
-						Vector3(sin(a), cos(a), 0))
-				start += 0.35
-
-
-func _add_floor() -> void:
-	var z := RAMP_BACK
-	while z < FLOOR_BACK - 0.01:
-		var long := minf(0.70, FLOOR_BACK - z)
-		var half := 0.40
-		if z > RADIO_WALL - 0.1:
-			# As wide as the skin allows at floor height.
-			half = minf(_half_width(FLOOR - 0.04, z), _half_width(FLOOR - 0.04, z + long))
-		_kit.box("wood", Vector3(0, FLOOR - 0.02, z + long * 0.5), Vector3(half * 2.0, 0.04, long - 0.02))
-		for x: float in [-0.28, 0.28]:
-			_kit.box("alloy", Vector3(x, FLOOR + 0.002, z + long * 0.5), Vector3(0.03, 0.006, long - 0.04))
-		z += 0.70
-	# Steps up to the cockpit. The collision underneath is a smooth ramp.
-	for i in 4:
-		var t := (i + 1.0) / 4.0
-		_kit.box("alloy", Vector3(0, lerpf(FLOOR, DECK, t) - 0.03, lerpf(RAMP_BACK, RAMP_FRONT, (i + 0.5) / 4.0)),
-			Vector3(0.80, 0.05, 0.38))
-	_kit.box("alloy", Vector3(0, DECK - 0.02, (RAMP_FRONT + COCKPIT_FRONT - 0.4) * 0.5), Vector3(2.3, 0.04, RAMP_FRONT - COCKPIT_FRONT + 0.4))
-	# The hatch down to the nose.
+## The hatch down to the nose.
+func _add_hatch() -> void:
 	_kit.box("olive", HATCH + Vector3(0, 0.006, 0), Vector3(0.54, 0.014, 0.32))
 	for side: float in [-1.0, 1.0]:
 		_kit.box("frame", HATCH + Vector3(0.285 * side, 0.010, 0), Vector3(0.035, 0.024, 0.39))
@@ -415,32 +384,10 @@ func _add_bomb_bay() -> void:
 		for row in 6:
 			var at := Vector3(side * 0.70, _bomb_height(row), BAY)
 			_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
-	# What the open doors would show under the floors next door.
-	for z: float in [COCKPIT_WALL, RADIO_WALL]:
-		_close_below(z)
 
 
 static func _bomb_height(row: int) -> float:
 	return -0.74 + row * 0.38
-
-
-## A wall from the floor down to the belly.
-func _close_below(z: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in SIDES:
-		var a := skin(z, i * TAU / SIDES - PI, 0.005)
-		var b := skin(z, (i + 1) * TAU / SIDES - PI, 0.005)
-		if a.y > FLOOR or b.y > FLOOR:
-			continue
-		var points := [a, b, Vector3(b.x, FLOOR, z), a, Vector3(b.x, FLOOR, z), Vector3(a.x, FLOOR, z)]
-		for face: float in [1.0, -1.0]:
-			for k in 6:
-				var p: Vector3 = points[k if face < 0.0 else 5 - k]
-				st.set_normal(Vector3(0, 0, face))
-				st.set_uv(Vector2(p.x, p.y))
-				st.add_vertex(p + Vector3(0, 0, 0.01 * face))
-	_commit(st, "bay_end", Materials.painted(INTERIOR_PAINT, 0.22, 0.12, 0.58, true))
 
 
 ## They leave from the bottom up, left and right in turn.
@@ -453,31 +400,18 @@ func show_bombs(left: int) -> void:
 		_racks[(i % 2) * 6 + i / 2].visible = i >= _racks.size() - left
 
 
-func _add_radio_room() -> void:
-	var o := Vector3(-0.09, 0, -2.9)
-	_prop("radio_desk", Vector3(-0.80, FLOOR, -2.42), Basis(Vector3.UP, PI * 0.5), 0.85)
-	_kit.pill("leather", o + Vector3(-0.60, -0.34, 1.10), o + Vector3(-0.60, -0.34, 1.22), 0.15)
-	_kit.tube("steel", o + Vector3(-0.60, FLOOR, 1.16), o + Vector3(-0.60, -0.38, 1.16), 0.03)
-
-
 func _add_waist() -> void:
 	for side: float in [-1.0, 1.0]:
 		# A .50 caliber gun on a post at each window.
 		_add_window_gun("left_gun" if side < 0.0 else "right_gun", Vector3((_half_width(FLOOR, WAIST_GUN.z) - 0.13) * side, FLOOR, WAIST_GUN.z))
-		_add_window_frame(side)
 		# Spare ammunition.
 		var case_at := Vector3((minf(_half_width(FLOOR, 0.60), _half_width(FLOOR, 1.10)) - 0.15) * side, FLOOR + 0.095, 0.85)
 		_place("ammo_case", case_at)
 		_place("ammo_case", case_at + Vector3(0.01 * side, 0.19, 0.02), Basis(Vector3.UP, 0.12 * side))
 
 
-## The way back to the tail: a round door, and a plank through the empty body.
+## The way back to the tail: a plank through the empty body.
 func _add_crawlway() -> void:
-	_wall_with_hole(Vector3(0, -0.20, FLOOR_BACK + 0.02), 0.43)
-	_ring("frame", Vector3(0, -0.20, FLOOR_BACK - 0.01), 0.455, 0.030)
-	_ring("frame", Vector3(0, -0.20, FLOOR_BACK + 0.05), 0.455, 0.030)
-	_wall_with_hole(Vector3(0, 0.02, TAIL_WALL), 0.38)
-	_ring("frame", Vector3(0, 0.02, TAIL_WALL), 0.40, 0.030)
 	var rise := atan2(_crawlway(TAIL_WALL) - _crawlway(FLOOR_BACK), TAIL_WALL - FLOOR_BACK)
 	var slope := Basis(Vector3.RIGHT, -rise)
 	var z := FLOOR_BACK + 0.04
@@ -490,28 +424,6 @@ func _add_crawlway() -> void:
 			var low := skin(z + 0.05, PI - 0.42 * signf(x), 0.03)
 			_kit.tube("frame", Vector3(low.x, low.y, z + 0.05), Vector3(x, _crawlway(z + 0.05) - 0.03, z + 0.05), 0.012, -1.0, 8)
 		z += 0.70
-	z = FLOOR_BACK + 0.55
-	while z < 9.9:
-		for i in SIDES:
-			var a0 := i * TAU / SIDES - PI
-			var a1 := a0 + TAU / SIDES
-			_kit.bar("frame", skin(z, a0, 0.045), skin(z, a1, 0.045), 0.035, 0.06, Vector3(sin(a0), cos(a0), 0))
-		z += 0.75
-	for degrees: float in [34.0, 58.0, 82.0, 106.0, 130.0]:
-		for side: float in [-1.0, 1.0]:
-			var a := deg_to_rad(degrees * side)
-			z = FLOOR_BACK + 0.05
-			while z < 9.7:
-				_kit.bar("frame", skin(z, a, 0.028), skin(z + 0.35, a, 0.028), 0.022, 0.025, Vector3(sin(a), cos(a), 0))
-				z += 0.35
-	# The control cables and pipes, as far as the wall of the tail gunner's room.
-	for run: Array in [[-24.0, "alloy", 0.004], [-20.0, "alloy", 0.004], [20.0, "alloy", 0.004], [24.0, "alloy", 0.004],
-			[70.0, "alloy", 0.014], [-70.0, "rubber", 0.012], [-75.0, "rubber", 0.009]]:
-		var a := deg_to_rad(run[0])
-		z = FLOOR_BACK
-		while z < TAIL_WALL:
-			_kit.tube(run[1], skin(z, a, 0.085), skin(minf(z + 0.5, TAIL_WALL), a, 0.085), run[2], -1.0, 8)
-			z += 0.5
 
 
 ## How wide the inside is at this height.
@@ -525,41 +437,11 @@ func _half_width(y: float, z: float) -> float:
 	return out
 
 
-## A metal frame around a waist window, following the curve of the skin.
-func _add_window_frame(side: float) -> void:
-	var points := PackedVector3Array()
-	for i in 96:
-		var a := i * TAU / 96.0
-		# A rectangle with round corners, exactly where the shaders cut the skin.
-		var along := signf(cos(a)) * pow(absf(cos(a)), 2.0 / WINDOW_BEND) * WINDOW.z * 0.5
-		var up := signf(sin(a)) * pow(absf(sin(a)), 2.0 / WINDOW_BEND) * WINDOW.w * 0.5
-		points.append(_beside(side, WINDOW.y + up, WINDOW.x + along, -0.012))
-	_kit.hose("frame", points, 0.024, 12, true)
-
-
 ## Pipes, cables and gear, all placed against the skin.
 func _add_details() -> void:
-	var runs := [[-9.0, "alloy", 0.004], [-7.0, "alloy", 0.004], [7.0, "alloy", 0.004], [9.0, "alloy", 0.004],
-		[38.0, "alloy", 0.017], [-38.0, "rubber", 0.014], [-41.0, "rubber", 0.010]]
-	for run: Array in runs:
-		var a := deg_to_rad(run[0])
-		var z := COCKPIT_WALL
-		while z < FLOOR_BACK - 0.01:
-			var next := minf(z + 0.5, FLOOR_BACK)
-			_kit.tube(run[1], skin(z, a, 0.10), skin(next, a, 0.10), run[2], -1.0, 8)
-			z = next
-	for z: float in [-0.55, 2.75, 3.15]:
-		var low := skin(z, deg_to_rad(80.0), 0.13)
-		_kit.pill("yellow", low, low + Vector3(-0.03, 0.30, 0), 0.075)
-		for up: float in [0.05, 0.25]:
-			_kit.tube("steel", low + Vector3(-0.005, up, 0), low + Vector3(-0.007, up + 0.02, 0), 0.078, -1.0, 24)
 	_add_first_aid(Vector3(-0.66, 0.62, WAIST_WALL + 0.045), 0.0)
 	_add_first_aid(Vector3(0.62, 0.95, COCKPIT_WALL - 0.045), PI)
 	_kit.pill("canvas", Vector3(-0.55, FLOOR + 0.16, 3.30), Vector3(-0.55, FLOOR + 0.16, 3.60), 0.15)
-	_place("ammo_case", Vector3(0.56, FLOOR + 0.095, -1.35))
-	for z: float in _lamps():
-		var roof := skin(z, 0.0, 0.0)
-		_kit.tube("alloy", roof, roof - Vector3(0, 0.10, 0), 0.05, 0.065)
 
 
 func _lamps() -> Array[float]:
@@ -595,7 +477,7 @@ func _add_lights() -> void:
 	probe.blend_distance = 0.1
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color(0.62, 0.70, 0.78)
-	probe.ambient_color_energy = 0.55
+	probe.ambient_color_energy = 1.0
 	probe.reflection_mask = 1
 	probe.max_distance = 30.0
 	add_child(probe)
@@ -627,8 +509,8 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.96 * side, 0.5, bay), Vector3(1.04, 3.0, 2.4))         # bomb racks
 		_solid(body, Vector3(0.44 * side, 0.6, PILOT_SEAT.z), Vector3(0.46, 1.6, 0.62))
 		_solid(body, Vector3(0.66 * side, FLOOR + 0.19, 0.85), Vector3(0.27, 0.38, 0.50))
-	_solid(body, Vector3(-0.83, -0.10, -2.40), Vector3(0.60, 1.6, 1.4))               # radio desk
-	_solid(body, Vector3(0.56, FLOOR + 0.10, -1.35), Vector3(0.27, 0.20, 0.48))
+	for one: Array in B17RadioRoom.SOLIDS + B17Waist.SOLIDS:
+		_solid(body, one[0], one[1])
 	_solid(body, Vector3(-0.55, FLOOR + 0.16, 3.45), Vector3(0.30, 0.32, 0.60))
 	_solid(body, Vector3(0, 0.8, FLOOR_BACK + 0.02), Vector3(2.6, 4.0, 0.10))
 	# The crawlway to the tail.
