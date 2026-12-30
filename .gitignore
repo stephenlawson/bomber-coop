@@ -7,6 +7,7 @@ export_credentials.cfg
 # Builds
 build/
 dist/
+version.txt
 
 # Editors and OS
 .vscode/

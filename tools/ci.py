@@ -5,6 +5,7 @@
 """
 import hashlib
 import io
+import os
 import pathlib
 import subprocess
 import sys
@@ -28,3 +29,9 @@ elif sys.argv[1] == "try":
     print(run.stdout)
     if "RULES PASS" not in run.stdout or "SCRIPT ERROR" in run.stdout:
         sys.exit("The packed game did not pass its check.")
+    # A game that does not know its version could never update itself.
+    run = subprocess.run([str(GAME), "--headless", "--", "--keys=update"],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=300)
+    print(run.stdout)
+    if "UPDATE PASS" not in run.stdout or "SCRIPT ERROR" in run.stdout or f"version {os.environ.get('VERSION', '')}" not in run.stdout:
+        sys.exit("The updater in the packed game did not pass its check.")

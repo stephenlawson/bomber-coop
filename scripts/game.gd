@@ -60,7 +60,7 @@ func _ready() -> void:
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not, and neither is a film, which plays nothing aloud.
-	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed"]:
+	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed", "update-server"]:
 		if Args.has(test) and not OS.has_feature("movie"):
 			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
@@ -163,7 +163,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "update"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):

@@ -36,11 +36,17 @@ shutil.rmtree(folder, ignore_errors=True)
 folder.mkdir(parents=True)
 pack = folder / f"{NAME}.pck"
 
-for step in (["--import"], ["--export-pack", "Windows", str(pack)]):
-    run = subprocess.run([str(godot), "--headless", "--path", str(HERE), *step], capture_output=True, text=True, errors="replace")
-    wrong = [line for line in (run.stdout + run.stderr).splitlines() if "ERROR" in line]
-    if run.returncode or wrong:
-        sys.exit("\n".join([f"Godot failed at {step[0]} (code {run.returncode}):", *wrong[:20]]))
+# Goes into the .pck, so the game knows its own version. See scripts/update_files.gd.
+note = HERE / "version.txt"
+note.write_text(version, encoding="utf-8")
+try:
+    for step in (["--import"], ["--export-pack", "Windows", str(pack)]):
+        run = subprocess.run([str(godot), "--headless", "--path", str(HERE), *step], capture_output=True, text=True, errors="replace")
+        wrong = [line for line in (run.stdout + run.stderr).splitlines() if "ERROR" in line]
+        if run.returncode or wrong:
+            sys.exit("\n".join([f"Godot failed at {step[0]} (code {run.returncode}):", *wrong[:20]]))
+finally:
+    note.unlink()
 if not pack.exists():
     sys.exit("Godot did not write the game file.")
 
