@@ -7,6 +7,7 @@ const CRUISE := 81.0             # about 180 mph
 
 var game: Node
 var clock := 0.0
+var _lined_up := false    # north of the field, on the way in
 var _round := false        # flew past the target, so going out for another run
 
 
@@ -29,17 +30,18 @@ func fly(delta: float, weave: bool, hands_off: bool) -> void:
 	match m.step:
 		Mission.TAKE_OFF:
 			_round = false
+			_lined_up = false
 			steer(0.0, 6.0 if s.speed > FlightModel.lift_off(f.mass) else 0.0, 140.0)
 		Mission.OUTBOUND, Mission.BOMB_RUN:
 			if s.lever > 0.5 and s.altitude > 60.0:
 				f.move_lever()
 			var off := 0.45 * sin(clock * 0.30) if weave and not _round and game.flak.in_reach(s) and Land.target_distance(s) > 3500.0 else 0.0
-			steer(to_target(s) + off, clampf((Mission.height() - s.altitude) * 0.03, -4.0, 6.0), _fast())
+			steer(to_target(s) + off, clampf((_over_hills(s, Mission.height()) - s.altitude) * 0.03, -4.0, 6.0), _fast())
 			if m.step == Mission.BOMB_RUN and hands_off and not _round:
 				f.stick.x = 0.0
 		Mission.HOMEWARD, Mission.LANDING:
 			_come_home(s, f)
-		Mission.OVER:
+		Mission.OVER, Mission.RESTOCK:
 			f.stick = Vector2.ZERO
 			f.throttle_change = -1.0
 
@@ -107,15 +109,38 @@ func steer(heading: float, nose: float, speed: float, steepest := 0.42) -> void:
 	f.throttle_change = signf(throttle - s.throttle) if absf(throttle - s.throttle) > 0.02 else 0.0
 
 
+## This height, or more when there are mountains on the way.
+func _over_hills(s: FlightState, height: float) -> float:
+	var ahead := Vector2(sin(s.heading), -cos(s.heading))
+	for far: float in [0.0, 1200.0, 2400.0, 3600.0, 4800.0]:
+		var p := Vector2(s.x, s.z) + ahead * far
+		if Relief.at(p.x, p.y) != "":
+			height = maxf(height, Relief.highest(p.x, p.y, 700.0) + 230.0)
+	return height
+
+
 ## Flies to a point north of the field, turns south and lands.
 func _come_home(s: FlightState, f: Flight) -> void:
+	if s.ground == FlightState.FLYING and not _lined_up:
+		# From the side it first flies out to the north of the field, for a straight way in.
+		var gate := Vector2(0.0, -9000.0)
+		var to := gate - Vector2(s.x, s.z)
+		if -s.z > 6500.0 and absf(s.x) < maxf(-s.z - 6500.0, 0.0) * 0.6 + 500.0:
+			_lined_up = true
+		else:
+			var way := Land.heading_to(s, gate)
+			if -s.z < 6500.0 and absf(s.x) < 6000.0:       # too close: go round to the east or the west of it
+				way = Land.heading_to(s, Vector2(6500.0 * (1.0 if s.x >= 0.0 else -1.0), -9000.0))
+			var low := 500.0 if f.margin > 1.5 else 1000.0
+			steer(way, clampf((_over_hills(s, clampf(450.0 + to.length() * 0.045, low, 1300.0)) - s.altitude) * 0.03, -4.0, 4.0), _fast() - 6.0)
+			return
 	if s.ground != FlightState.FLYING:
 		steer(PI, 0.0, 0.0)
 		f.brake = 1.0
 		return
 	var ahead := -s.z - Land.RUNWAY_LONG * 0.5        # to the near end of the runway
 	if ahead > 5500.0:
-		steer(Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((clampf(450.0 + (ahead - 5500.0) * 0.045, 500.0, 500.0 if f.margin > 1.5 else 1000.0) - s.altitude) * 0.03, -4.0, 4.0), _fast() - 6.0)
+		steer(Land.heading_to(s, Vector2(0.0, -6500.0)), clampf((_over_hills(s, clampf(450.0 + (ahead - 5500.0) * 0.045, 500.0, 500.0 if f.margin > 1.5 else 1000.0)) - s.altitude) * 0.03, -4.0, 4.0), _fast() - 6.0)
 		return
 	if s.lever < 0.5:
 		f.move_lever()

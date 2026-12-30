@@ -48,14 +48,16 @@ func clear() -> void:
 	bursts = 0
 	closest = INF
 	_said = false
-	_timers.resize(Land.BATTERIES.size())
+	_timers.resize(Land.guns.size())
 	for i in _timers.size():
 		_timers[i] = i * EVERY / _timers.size()
 
 
 ## A battery is silent once a bomb has landed on it.
 func silenced(battery: int) -> bool:
-	var at: Vector2 = Land.TARGET + Land.BATTERIES[battery]
+	if game.mission.quiet & 1 << battery:
+		return true
+	var at := Land.guns[battery]
 	for c: Vector3 in game.mission.craters:
 		if at.distance_to(Vector2(c.x, c.y)) < 14.0 + 2.0 * c.z:
 			return true
@@ -64,7 +66,7 @@ func silenced(battery: int) -> bool:
 
 ## Whether the guns can reach the plane.
 func in_reach(s: FlightState) -> bool:
-	return on and game.mission.on and s.ground == FlightState.FLYING and s.altitude > LOWEST and Land.works_distance(s) < REACH + 700.0
+	return on and game.mission.on and s.ground == FlightState.FLYING and s.altitude > LOWEST and Land.guns_distance(s) < REACH + 700.0
 
 
 ## Seconds for a shell to get that far. It slows down on the way.
@@ -73,7 +75,7 @@ static func flight_time(far: float) -> float:
 
 
 static func pit(battery: int, gun: int) -> Vector2:
-	return Land.TARGET + Land.BATTERIES[battery] + PITS[gun]
+	return Land.guns[battery] + PITS[gun]
 
 
 # --- the host's side -------------------------------------------------------
@@ -99,7 +101,10 @@ func _physics_process(delta: float) -> void:
 	_barrage -= delta
 	if _barrage <= 0.0:
 		_barrage = BARRAGE_EVERY * randf_range(0.7, 1.4)
-		_turn = (_turn + 1) % _timers.size()
+		for i in _timers.size():        # the next one that is anywhere near
+			_turn = (_turn + 1) % _timers.size()
+			if Vector2(s.x, s.z).distance_to(Land.guns[_turn]) < REACH + 1500.0:
+				break
 		if not silenced(_turn):
 			_fire(_turn, s, v, randf_range(3.5, 15.0))
 
@@ -109,7 +114,7 @@ func _physics_process(delta: float) -> void:
 func _fire(battery: int, s: FlightState, v: Vector3, early := 0.0) -> void:
 	v.x *= FlightModel.distance_scale
 	v.z *= FlightModel.distance_scale
-	var from: Vector2 = Land.TARGET + Land.BATTERIES[battery]
+	var from := Land.guns[battery]
 	var off := lerpf(WILD, SETTLED, aim) if early == 0.0 else 110.0
 	var miss := Vector3(randfn(0.0, off), randfn(0.0, off * 0.6), randfn(0.0, off))
 	var t := 5.0

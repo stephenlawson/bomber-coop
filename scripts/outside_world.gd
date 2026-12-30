@@ -10,6 +10,8 @@ const FIELD := 340.0
 const CLOUD_BOTTOM := 1350.0
 const CLOUD_TOP := 1720.0
 const CLOUD_SLICES := 16
+const STRIPS := 96                   # as in ground.gdshaderinc
+const BASES := 8
 const HAZE := Color(0.60, 0.68, 0.76)
 
 var _environment: Environment
@@ -18,6 +20,7 @@ var _sky_material: ShaderMaterial
 var _ground: MeshInstance3D
 var _ground_material: ShaderMaterial
 var _clouds: Array[MeshInstance3D] = []
+var _lands: Array[Relief] = []
 var _to_sun := Vector3(-0.62, 0.50, -0.42).normalized()
 var _ready_to_draw := false
 var _pinned: Array[Array] = []       # node, x, z, height
@@ -109,18 +112,48 @@ func _make_ground() -> void:
 	_ground_material.set_shader_parameter("haze", HAZE)
 	_ground_material.set_shader_parameter("sun_dir", _to_sun)
 	_ground_material.set_shader_parameter("isles", Land.ISLES)
+	_ground_material.set_shader_parameter("patches", Relief.PLACES.values())
+	_ground = _flat(220000.0, 96, _ground_material)
+	for which: String in Relief.PLACES:
+		var land := Relief.new(which)
+		pin(land, Relief.PLACES[which].x, Relief.PLACES[which].y)
+		_lands.append(land)
+		for what: Array in [["noise", Materials.noise()], ["haze", HAZE], ["sun_dir", _to_sun], ["isles", Land.ISLES]]:
+			land.look.set_shader_parameter(what[0], what[1])
+	show_places()
+
+
+## The same on the level ground and in the lands with hills.
+func _on_ground(what: String, value: Variant) -> void:
+	_ground_material.set_shader_parameter(what, value)
+	for land in _lands:
+		land.look.set_shader_parameter(what, value)
+
+
+## Paints the runways, roads and yards of home and of this mission's targets.
+func show_places() -> void:
+	if _ground_material == null:
+		return
 	var paved := PackedVector4Array()
 	var kinds := PackedFloat32Array()
 	for strip: Array in Land.strips():
 		paved.append(Vector4(strip[0], strip[1], strip[2], strip[3]))
 		kinds.append(strip[4])
-	_ground_material.set_shader_parameter("strip_count", paved.size())
-	paved.resize(48)
-	kinds.resize(48)
-	_ground_material.set_shader_parameter("strips", paved)
-	_ground_material.set_shader_parameter("strip_kinds", kinds)
-	_ground_material.set_shader_parameter("bases", [Vector4(330, 0, 420, 1400), Vector4(Land.TARGET.x, Land.TARGET.y + 80.0, 480, 420)])
-	_ground = _flat(220000.0, 96, _ground_material)
+	assert(paved.size() <= STRIPS)
+	paved.resize(STRIPS)
+	kinds.resize(STRIPS)
+	var places := PackedVector4Array()
+	var looks: Array[Vector3i] = []
+	for base: Array in Land.bases():
+		places.append(base[0])
+		looks.append(Vector3i(base[1], base[2], base[3]))
+	_on_ground("base_count", places.size())
+	places.resize(BASES)
+	looks.resize(BASES)
+	_on_ground("strips", paved)
+	_on_ground("strip_kinds", kinds)
+	_on_ground("bases", places)
+	_on_ground("base_looks", looks)
 
 
 func _make_clouds() -> void:
@@ -153,6 +186,8 @@ func show_city(yes: bool) -> void:
 	if not _ready_to_draw or yes == (city != null):
 		return
 	_ground.visible = not yes
+	for land in _lands:
+		land.visible = not yes
 	if yes:
 		city = City.new()
 		pin(city, City.PLACE.x, City.PLACE.y)
@@ -199,7 +234,7 @@ func show_craters(list: PackedVector3Array) -> void:
 	if not _ready_to_draw:
 		return
 	var out := list.duplicate()
-	_ground_material.set_shader_parameter("crater_count", mini(list.size(), Mission.CRATERS))
+	_on_ground("crater_count", mini(list.size(), Mission.CRATERS))
 	# A circle around them all, so that the rest of the ground need not look at each.
 	var middle := Vector2.ZERO
 	for c in list:
@@ -207,9 +242,9 @@ func show_craters(list: PackedVector3Array) -> void:
 	var reach := 0.0
 	for c in list:
 		reach = maxf(reach, middle.distance_to(Vector2(c.x, c.y)) + c.z * 2.6)
-	_ground_material.set_shader_parameter("crater_field", Vector3(middle.x, middle.y, reach))
+	_on_ground("crater_field", Vector3(middle.x, middle.y, reach))
 	out.resize(Mission.CRATERS)
-	_ground_material.set_shader_parameter("craters", out)
+	_on_ground("craters", out)
 
 
 ## Keeps something in one spot of the world, however far the plane flies.
@@ -240,20 +275,25 @@ func show_from(s: FlightState) -> void:
 	_environment.sky_rotation = basis.get_euler()
 	_ground.position.y = -s.altitude
 	_sky_material.set_shader_parameter("height", s.altitude)
-	_ground_material.set_shader_parameter("place", Vector3(s.x, s.altitude, s.z))
+	for land in _lands:
+		var at: Vector2 = Relief.PLACES[land.title]
+		land.look.set_shader_parameter("offset", Vector2(at.x - s.x, at.y - s.z))
+		if city == null:
+			land.visible = Vector2(at.x - s.x, at.y - s.z).length() < Relief.SEEN
+	_on_ground("place", Vector3(s.x, s.altitude, s.z))
 	# Near the ground, shadows have to reach the buildings.
 	var low := 1.0 - clampf((s.altitude - 30.0) / 120.0, 0.0, 1.0)
 	_sun.directional_shadow_max_distance = lerpf(45.0, 220.0, low)
 	_sun.directional_shadow_split_1 = lerpf(0.10, 0.025, low)
 	_sun.directional_shadow_split_2 = lerpf(0.25, 0.09, low)
 	_sun.directional_shadow_split_3 = lerpf(0.5, 0.33, low)
-	_ground_material.set_shader_parameter("field_base",
+	_on_ground("field_base",
 		Vector2i(floori(s.x / FIELD), floori(s.z / FIELD)))
-	_ground_material.set_shader_parameter("field_frac", wrapped(s, FIELD) / FIELD)
-	_ground_material.set_shader_parameter("near_offset", wrapped(s, 2048.0))
-	_ground_material.set_shader_parameter("far_offset", wrapped(s, 32768.0))
+	_on_ground("field_frac", wrapped(s, FIELD) / FIELD)
+	_on_ground("near_offset", wrapped(s, 2048.0))
+	_on_ground("far_offset", wrapped(s, 32768.0))
 	var drop := CLOUD_BOTTOM / _to_sun.y
-	_ground_material.set_shader_parameter("cloud_offset",
+	_on_ground("cloud_offset",
 		wrapped(s, 16384.0) + Vector2(_to_sun.x, _to_sun.z) * drop)
 	var hole := Vector3.ZERO
 	if city:

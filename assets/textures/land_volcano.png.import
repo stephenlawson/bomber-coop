@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dtk6lm62jdmdb"
+path="res://.godot/imported/land_volcano.png-4627faf63356778d47e2facb53b2b174.image"
+
+[deps]
+
+source_file="res://assets/textures/land_volcano.png"
+dest_files=["res://.godot/imported/land_volcano.png-4627faf63356778d47e2facb53b2b174.image"]
+
+[params]
+

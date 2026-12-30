@@ -202,9 +202,9 @@ func _break(psi: float) -> void:
 			game.wounds.wound(id, harm * randf_range(20.0, 75.0))
 
 
-## Ruins what stands on the works, if it went off near them.
+## Ruins the buildings of the targets, if it went off near them.
 func wreck(harm: PackedFloat32Array) -> void:
-	for i in Land.WORKS.size():
-		var w: Array = Land.WORKS[i]
-		var far := Vector3(Land.TARGET.x + w[0] - x, up, Land.TARGET.y + w[1] - z).length()
+	for i in Land.standing.size():
+		var w := Land.standing[i]
+		var far := Vector3(w[0] - x, up, w[1] - z).length()
 		harm[i] = maxf(harm[i], clampf(pressure(far, kilotons) / FLATTENS, 0.0, 1.0) if far < 9000.0 else 0.0)

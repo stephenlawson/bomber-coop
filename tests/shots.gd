@@ -371,11 +371,12 @@ static func bomb_the_works(to: Node, only := -1) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	to.flak.on = false
+	var middle := Vector2(Land.TARGET.x - 40.0, Land.TARGET.y - 90.0) if m.site().id == "works" else Mission.aim()
 	for i in Mission.stick:
 		var along := (i - (Mission.stick - 1) * 0.5) * Mission.every * 200.0
 		if only >= 0 and i != only:
 			continue
-		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO, "number": i, "safe": false, "burst": 0.0})
+		m._land_bomb({"x": middle.x + along + dice.randfn(0.0, 13.0), "z": middle.y + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO, "number": i, "safe": false, "burst": 0.0})
 	m._show()
 
 

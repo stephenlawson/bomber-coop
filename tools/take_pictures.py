@@ -88,6 +88,12 @@ look("target", "0,-6,0,0,-40,62", "--mission --bombs=2000 --place=13720,-29330,5
 look("harbor", "0,-6,0,0,-9,55", "--mission --place=13850,-29000,120,25,0,0")
 seat("flak", "mission", f"{RUN} --from=-19,7,24,-38,-14,55", 24)
 
+# The other lands, and the ground crew.
+look("volcano", "20,9,46,20,-9,58", "--mission --plan=volcano --place=-19500,-20500,520,200,0,0")
+look("valley", "-20,10,48,-20,-13,58", "--mission --plan=valley --place=-12300,-35500,620,5,0,0")
+look("atoll", "20,11,48,20,-15,58", "--mission --plan=long --place=22800,-7300,560,0,0,0 --bombed=3")
+look("reload", "-21,2.2,-22,-136,-3,58", "--mission --plan=volcano --restock=0.5 --service=900")
+
 # The high mission.
 PICTURES["leak"] = "--shots=FOLDER --look=13,4,16,30,-12,60 --fighters=0 --damaged=0.62,0.3,0.4,0.7,0.35,0.05,0.9 --mission --start=2000,-9000,1219,25".split()
 PICTURES["slumped"] = f"--snap=FOLDER/slumped.jpg --at=6 --fighters=0 {B17} --friend=0,0,1 --friend-seat=pilot --from=0.38,1.6,-7.65,35,-15,65".split()

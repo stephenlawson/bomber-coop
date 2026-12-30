@@ -78,6 +78,19 @@ func _process(delta: float) -> void:
 	_notice.modulate.a = clampf(_notice_left, 0.0, 1.0)
 
 
+## Black for a moment, when time passes that nobody needs to see.
+func blink() -> void:
+	var dark := ColorRect.new()
+	dark.color = Color.BLACK
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dark)
+	var fade := create_tween()
+	fade.tween_interval(0.5)
+	fade.tween_property(dark, "color:a", 0.0, 1.2)
+	fade.tween_callback(dark.queue_free)
+
+
 func prompt(text: String) -> void:
 	_prompt.text = text
 

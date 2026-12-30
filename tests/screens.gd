@@ -12,10 +12,17 @@ func _ready() -> void:
 	_folder = Args.text("out", OS.get_user_data_dir() + "/screens")
 	Mission.kind = Bombs.named(Args.text("bombs", "500"))
 	Mission.load_size = Bombs.total("b29" if Args.number("bays", 1) > 1.0 else "b17", Mission.kind)
+	Mission.plan = Plans.named(Args.text("plan", "works"))
+	Land.lay_out(Plans.LIST[Mission.plan].targets)
+	if Args.has("plan"):
+		Land.sites[0]["done"] = true
 	DirAccess.make_dir_recursive_absolute(_folder)
 	await get_tree().process_frame
 	_tag = "%dx%d" % [get_window().size.x, get_window().size.y]
 	await _chart()
+	if Args.has("plan"):
+		get_tree().quit()
+		return
 	await _sight()
 	await _report()
 	get_tree().quit()

@@ -347,8 +347,7 @@ func _bomb(mine: CrewMember, _delta: float) -> void:
 	game.sight.steer = way
 	m.nudge.rpc_id(game.flying_id(), way)
 	var gap := to.dot(ahead)
-	# One stick on each half of the works.
-	var aim := 90.0 if m.bombs > Mission.stick else (-60.0 if Mission.load_size > 1 else 15.0)
+	var aim := m.along()
 	if gap < aim and m.doors > 0.95 and _time - _dropped_at > 0.5:
 		_dropped_at = _time
 		m.ask_release.rpc_id(1, s.pack())

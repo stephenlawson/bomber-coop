@@ -51,10 +51,15 @@ KEYS
   The host picks easy, normal, hard or brutal on the start screen.
   Too heavy to stay up with engines out? The pilot or bombardier holds J for a
   second: all the bombs go, and the plane gets a good deal lighter.
+  Missions with several targets: pick one at the top of the start screen. Out of
+  bombs with a target left? Land at home, stop on the field and stay aboard. The
+  ground crew loads bombs and fuel, mends the plane and treats the wounded in a
+  minute. The host can press End there to finish the mission instead.
+  The mountains are solid and up to 2,800 feet high.
   High mission (B-29, pick it on the start screen): one atomic bomb from 31,000
   feet. After the drop turn hard right to 060 at full power and hold on. The
   shock wave arrives almost a minute after the flash.
-  Before take-off, L loads other bombs (the host, or whoever sits as bombardier).
+  Before take-off and at the reload, L loads other bombs (the host, or whoever sits as bombardier).
 
 NEEDS
   64-bit Windows 10 or 11, and a graphics card that supports Vulkan.

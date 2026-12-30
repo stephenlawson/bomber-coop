@@ -28,7 +28,7 @@ const FAINT_LEAST := -10.0      # one wound alone leaves this much, so there is 
 const FADES := 0.5              # health lost per second while bleeding on the floor
 const REPLACED := 30.0          # free flight has no end, so there a new crewman steps in
 
-enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED, DIED, STEPPED_IN, FELL }
+enum { HIT, FAINTED, DRESSED, WOKEN, CAME_TO, BURNED, DIED, STEPPED_IN, FELL, TENDED }
 
 var game: Node
 var people: Dictionary = {}     # id -> {health, bleed, down, dressed, times, dead}. The dead are down as well
@@ -36,6 +36,7 @@ var helping: Dictionary = {}    # helper's id -> patient's id
 var treated := 0                # these three are for the tests
 var hits := 0
 var faints := 0
+var buried := 0                 # killed on earlier flights of this mission
 
 var _work: Dictionary = {}      # helper's id -> seconds spent
 var _slept: Dictionary = {}     # id -> seconds passed out
@@ -66,6 +67,7 @@ func clear() -> void:
 	treated = 0
 	hits = 0
 	faints = 0
+	buried = 0
 	blood.clear()
 	_held = false
 	for member: CrewMember in game.crew.values():
@@ -135,7 +137,7 @@ func show_all() -> void:
 func report() -> String:
 	var hurt := 0
 	var out := 0
-	var killed := 0
+	var killed := buried
 	for id: int in people:
 		killed += int(people[id].dead)
 		hurt += int(people[id].times > 0 and not people[id].dead)
@@ -149,7 +151,7 @@ func report() -> String:
 
 ## How many have died on this flight.
 func lost() -> int:
-	return people.values().filter(func(p: Dictionary) -> bool: return p.dead).size()
+	return buried + people.values().filter(func(p: Dictionary) -> bool: return p.dead).size()
 
 
 # --- the host's side ---------------------------------------------------------
@@ -207,6 +209,27 @@ func wound(id: int, harm: float, how := HIT) -> void:
 		_faint(id)
 	else:
 		_tell(id, how)
+
+
+## The plane is on the ground at home: the wounded are treated, and new men come for
+## those who died.
+func relieve() -> void:
+	for id: int in people.keys():
+		if not game.crew.has(id):
+			continue
+		_stop(id)
+		_spared.erase(id)
+		_slept.erase(id)
+		if people[id].dead:
+			buried += 1
+			people.erase(id)
+			game.sidearm.forget(id)
+			_tell(id, STEPPED_IN)
+		elif people[id].health < 100.0 or people[id].bleed > 0.0 or people[id].down:
+			var times: int = people[id].times
+			people.erase(id)
+			of(id).times = times
+			_tell(id, TENDED)
 
 
 ## Enough to pass out, and no more. For the tests.
@@ -397,6 +420,9 @@ func _announce(id: int, what: int, by: int) -> void:
 		FELL: game._hud.notice("You fell out of the plane" if mine else "%s fell out of the plane" % who)
 		DIED: game._hud.notice("You were killed" if mine else "%s is dead" % who)
 		STEPPED_IN: game._hud.notice("You are a new crewman, in good health" if mine else "A new crewman takes over from %s" % who)
+		TENDED:
+			if mine:
+				game._hud.notice("The medics have seen to you")
 		CAME_TO: game._hud.notice("You came to" if mine else "%s came to" % who)
 		DRESSED:
 			if by == id:

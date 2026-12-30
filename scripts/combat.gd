@@ -118,13 +118,7 @@ func reset() -> void:
 	hits_taken = 0
 	_wait = Difficulty.now().first
 	_was_dead.fill(false)
-	for hole in _holes:
-		if is_instance_valid(hole):
-			hole.queue_free()
-	_holes.clear()
-	_scars.clear()
-	if game.hull.holes:
-		game.hull.holes.clear()
+	_clear_holes()
 
 
 func _reads_bomber() -> void:
@@ -269,7 +263,7 @@ func _sides() -> PackedInt32Array:
 
 ## What the engines give: nothing without fuel.
 func running() -> PackedFloat32Array:
-	return PackedFloat32Array([0, 0, 0, 0]) if damage.dry() else engines
+	return PackedFloat32Array([0, 0, 0, 0]) if damage.dry() or game.mission.on and game.mission.step == Mission.RESTOCK else engines
 
 
 ## The flight engineer, or the B-17's top gunner, nurses the worst engine back to
@@ -281,6 +275,47 @@ func _mend(delta: float) -> void:
 			worst = i
 	if worst >= 0:
 		engines[worst] = minf(1.0, engines[worst] + 0.010 * delta)
+
+
+## The ground crew at work: this part of everything they have to do.
+func repair(part: float) -> void:
+	part *= 1.6                  # done some time before the bombs are
+	for i in 4:
+		engines[i] = minf(engines[i] + part, 1.0)
+	for i in 3:
+		damage.torn[i] = maxf(damage.torn[i] - part, 0.0)
+	for k in 2:
+		damage.leaks[k] = maxf(damage.leaks[k] - part * 4.0, 0.0)
+		damage.fuel[k] = minf(damage.fuel[k] + part, 1.0)
+
+
+## Patched up and ready for the next flight, on every PC.
+func mended() -> void:
+	for f: Fighter in fighters.values() + escorts.values():
+		f.queue_free()
+	fighters.clear()
+	escorts.clear()
+	_planned = {}
+	_since = INF
+	_wait = Args.number("first", Difficulty.now().first)
+	_shots.clear()
+	_smoke.clear()
+	_buffer.clear()
+	engines.fill(1.0)
+	damage.reset()
+	_told.clear()
+	_was_dead.fill(false)
+	_clear_holes()
+
+
+func _clear_holes() -> void:
+	for hole in _holes:
+		if is_instance_valid(hole):
+			hole.queue_free()
+	_holes.clear()
+	_scars.clear()
+	if game.hull.holes:
+		game.hull.holes.clear()
 
 
 ## They give up when the plane is nearly home.

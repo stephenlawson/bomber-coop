@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT to the Godot console exe.")
 SECONDS = 30
 MISSION_SECONDS = 56
-HIGH_LONGER = 66   # the bomb falls for 43 seconds, and the shock takes as long to come
+HIGH_LONGER = 72   # the bomb falls for 43 seconds, and the shock takes as long to come
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
-FOUR = ("fires", "pistol", "bay", "radio", "atomic")      # scenarios with a fourth player
+FOUR = ("fires", "pistol", "bay", "radio", "atomic", "reload")      # scenarios with a fourth player
 LATE = 18          # seconds until the fourth player joins, where there is one
 AT_ONCE = 4        # scenarios
 WARP = 20  # covers ground 20 times faster, handles the same
@@ -59,6 +59,9 @@ SCENARIOS = {
     # From 31,000 feet, until the shock wave has passed. A fourth joins while the bomb falls.
     "mission, high, atomic bomb": BAD + ["--mission", "--high", "--bombs=fat-man", "--start=9800,-200857,9449,265"],
     "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
+    # Standing at home with one of two targets done. A fourth joins while the ground crew
+    # is at work, and then they take off for the other one.
+    "mission, reload at base": BAD + ["--mission", "--plan=volcano", "--restock=0", "--service=23", "--fighters=0"],
     "mission, takeoff": BAD + ["--mission", "--fighters=0"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
 }
@@ -78,6 +81,8 @@ def start(name, port, folder, extra, role):
         seconds += 18            # a loaded plane needs its time to get off the ground
     if "--high" in extra or "--longer" in extra:
         seconds += HIGH_LONGER
+    if any(x.startswith("--service") for x in extra):
+        seconds += 14            # they take off later
     if name == "host":
         seconds += 6
     if name == "late":
@@ -229,7 +234,7 @@ def mission_problems(title, rows):
         m = r["mission"]
         need(r["crew"] == aboard, f"sees {r['crew']} crew, not {aboard}")
         need(m["on"], "is not on a mission")
-        for key in ["step", "bombs", "craters", "flat", "kind", "widest"]:
+        for key in ["step", "bombs", "craters", "flat", "kind", "widest", "plan", "at", "sortie", "to_do", "land"]:
             need(m[key] == host[key], f"{key} is {m[key]}, the host has {host[key]}")
         need(all(abs(a - b) < 0.001 for a, b in zip(m["harm"], host["harm"])), "sees other damage than the host")
         need(r["outside_frames"] == 0, f"{r['outside_frames']} frames with someone outside the hull")
@@ -264,6 +269,10 @@ def mission_problems(title, rows):
         else:
             need(m["step"] == 1 and m["altitude"] > 40, f"never got away: step {m['step']}, {m['altitude']:.0f} m up")
             need(m["gear"] < 0.9, "the wheels never came up")
+        if "reload" in title:
+            need(m["sortie"] == 2 and m["bombs"] == 40, f"flight {m['sortie']} with {m['bombs']} bombs")
+            need(m["at"] == 1 and m["to_do"] == 1 and m["flat"] == 22, f"target {m['at']} is next, {m['to_do']} left, {m['flat']} buildings flat")
+            need(min(m["fuel"]) > 0.90, f"fuel {m['fuel']}")
     return out
 
 
@@ -323,7 +332,7 @@ def fly(scenarios):
     for i, (title, extra) in enumerate(scenarios.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
-        extra = ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs"))]
+        extra = ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock"))]
         if "radio" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=radio"]))
@@ -359,12 +368,12 @@ def fly(scenarios):
         time.sleep(LATE)
         for i, (title, extra) in enumerate(scenarios.items()):
             if any(x in title for x in FOUR):
-                running[title][1].append(start("late", PORT + i, running[title][0], ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs"))], ["--join=127.0.0.1", "--bot=engineer"]))
+                running[title][1].append(start("late", PORT + i, running[title][0], ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock"))], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
             try:
-                p.wait(MISSION_SECONDS + 45 + (HIGH_LONGER if "atomic" in title else 0))
+                p.wait(MISSION_SECONDS + 60 + (HIGH_LONGER if "atomic" in title else 0))
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []

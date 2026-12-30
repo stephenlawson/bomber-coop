@@ -68,7 +68,8 @@ func _ready() -> void:
 	mission.name = "Mission"
 	mission.game = self
 	flight.mission = mission
-	Mission.high = Args.has("high")
+	Mission.plan = Plans.named("high" if Args.has("high") else Args.text("plan", "works"))
+	Mission.high = Plans.is_high(Mission.plan)
 	Mission.kind = Bombs.named(Args.text("bombs", "500"))
 	_use_plane(Args.text("plane", "b29") if not Mission.high else "b29")
 	add_child(mission)
@@ -162,7 +163,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -241,6 +242,7 @@ func _pick_high(yes: bool) -> void:
 
 func _read_menu() -> void:
 	_wants_mission = _menu.wants_mission()
+	Mission.plan = maxi(_menu.plan(), 0)
 	Mission.high = _menu.wants_high()
 	ai.on = _menu.ai_skill() >= 0
 	ai.skill = maxi(_menu.ai_skill(), 0)
@@ -1027,6 +1029,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_hud.notice(HOW_TO_MOVE)
 				elif mission.on and mission.step == Mission.OVER and Net.is_host():
 					mission.again.rpc(flight.epoch + 1)
+			KEY_END:
+				mission.stop_here()
 			KEY_P:
 				Prefs.flip("plane_card")
 			KEY_M:
@@ -1090,10 +1094,10 @@ func mission_moved() -> void:
 			_show_report(false)
 			_hud.notice("31,000 feet. The city is ahead, to the west")
 		Mission.HOMEWARD when Mission.high: pass
-		Mission.OUTBOUND: _hud.notice("Airborne. The target is to the north-east")
-		Mission.BOMB_RUN: _hud.notice("Target ahead. Bombardier, take the sight")
-		Mission.HOMEWARD: _hud.notice("Bombs gone. Turn for home" if mission.bombs == 0 else "Leaving the target. Turn for home")
-		Mission.LANDING: _hud.notice("Home field ahead. Wheels down before you land")
+		Mission.OUTBOUND, Mission.BOMB_RUN, Mission.HOMEWARD, Mission.LANDING: _hud.notice(mission.news())
+		Mission.RESTOCK:
+			sight.set_open(false)
+			_hud.notice(mission.news())
 		Mission.OVER:
 			sight.set_open(false)
 			_show_report(true)
@@ -1143,7 +1147,7 @@ func _update_hud(mine: CrewMember) -> void:
 			_chart.visible = mine.station == "navigator" and mission.on
 			_was_station = mine.station
 		if _chart.visible:
-			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
+			_chart.show_state(s, mission.step in [Mission.HOMEWARD, Mission.LANDING, Mission.OVER])
 	var chart_open := _chart != null and _chart.visible
 	var covered: bool = _report_open or chart_open or sight.open or radio.open() or not Prefs.of("plane_card")
 	_hud.plane(self, null if covered else mine, get_process_delta_time())

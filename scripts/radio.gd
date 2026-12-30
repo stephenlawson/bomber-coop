@@ -105,6 +105,16 @@ func clear() -> void:
 	_mind_call = 0.0
 
 
+## Fresh for another flight, but the report covers them all.
+func next_flight() -> void:
+	var kept := [warnings, called, escort_kills, jam_seconds]
+	clear()
+	warnings = kept[0]
+	called = kept[1]
+	escort_kills = kept[2]
+	jam_seconds = kept[3]
+
+
 func pack() -> Array:
 	return [wave, due, told, calls, escort, code, jammed]
 
@@ -166,10 +176,10 @@ func radar_on() -> bool:
 	var s: FlightState = game.flight.shown
 	if not game.flak.on or not game.mission.on or game.mission.step == Mission.OVER or s.ground != FlightState.FLYING or s.altitude < Flak.LOWEST:
 		return false
-	if Land.works_distance(s) > Flak.REACH + RADAR_EARLY:
+	if Land.guns_distance(s) > Flak.REACH + RADAR_EARLY:
 		return false
-	for i in Land.BATTERIES.size():
-		if not game.flak.silenced(i):
+	for i in Land.guns.size():
+		if Vector2(s.x, s.z).distance_to(Land.guns[i]) < Flak.REACH + RADAR_EARLY + 1500.0 and not game.flak.silenced(i):
 			return true
 	return false
 

@@ -17,7 +17,7 @@ func follow(s: FlightState, engines: PackedFloat32Array) -> void:
 	var running := 0
 	for health in engines:
 		running += 1 if health > 0.0 else 0
-	volume_db = lerpf(volume_db, -13.0 - (4 - running) * 1.6, 0.03)
+	volume_db = lerpf(volume_db, -13.0 - (4 - running) * 1.6 if running > 0 else -45.0, 0.03)
 	pitch_scale = lerpf(pitch_scale, 0.86 + 0.26 * s.throttle, 0.02)
 
 

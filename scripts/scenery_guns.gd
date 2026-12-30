@@ -1,6 +1,6 @@
 class_name SceneryGuns
 extends Node3D
-## The anti-aircraft batteries round the works: four heavy guns in sandbag
+## The anti-aircraft batteries round a target: four heavy guns in sandbag
 ## pits each, and a searchlight, dark in the daytime. All follow the plane.
 
 const K := preload("res://scripts/scenery_kit.gd")
@@ -8,11 +8,16 @@ const Props := preload("res://scripts/scenery_props.gd")
 const SEEN := 4500.0
 const LIGHT := Vector2(0.0, 29.0)     # from the middle of its battery
 
+var site: Dictionary
 var _turns: Array[Node3D] = []        # battery by battery, gun by gun
 var _barrels: Array[Node3D] = []
 var _yokes: Array[Node3D] = []        # the searchlights, one per battery
 var _drums: Array[Node3D] = []
 var _sights: Array[Node3D] = []       # the director and the rangefinder of each battery
+
+
+func _init(which: Dictionary) -> void:
+	site = which
 
 
 func _ready() -> void:
@@ -31,8 +36,8 @@ func _ready() -> void:
 	var sights: Array[Mesh] = []
 	for part: String in ["gun_director_turn", "gun_director_scope", "rangefinder_turn", "rangefinder_tube"]:
 		sights.append(SceneryModels.kit(part).mesh())
-	for b in Land.BATTERIES.size():
-		var middle: Vector2 = Land.BATTERIES[b]
+	for b: int in site.guns.size():
+		var middle: Vector2 = site.guns[b]
 		sight.append(K.at(middle.x, 0, middle.y, b * 1.3))
 		for i in 2:
 			var at := middle + Vector2(-1.7 if i == 0 else 1.7, 0.0).rotated(-b * 1.3)
@@ -73,8 +78,9 @@ func _mount(at: Vector3, low: Mesh, hinge: float, high: Mesh) -> Node3D:
 
 func follow(s: FlightState, flak: Flak) -> void:
 	var turned := flak.in_reach(s)
+	var first: int = site.first_gun
 	for i in _turns.size():
-		var battery := i / Flak.PITS.size()
+		var battery := first + i / Flak.PITS.size()
 		var at := Flak.pit(battery, i % Flak.PITS.size())
 		var to := Vector3(s.x - at.x, s.altitude, s.z - at.y)
 		var up := 0.35
@@ -85,9 +91,9 @@ func follow(s: FlightState, flak: Flak) -> void:
 			up = clampf(atan2(to.y, Vector2(to.x, to.z).length()), 0.1, 1.45)
 		_barrels[i].rotation.x = up
 	for b in _yokes.size():
-		var at: Vector2 = Land.TARGET + Land.BATTERIES[b] + LIGHT
+		var at: Vector2 = site.place + site.guns[b] + LIGHT
 		var to := Vector3(s.x - at.x, s.altitude, s.z - at.y)
-		if turned and not flak.silenced(b):
+		if turned and not flak.silenced(first + b):
 			_yokes[b].rotation.y = atan2(-to.x, -to.z)
 			_drums[b].rotation.x = clampf(atan2(to.y, Vector2(to.x, to.z).length()), 0.1, 1.45)
 			for sight: Node3D in [_sights[b * 2], _sights[b * 2 + 1]]:

@@ -4,7 +4,7 @@ extends Node
 ##   ... --watch=rules    checks bad landings and starting over
 ##   ... --watch=flak --start=9985,-21290,1219,25    one run over the target
 
-const NAMES := ["take off", "outbound", "bomb run", "homeward", "landing", "over"]
+const NAMES := ["take off", "outbound", "bomb run", "homeward", "landing", "over", "restock"]
 var game: Node
 var _time := 0.0
 var _next := 0.0
@@ -45,9 +45,9 @@ func _physics_process(delta: float) -> void:
 	if m.step != _step or _time >= _next:
 		_step = m.step
 		_next = _time + Args.number("every", 60.0)
-		print("%5.0fs  %-9s %-10s x %6d z %6d  %5.0f m  %3.0f m/s  heading %3.0f  nose %4.1f  gear %.1f  ground %d  bombs %d  flat %d  fighters %d" % [
+		print("%5.0fs  %-9s %-10s x %6d z %6d  %5.0f m  %3.0f m/s  heading %3.0f  nose %4.1f  gear %.1f  ground %d  bombs %d  flat %d  fighters %d  target %s  flight %d" % [
 			_time, NAMES[m.step], game.me().station if game.me() else "", s.x, s.z, s.altitude, s.speed, rad_to_deg(s.heading), rad_to_deg(s.pitch),
-			s.gear, s.ground, m.bombs, m.destroyed(), game.combat.fighters.size()])
+			s.gear, s.ground, m.bombs, m.destroyed(), game.combat.fighters.size(), m.site().id, m.sortie])
 	if m.burst.on and m.burst.felt != _felt:
 		_felt = m.burst.felt
 		var e: PackedFloat32Array = game.combat.engines

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://wwa33aelfylo"
+path="res://.godot/imported/land_atoll_height.png-86a55a386bcd1eaed494c5764c1760cc.image"
+
+[deps]
+
+source_file="res://assets/textures/land_atoll_height.png"
+dest_files=["res://.godot/imported/land_atoll_height.png-86a55a386bcd1eaed494c5764c1760cc.image"]
+
+[params]
+

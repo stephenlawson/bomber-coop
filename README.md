@@ -6,7 +6,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 **[Download the whole trailer, with sound](https://github.com/stephenlawson/bomber-coop/raw/main/docs/video/trailer.mp4)** (40 seconds, 9 MB)
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. A second, short one drops a single atomic bomb from 31,000 feet and has to get away from the shock wave. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. There are five missions. The first one is short: take off from an island, bomb an engine works 21 miles away, and land again. Three more have two to four targets each, on a volcano island, in a mountain valley and on an atoll, and you land at base for more bombs and fuel in between. Anti-aircraft guns defend every target. The last one drops a single atomic bomb from 31,000 feet and has to get away from the shock wave. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ## Download
 
@@ -180,9 +180,41 @@ If the game stutters, set the quality to **Low**. In our test that made it about
 
 ![The settings](docs/images/settings.jpg)
 
-## The first mission
+## The missions
 
-The host picks the mission or free flight, and how hard it is, on the start screen. It takes about 18 minutes, alone or with friends.
+The host picks a mission or free flight, and how hard it is, at the top of the start screen.
+
+| Mission | Targets | Flying time |
+|---|---|---|
+| First mission | The engine works on the coast | 18 minutes |
+| Volcano island | A fighter field, and a supply harbor in the cove on the other side of the mountain | 30 minutes |
+| River valley | An oil refinery on the coast, and a railway yard between the mountains with two bridges | 35 minutes |
+| The long day | A fuel depot on an atoll, then the airfield, the harbor and the railway yard | 1 hour |
+| High mission | A city, with one atomic bomb from 31,000 feet. See [The high mission](#the-high-mission) | 8 minutes |
+
+The times are for one good load of bombs on each target. The four targets of the long day may be bombed in any order: fly to another one, and the crew's chart and sight switch to it.
+
+![The harbor below the volcano](docs/images/volcano.jpg)
+
+| ![The railway yard in the valley](docs/images/valley.jpg) | ![The fuel depot on the atoll](docs/images/atoll.jpg) |
+|---|---|
+| The railway yard in the valley | The fuel depot on the atoll |
+
+**Watch the mountains.** They reach 2,800 feet and are solid. The bombing height of 4,000 feet clears them all, but with engines out you may not.
+
+### More bombs and fuel
+
+One load is seldom enough for two targets. When the bombs are gone and a target still stands, fly home, land, and stop anywhere on the field. Stay aboard. The ground crew drives up and needs a minute:
+
+- It loads bombs and fills the tanks. **L** picks another kind of bomb.
+- It mends the engines, the skin and the tanks, and puts out every fire.
+- The wounded are treated, and new men come for the dead. The report still counts those.
+
+Then you stand at the start of the runway again. What was bombed stays bombed, and the sight is set for what still stands. The host can press **End** while the plane stands at home to finish the mission there. If the plane is lost, the mission is over.
+
+![The ground crew at work](docs/images/reload.jpg)
+
+### The first mission, step by step
 
 1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S when the line at the top left says so, at about 125 mph in a fully loaded B-29. Then raise the wheels with G. She is heavy now and climbs slowly, so let the speed build up first.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
@@ -192,7 +224,7 @@ The host picks the mission or free flight, and how hard it is, on the start scre
 
 ![Flak on the bomb run](docs/images/flak.jpg)
 
-You can also land on the belly. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
+You can also land on the belly, but then nobody can load her again and the mission ends there. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
 
 | Bombardier | What it does |
 |---|---|
@@ -201,7 +233,7 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 | A / D | Turns the plane gently, as long as the pilot leaves the wheel alone |
 | B | Bomb bay doors |
 | Left button | Drops half the bombs where the mark is |
-| L | On the ground before take-off: loads other bombs. The host can do this from anywhere |
+| L | On the ground before take-off, or while the ground crew is at work: loads other bombs. The host can do this from anywhere |
 
 **Bombs.** The host picks a kind in the menu. The B-29's loads are those of the real one, for both bomb bays together. There is no figure for 250 lb bombs, so it takes as many as of the 500 lb ones.
 
@@ -354,7 +386,7 @@ The planes fly on real forces: lift, drag, what the engines pull, and what the p
 
 ![The engineer's fire lamps and red button](docs/images/engine_fire.jpg)
 
-Damage adds up over the whole mission, and nothing on the wings or tail gets repaired in the air.
+Damage adds up over the whole flight, and nothing on the wings or tail gets repaired in the air. Only the ground crew at home can do that.
 
 | Hit | What it does |
 |---|---|
@@ -366,7 +398,7 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 - **The outline at the bottom left** shows engines, wings, tail and fuel to everyone.
 - **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
 - **An engine on fire** loses health until it stops, and then the wing behind it burns. Nobody can mend it meanwhile. X at the flight engineer's seat (the top gunner's in the B-17) puts it out. There are only three engine extinguishers for the whole flight. Without one, the fire goes out by itself after up to two minutes.
-- **Fuel:** a whole mission uses a little more than half, much more at full throttle. When one tank is dry, all engines drink from the other. When both are dry, they stop.
+- **Fuel:** a flight to the engine works and back uses a little more than half, much more at full throttle. When one tank is dry, all engines drink from the other. When both are dry, they stop.
 - **How hard it is:** missions flown by a trained AI crew alone, with "succeeded" meaning the works badly damaged and the plane home:
 
 | Level | B-29 succeeded | B-29 came home | B-17 succeeded |

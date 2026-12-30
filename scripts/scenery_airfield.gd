@@ -332,12 +332,6 @@ func _add_poles() -> void:
 # --- people -----------------------------------------------------------------
 
 func _add_people() -> void:
-	var poses := [
-		{"hip_l": 0.05, "hip_r": -0.05, "shoulder_l": 0.05, "shoulder_r": 0.05, "elbow_l": 0.1, "elbow_r": 0.15},
-		{"hip_l": 0.0, "hip_r": 0.12, "shoulder_l": 0.55, "shoulder_r": 0.5, "elbow_l": 1.5, "elbow_r": 1.45, "trunk": 0.06},
-		{"hip_l": 0.45, "hip_r": -0.35, "knee_r": -0.35, "shoulder_l": -0.35, "shoulder_r": 0.4, "elbow_l": 0.2, "elbow_r": 0.45, "trunk": -0.05},
-		{"hip_l": 0.1, "hip_r": -0.1, "shoulder_l": 2.3, "shoulder_r": 1.9, "elbow_l": 0.6, "elbow_r": 0.8, "trunk": -0.08},
-	]
 	var where: Array = [[], [], [], []]
 	for i in 9:
 		var z := -1000.0 + i * 250.0
@@ -354,6 +348,19 @@ func _add_people() -> void:
 			where[0].append(K.at(241.2, 0, z + flip * 12.2, 3.6))
 	for spot: Array in [[0, 311, -113, 1.6], [1, 312, -115, -0.6], [2, 330, -130, 0.4], [0, 300, -119.0, PI * 0.5, 8.83], [2, 372, 74, 1.0], [2, 440, 60, -1.0], [1, 500, -100, 1.6], [0, 501, -101.5, 0.2], [2, 480, -120, 1.7], [0, 383, 551, 0.0], [1, 385, 552, 3.0]]:
 		where[spot[0]].append(K.at(spot[1], spot[4] if spot.size() > 4 else 0.0, spot[2], spot[3]))
+	add_people(self, where)
+
+
+const POSES := [
+	{"hip_l": 0.05, "hip_r": -0.05, "shoulder_l": 0.05, "shoulder_r": 0.05, "elbow_l": 0.1, "elbow_r": 0.15},
+	{"hip_l": 0.0, "hip_r": 0.12, "shoulder_l": 0.55, "shoulder_r": 0.5, "elbow_l": 1.5, "elbow_r": 1.45, "trunk": 0.06},
+	{"hip_l": 0.45, "hip_r": -0.35, "knee_r": -0.35, "shoulder_l": -0.35, "shoulder_r": 0.4, "elbow_l": 0.2, "elbow_r": 0.45, "trunk": -0.05},
+	{"hip_l": 0.1, "hip_r": -0.1, "shoulder_l": 2.3, "shoulder_r": 1.9, "elbow_l": 0.6, "elbow_r": 0.8, "trunk": -0.08},
+]
+
+
+## Men on the ground. where: for each of POSES a list of places.
+func add_people(parent: Node3D, where: Array) -> void:
 	var body: Node3D = Models.make("airman")
 	var head: Node3D = Models.make("airman_head")
 	add_child(body)
@@ -363,13 +370,13 @@ func _add_people() -> void:
 	cap.paint = K.look(0.105, 0.095, 0.055, K.CANVAS)
 	cap.lathe(PackedVector2Array([Vector2(0.104, 0.145), Vector2(0.108, 0.185), Vector2(0.092, 0.250), Vector2(0.055, 0.282), Vector2(0.0, 0.290)]), 14, Transform3D(Basis.from_scale(Vector3(0.95, 1, 1.16)), Vector3(0, 0.0, -0.012)))
 	cap.box(Vector3(0, 0.158, -0.155), Vector3(0.15, 0.010, 0.095), Basis(Vector3.RIGHT, 0.25))
-	for i in poses.size():
+	for i in POSES.size():
 		for bone in bones.get_bone_count():
 			bones.reset_bone_pose(bone)
-		for key: String in poses[i]:
-			var turn := Basis(Vector3.RIGHT, poses[i][key])
+		for key: String in POSES[i]:
+			var turn := Basis(Vector3.RIGHT, POSES[i][key])
 			if key.begins_with("shoulder"):
-				turn = turn * Basis(Vector3.BACK, CrewAvatar.ARM_DROP * (1.0 if key.ends_with("l") else -1.0) * (1.0 if poses[i][key] < 1.6 else 0.45))
+				turn = turn * Basis(Vector3.BACK, CrewAvatar.ARM_DROP * (1.0 if key.ends_with("l") else -1.0) * (1.0 if POSES[i][key] < 1.6 else 0.45))
 			bones.set_bone_pose_rotation(bones.find_bone(key), turn.get_rotation_quaternion())
 		var places: Array[Transform3D] = []
 		places.assign(where[i])
@@ -388,7 +395,7 @@ func _add_people() -> void:
 			if part[1] is StandardMaterial3D:
 				part[1] = part[1].duplicate()
 				part[1].disable_fog = true
-			Scenery.crowd(self, part[0], part[1], places, 450.0, 600.0)
+			Scenery.crowd(parent, part[0], part[1], places, 450.0, 600.0)
 	body.queue_free()
 	head.queue_free()
 

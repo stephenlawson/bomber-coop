@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cg8v0v7ag373p"
+path="res://.godot/imported/land_atoll.png-4f8392ed97a86b306c2fff76181e3b90.image"
+
+[deps]
+
+source_file="res://assets/textures/land_atoll.png"
+dest_files=["res://.godot/imported/land_atoll.png-4f8392ed97a86b306c2fff76181e3b90.image"]
+
+[params]
+

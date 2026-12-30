@@ -9,8 +9,13 @@ extends RefCounted
 const RUNWAY_LONG := 2600.0          # runs north to south
 const RUNWAY_WIDE := 64.0
 const TARGET := Vector2(14000.0, -29900.0)
-## What this mission is after: the works, or the city of the high mission.
+## What this mission is after now: one of its sites, or the city of the high mission.
 static var target := TARGET
+## The places of this mission that can be bombed, in order, as in sites.gd.
+static var sites: Array[Dictionary] = []
+## All their buildings and batteries, where they are in the world.
+static var standing: Array[Array] = []
+static var guns: Array[Vector2] = []
 ## Small islands on the way, which the crew can steer by: x, z, size.
 const ISLES := [Vector3(5200.0, -13500.0, 900.0), Vector3(10400.0, -18300.0, 520.0), Vector3(-3900.0, -20500.0, 1400.0)]
 
@@ -33,6 +38,9 @@ static func coast(x: float) -> float:
 static func is_land(x: float, z: float) -> bool:
 	if z < -100000.0 and City.covers(x, z):
 		return City.is_land(x, z)
+	var hills := Relief.at(x, z)
+	if hills != "":
+		return Relief.inland(hills, x, z) > 0.0 or on_pavement(x, z)
 	if BASIN.has_point(Vector2(x, z) - TARGET):
 		return on_pavement(x, z)
 	if z < coast(x):
@@ -62,12 +70,52 @@ static func on_pavement(x: float, z: float) -> bool:
 
 
 static var _strips: Array = []
+static var _bases: Array = []
 
 
-## Everything paved: middle x and z, half the width, half the length, kind.
+## Builds the map for a mission with these targets.
+static func lay_out(which: Array) -> void:
+	sites.clear()
+	standing.clear()
+	guns.clear()
+	_strips = []
+	_bases = []
+	for title: String in which:
+		var site := Sites.of(title)
+		site.id = title
+		site.first = standing.size()        # where its buildings start in the list of all
+		site.first_gun = guns.size()
+		sites.append(site)
+		for w: Array in site.works:
+			standing.append([site.place.x + w[0], site.place.y + w[1], w[2], w[3], w[4], w[5]])
+		for at: Vector2 in site.guns:
+			guns.append(site.place + at)
+
+
+## Everything paved: middle x and z, half the width, half the length, kind. At
+## home, and at this mission's targets.
 static func strips() -> Array:
-	if not _strips.is_empty():
-		return _strips
+	if _strips.is_empty():
+		_strips = _home_strips()
+		_bases = [[Vector4(330, 0, 420, 1400), 0, 0, _strips.size()]]
+		for site in sites:
+			var from := _strips.size()
+			for s: Array in site.strips:
+				_strips.append([site.place.x + s[0], site.place.y + s[1], s[2], s[3], s[4]])
+			_bases.append([Vector4(site.place.x + site.middle.x, site.place.y + site.middle.y, site.base.x, site.base.y), site.look, from, _strips.size()])
+			if site.has("line"):            # a railway that goes on beyond it
+				_bases.append([site.line + Vector4(site.place.x, site.place.y, 0.0, 0.0), 4, from, from + site.line_strips])
+	return _strips
+
+
+## The airfields and targets: middle x and z, half the size, how the ground
+## looks, its first strip and the one after its last.
+static func bases() -> Array:
+	strips()
+	return _bases
+
+
+static func _home_strips() -> Array:
 	var out := [[0.0, 0.0, RUNWAY_WIDE * 0.5, RUNWAY_LONG * 0.5, ASPHALT], [170.0, 0.0, 11.0, 1300.0, CORAL]]
 	for z: float in [-1270.0, -420.0, 420.0, 1270.0]:
 		out.append([95.0, z, 75.0, 13.0, CORAL])
@@ -76,8 +124,13 @@ static func strips() -> Array:
 	out.append([330.0, 0.0, 5.0, 1150.0, ROAD])
 	out.append([420.0, -125.0, 90.0, 70.0, CONCRETE])
 	out.append([640.0, 40.0, 310.0, 5.0, ROAD])
-	# The factory.
-	var t := TARGET
+	return out
+
+
+## The same for the engine works, measured from TARGET.
+static func works_strips() -> Array:
+	var out := []
+	var t := Vector2.ZERO
 	out.append([t.x, t.y, 330.0, 250.0, CONCRETE])
 	out.append([t.x, t.y + 330.0, 420.0, 90.0, CONCRETE])                # the quay
 	for x: float in [-330.0, -110.0, 110.0, 330.0]:
@@ -88,7 +141,6 @@ static func strips() -> Array:
 		out.append([t.x - 420.0 + i * 9.0, t.y - 300.0, 2.4, 1300.0, RAIL])
 	for i in 3:
 		out.append([t.x - 280.0 + i * 280.0, t.y + 610.0, 16.0, 200.0, CONCRETE])   # piers
-	_strips = out
 	return out
 
 
@@ -112,7 +164,7 @@ const BATTERIES := [Vector2(-760.0, -560.0), Vector2(720.0, -640.0), Vector2(-90
 ## Buildings at home that stop a bullet. The hangars: middle x and z, how far turned.
 const HANGARS := [[536.0, -162.0, PI * 0.5], [536.0, -92.0, PI * 0.5], [392.0, -222.0, PI]]
 const TOWER := [299.0, -122.0, 5.0, 5.0, 10.0]                        # middle x and z, width, length, height
-const TALLEST := 24.0
+const TALLEST := 36.0
 
 enum {EARTH = 10, SAND, BUILDING}
 const BEACH := 32.0
@@ -124,15 +176,27 @@ const BEACH := 32.0
 static func first_hit(a: Vector3, b: Vector3, built := true) -> Dictionary:
 	var out := {}
 	var least := INF
-	if b.y <= 0.0 and a.y > b.y:
+	if Relief.at(b.x, b.z) != "" and hill(b.x, b.z) > maxf(b.y, 0.5) and hill(a.x, a.z) < a.y:
+		var before := a                      # into a hillside
+		var after := b
+		for i in 8:
+			var between := (before + after) * 0.5
+			if hill(between.x, between.z) > between.y:
+				after = between
+			else:
+				before = between
+		out = {"at": before, "out": Vector3(hill(before.x - 9.0, before.z) - hill(before.x + 9.0, before.z), 18.0, hill(before.x, before.z - 9.0) - hill(before.x, before.z + 9.0)).normalized()}
+		least = a.distance_to(before)
+	elif b.y <= 0.0 and a.y > b.y:
 		var at := a.lerp(b, clampf(a.y / (a.y - b.y), 0.0, 1.0))
 		at.y = 0.0
 		out = {"at": at, "out": Vector3.UP}
 		least = a.distance_to(at)
-	var by_target := Vector2(a.x, a.z).distance_to(TARGET) < 1600.0
+	var place := nearest(a.x, a.z)
+	var by_target: bool = not place.is_empty() and Vector2(a.x, a.z).distance_to(place.place) < 1700.0
 	if built and (by_target or Vector2(a.x, a.z).length() < 1600.0):
-		for w: Array in (WORKS if by_target else [TOWER]):
-			var box := AABB(Vector3(TARGET.x + w[0] - w[2] * 0.5, 0.0, TARGET.y + w[1] - w[4] * 0.5), Vector3(w[2], w[3], w[4])) if by_target \
+		for w: Array in (standing.slice(place.first, place.first + place.works.size()) if by_target else [TOWER]):
+			var box := AABB(Vector3(w[0] - w[2] * 0.5, 0.0, w[1] - w[4] * 0.5), Vector3(w[2], w[3], w[4])) if by_target \
 				else AABB(Vector3(w[0] - w[2] * 0.5, 0.0, w[1] - w[3] * 0.5), Vector3(w[2], w[4], w[3]))
 			if box.has_point(a):
 				continue
@@ -205,14 +269,30 @@ static func target_distance(s: FlightState) -> float:
 	return sqrt((s.x - target.x) ** 2 + (s.z - target.y) ** 2)
 
 
-## To the engine works with its guns, whatever the target is.
-static func works_distance(s: FlightState) -> float:
-	return sqrt((s.x - TARGET.x) ** 2 + (s.z - TARGET.y) ** 2)
+## The target of this mission nearest to here, or {} without any.
+static func nearest(x: float, z: float) -> Dictionary:
+	var out := {}
+	var least := INF
+	for site in sites:
+		var far := Vector2(x, z).distance_squared_to(site.place)
+		if far < least:
+			least = far
+			out = site
+	return out
 
 
-## Hills there are only around the city. Everything else is level.
+## To the nearest place with guns, whatever the target is now.
+static func guns_distance(s: FlightState) -> float:
+	var site := nearest(s.x, s.z)
+	return INF if site.is_empty() else sqrt((s.x - site.place.x) ** 2 + (s.z - site.place.y) ** 2)
+
+
+## Meters above the sea. Level, except in the lands with hills and around the city.
 static func hill(x: float, z: float) -> float:
-	return City.height(x, z) if z < -100000.0 and City.covers(x, z) else 0.0
+	if z < -100000.0:
+		return City.height(x, z) if City.covers(x, z) else 0.0
+	var which := Relief.at(x, z)
+	return Relief.height(which, x, z) if which != "" else 0.0
 
 
 ## Compass heading from the plane to a place, in radians.

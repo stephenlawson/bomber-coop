@@ -1,12 +1,13 @@
 class_name Scenery
 extends Node3D
-## Everything that stands on the ground: the home airfield and the target.
+## Everything that stands on the ground: the home airfield and the targets.
 
 const SEEN := 25000.0          # meters from which a site is drawn
 
 var _outside: OutsideWorld
 var _home: SceneryAirfield
-var _works: SceneryWorks
+var _sites: Dictionary = {}          # name -> ScenerySite
+var _service: SceneryService
 
 static var _prop: ShaderMaterial
 static var _leaves: ShaderMaterial
@@ -24,55 +25,90 @@ static func add_to(outside: OutsideWorld) -> Scenery:
 	var began := Time.get_ticks_msec()
 	out._home = SceneryAirfield.new()
 	outside.pin(out._home, 0.0, 0.0)
-	var between := Time.get_ticks_msec()
-	out._works = SceneryWorks.new()
-	outside.pin(out._works, Land.TARGET.x, Land.TARGET.y)
-	print_verbose("Scenery: airfield %d ms, works %d ms" % [between - began, Time.get_ticks_msec() - between])
+	print_verbose("Scenery: airfield %d ms" % [Time.get_ticks_msec() - began])
 	return out
 
 
-## How badly each building of Land.WORKS is hit, 0 to 1.
+## Builds the targets of this mission and takes down those of the last one.
+func show_sites() -> void:
+	if _home == null:
+		return
+	if _service:
+		_service.queue_free()
+		_service = null
+	for title: String in _sites.keys():
+		if not Land.sites.any(func(s: Dictionary) -> bool: return s.id == title):
+			_sites[title].queue_free()
+			_sites.erase(title)
+	for site in Land.sites:
+		if not _sites.has(site.id):
+			var began := Time.get_ticks_msec()
+			_sites[site.id] = SceneryWorks.new(site) if site.id == "works" else ScenerySite.new(site)
+			_outside.pin(_sites[site.id], site.place.x, site.place.y)
+			print_verbose("Scenery: %s %d ms" % [site.id, Time.get_ticks_msec() - began])
+
+
+## The ground crew at the plane. done: how far they are, 0 to 1, or below 0 when they
+## are not needed.
+func serve(s: FlightState, done: float) -> void:
+	if _home == null or done < 0.0 and _service == null:
+		return
+	if done < 0.0:
+		_service.queue_free()
+		_service = null
+		return
+	if _service == null:
+		_service = SceneryService.new()
+		_service.home = _home
+		_outside.pin(_service, s.x, s.z)
+		_service.rotation.y = -s.heading
+	_service.show_work(done)
+
+
+## How badly each building of Land.standing is hit, 0 to 1.
 func show_damage(harm: PackedFloat32Array) -> void:
-	if _works:
-		_works.show_damage(harm)
+	for site: ScenerySite in _sites.values():
+		site.show_damage(harm)
 
 
 ## The anti-aircraft guns follow the plane.
 func aim_guns(s: FlightState, flak: Flak) -> void:
-	if _works and _works.visible:
-		_works.guns.follow(s, flak)
+	for site: ScenerySite in _sites.values():
+		if site.visible:
+			site.guns.follow(s, flak)
 
 
 ## A bomb going off at a place in the world.
 func explode(x: float, z: float, size := 1.0) -> void:
-	if _works == null:
+	if _home == null:
 		return
-	_outside.pin(Plume.blast(size) if Land.is_land(x, z) else Plume.splash(size), x, z)
+	_outside.pin(Plume.blast(size) if Land.is_land(x, z) else Plume.splash(size), x, z, Land.hill(x, z))
 
 
 ## Napalm that burns for a while.
 func burn(x: float, z: float) -> void:
-	if _works == null or not Land.is_land(x, z):
+	if _home == null or not Land.is_land(x, z):
 		return
-	var up := 0.5
-	for w: Array in Land.WORKS:            # on the roof it fell on
-		if absf(x - Land.TARGET.x - w[0]) < w[2] * 0.5 and absf(z - Land.TARGET.y - w[1]) < w[4] * 0.5:
+	var up := 0.5 + Land.hill(x, z)
+	for w: Array in Land.standing:         # on the roof it fell on
+		if absf(x - w[0]) < w[2] * 0.5 and absf(z - w[1]) < w[4] * 0.5:
 			up = maxf(up, w[3] * 0.85)
 	_outside.pin(Plume.flames(randf_range(0.7, 1.3)), x, z, up)
 
 
 func show_near(s: FlightState) -> void:
-	if _works == null:
+	if _home == null:
 		return
 	_home.visible = Land.home_distance(s) < SEEN
-	_works.visible = Land.works_distance(s) < SEEN
+	for site: ScenerySite in _sites.values():
+		site.visible = Vector2(s.x, s.z).distance_to(site.site.place) < SEEN
 	Plume.set_order(get_tree(), -25 if s.altitude > OutsideWorld.CLOUD_BOTTOM else 0)
 	var reach := _outside._sun.directional_shadow_max_distance
 	shadow().set_shader_parameter("reach", reach)
 	spot().set_shader_parameter("reach", reach)
 
 
-# --- shared by both sites ---------------------------------------------------
+# --- shared by all sites ---------------------------------------------------
 
 static func prop() -> ShaderMaterial:
 	if _prop == null:

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d326gwu5kvajg"
+path="res://.godot/imported/land_valley.png-d7d2c9d71702e48774fc363dc8ca72fa.image"
+
+[deps]
+
+source_file="res://assets/textures/land_valley.png"
+dest_files=["res://.godot/imported/land_valley.png-d7d2c9d71702e48774fc363dc8ca72fa.image"]
+
+[params]
+

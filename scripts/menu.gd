@@ -57,8 +57,8 @@ func _ready() -> void:
 	_name.text = Args.text("name", Prefs.of("player"))
 	_name.max_length = 16
 	box.add_child(_name)
-	_kind.add_item("First mission: bomb the engine works")
-	_kind.add_item("High mission: one atomic bomb, 31,000 feet")
+	for made: Dictionary in Plans.LIST:
+		_kind.add_item(made.menu)
 	_kind.add_item("Free flight")
 	_kind.item_selected.connect(func(_which: int) -> void: high_picked.emit(wants_high()))
 	_kind.custom_minimum_size.y = 42
@@ -173,12 +173,17 @@ func difficulty() -> int:
 
 
 func wants_mission() -> bool:
-	return _kind.selected < 2
+	return _kind.selected < Plans.LIST.size()
+
+
+## Which one of Plans.LIST, or -1 for free flight.
+func plan() -> int:
+	return _kind.selected if wants_mission() else -1
 
 
 ## The B-29 with an atomic bomb. No other plane could carry one.
 func wants_high() -> bool:
-	return _kind.selected == 1
+	return wants_mission() and Plans.is_high(_kind.selected)
 
 
 func _player() -> String:

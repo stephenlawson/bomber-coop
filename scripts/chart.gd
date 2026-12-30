@@ -6,7 +6,15 @@ extends Control
 ##
 ## On the map everything is in meters like in land.gd: x is east, z is south.
 
-const SHEET := [-37600.0, 7800.0, 5600.0, 33000.0]      # top, bottom, x in the middle, and at least this much from west to east
+## For each mission of plans.gd: top, bottom, x in the middle, at least this much from
+## west to east, and where the compass rose and the title go.
+const SHEETS := {
+	"works": [-37600.0, 7800.0, 5600.0, 33000.0, Vector2(-13700, -11200), Vector2(25300, -1500)],
+	"volcano": [-26500.0, 7500.0, -11500.0, 46000.0, Vector2(8000, -22300), Vector2(-28400, -1500)],
+	"valley": [-45500.0, 6500.0, -5500.0, 40000.0, Vector2(-27000, 300), Vector2(22000, -1200)],
+	"long": [-44500.0, 7000.0, 0.0, 69000.0, Vector2(-27000, -1500), Vector2(25000, -1200)],
+}
+const LANDS := {"volcano": ["MT. TARU  2,770", Vector2(-24600, -21900)], "atoll": ["WAKENE ATOLL", Vector2(23000, -13400)], "valley": ["OKU  RIVER", Vector2(-15800, -34200)]}
 const HIGH_SHEET := [-222000.0, -177500.0, 13500.0, 70000.0]     # for the city
 const TRAIL_STEP := 500.0
 const MILE := 1609.344
@@ -32,6 +40,7 @@ const MARK := Color(0.07, 0.16, 0.50)      # blue pencil, for the plane
 
 static var _curves := {}             # height and depth lines, worked out once
 
+static var _lands := {}
 static var _paper: ImageTexture      # the bay as it is printed
 
 var _north := 0.0
@@ -40,7 +49,11 @@ var _middle := 0.0
 var _narrowest := 1.0
 var _lat := HOME_LAT
 var _lon := HOME_LON
-var _high := false                   # which of the two charts is on the table
+var _high := false                   # which chart is on the table
+var _key := "works"
+var _marked := ""                    # the mission and the targets that were done when it was drawn
+var _rose_at := Vector2.ZERO
+var _title_at := Vector2.ZERO
 var _view := SubViewport.new()
 var _table := ColorRect.new()
 var _under := Control.new()
@@ -111,7 +124,12 @@ void fragment() {
 ## Lays out the chart for the mission.
 func _pick_sheet() -> void:
 	_high = Mission.high
-	var sheet: Array = HIGH_SHEET if _high else SHEET
+	_key = Plans.LIST[Mission.plan].key
+	_marked = _marks()
+	var sheet: Array = HIGH_SHEET if _high else SHEETS[_key]
+	if not _high:
+		_rose_at = sheet[4]
+		_title_at = sheet[5]
 	_north = sheet[0]
 	_south = sheet[1]
 	_middle = sheet[2]
@@ -120,13 +138,20 @@ func _pick_sheet() -> void:
 	_lon = HIGH_LON if _high else HOME_LON
 
 
+static func _marks() -> String:
+	var out := str(Mission.plan)
+	for i in Land.sites.size():
+		out += "x" if Land.sites[i].get("done", false) else "-"
+	return out
+
+
 ## Call every frame with where the plane is. Homeward turns the log around.
 func show_state(s: FlightState, homeward: bool) -> void:
 	var here := Vector2(s.x, s.z)
 	if _trail.is_empty() or _trail[-1].distance_to(here) >= TRAIL_STEP:
 		_trail.append(here)
 		_dots.queue_redraw()
-	if _high != Mission.high:
+	if _high != Mission.high or _marked != _marks():
 		_pick_sheet()
 		_layout()
 	if is_inside_tree() and _pixels() != _drawn_for:
@@ -147,7 +172,7 @@ func show_state(s: FlightState, homeward: bool) -> void:
 	var notes := PackedStringArray([
 		_angle(_lat - s.z / NAUTICAL, "N"), _angle(_lon + s.x / LON_MINUTE, "E"),
 		_degrees(s.heading), "%d mph" % roundi(over_ground * MPH), _feet(s.altitude),
-		"TO HOME FIELD" if homeward else "TO THE TARGET",
+		"TO HOME FIELD" if homeward else ("TO THE TARGET" if _high or Land.sites.size() < 2 else "TO THE " + str(Mission.place().name).to_upper()),
 		_degrees(steer),
 		"on course" if absi(off) <= 2 else "%d° %s" % [absi(off), "right" if off > 0 else "left"],
 		"%.1f miles" % (away / MILE),
@@ -228,6 +253,11 @@ static func _inland(p: Vector2) -> float:
 	for i in Land.ISLES.size():
 		q = p - Vector2(Land.ISLES[i].x, Land.ISLES[i].y)
 		d = maxf(d, Land.isle_edge(i, q.angle()) - q.length())
+	var on := Relief.at(p.x, p.y)
+	if on == "volcano" or on == "atoll":
+		var there := Relief.inland(on, p.x, p.y)
+		if there > -240.0:
+			d = maxf(d, there)
 	return d
 
 
@@ -238,6 +268,8 @@ static func _depth(p: Vector2, bumps: FastNoiseLite) -> float:
 
 ## Hills, but flat around the runway and the works.
 static func _height(p: Vector2, bumps: FastNoiseLite) -> float:
+	if Relief.at(p.x, p.y) != "":
+		return 0.0                   # these have pictures of their own
 	var level := smoothstep(1500.0, 3400.0, p.distance_to(Vector2(200, 0))) * smoothstep(900.0, 3000.0, p.distance_to(Land.TARGET))
 	return _inland(p) * 0.16 * level * (1.0 + 1.7 * bumps.get_noise_2d(p.x + 900.0, p.y))
 
@@ -287,7 +319,7 @@ static func _work_out() -> void:
 	var deep := func(p: Vector2) -> float: return _depth(p, bumps)
 	var high := func(p: Vector2) -> float: return _height(p, bumps)
 	_curves["deep"] = _level_lines(Rect2(-40000, -32000, 92000, 48000), 1000.0, [50.0, 100.0], deep)
-	_curves["coast"] = _level_lines(Rect2(-40000, -38000, 92000, 9000), 400.0, [100.0, 200.0, 300.0, 500.0, 700.0], high)
+	_curves["coast"] = _level_lines(Rect2(-40000, -46000, 92000, 17000), 400.0, [100.0, 200.0, 300.0, 500.0, 700.0], high)
 	_curves["home"] = _level_lines(Rect2(-5000, -5600, 11400, 11200), 200.0, [60.0, 120.0, 200.0, 280.0], high)
 	_curves["isle"] = _level_lines(Rect2(-5800, -22400, 3900, 3900), 150.0, [60.0, 120.0, 180.0], high)
 
@@ -323,6 +355,8 @@ func _on_map(line: PackedVector2Array) -> PackedVector2Array:
 func _fill(which: int, out: float, color: Color) -> void:
 	var line := _shore(which, out)
 	if which < 0:
+		if _north > -27000.0:
+			return                       # the mainland is beyond the edge
 		line.append(Vector2(line[-1].x, _north - 2000.0))
 		line.append(Vector2(line[0].x, _north - 2000.0))
 	_map.draw_colored_polygon(_on_map(line), color)
@@ -432,6 +466,13 @@ func _draw_map() -> void:
 	for which in range(-1, 4):
 		_fill(which, 0.0, Color(0.86, 0.77, 0.56))
 		_fill(which, 0.0, Color(0.80, 0.70, 0.46, 0.35))
+	_map.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for which: String in Relief.PLACES:
+		var middle: Vector2 = Relief.PLACES[which]
+		var half := Vector2.ONE * Relief.SIZE * 0.5
+		if not _lands.has(which):         # kept, or it would be gone before it is drawn
+			_lands[which] = load("res://assets/textures/land_%s_chart.png" % which)
+		_map.draw_texture_rect(_lands[which], Rect2(_spot(middle - half) - _neat.position, half * 2.0 * _scale), false)
 	for key: String in ["coast", "home", "isle"]:
 		for lines: PackedVector2Array in _curves[key]:
 			_map.draw_multiline(_on_map(lines), Color(BROWN, 0.55), 0.8 * u)
@@ -452,10 +493,14 @@ func _draw_map() -> void:
 
 
 func _rose() -> Vector2:
+	if _rose_at != Vector2.ZERO:
+		return _spot(_rose_at) - _neat.position
 	return Vector2(maxf(_neat.size.x * 0.045 + _tall * 0.105, _spot(Vector2(-15800, 0)).x - _neat.position.x), _spot(Vector2(0, -12200)).y - _neat.position.y)
 
 
 func _legend() -> Vector2:
+	if _title_at != Vector2.ZERO:
+		return _spot(_title_at) - _neat.position
 	return Vector2(minf(_neat.size.x - _tall * 0.165, _spot(Vector2(25500, 0)).x - _neat.position.x), _spot(Vector2(0, -7600)).y - _neat.position.y)
 
 
@@ -521,8 +566,10 @@ func _draw_soundings(u: float) -> void:
 			var out := -_inland(p)
 			if out < 330.0 or keep < (0.55 if out > 6000.0 else 0.2):
 				continue
-			var line := Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, Land.TARGET)
-			if p.distance_to(line) < 1050.0 or on.distance_to(rose) < 0.118 * _tall or legend.has_point(on):
+			var near := INF              # to the pencil lines
+			for site in Land.sites:
+				near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, site.place)))
+			if near < 1050.0 or on.distance_to(rose) < 0.118 * _tall or legend.has_point(on):
 				continue
 			if _near_name(p):
 				continue
@@ -535,6 +582,9 @@ func _near_name(p: Vector2) -> bool:
 	for i in Land.ISLES.size():
 		if absf(p.x - NAMES_AT[i].x) < 2300.0 and absf(p.y - NAMES_AT[i].y) < 700.0:
 			return true
+	for which: String in LANDS:
+		if absf(p.x - LANDS[which][1].x) < 4600.0 and absf(p.y - LANDS[which][1].y) < 900.0:
+			return true
 	return absf(p.y + 24800.0) < 900.0 and absf(p.x + 11500.0) < 7200.0
 
 
@@ -545,8 +595,13 @@ func _draw_places(u: float) -> void:
 		Report.centered(_map, upright, _spot(NAMES_AT[i]) - _neat.position, ISLE_NAMES[i], 11.5 * u, INK)
 	var bight := _spot(Vector2(-11500, -24800)) - _neat.position
 	bight.x = maxf(bight.x, 150 * u)
-	_spread(italic, bight, "ENGINE  WORKS  BIGHT", 17 * u, 4.0 * u, Color(BLUE, 0.95))
-	_spread(upright, _spot(Vector2(-8500, -34600)) - _neat.position, "MAINLAND", 21 * u, 13.0 * u, Color(INK, 0.85))
+	if _key == "works":
+		_spread(italic, bight, "ENGINE  WORKS  BIGHT", 17 * u, 4.0 * u, Color(BLUE, 0.95))
+	for which: String in LANDS:
+		var name_at := _spot(LANDS[which][1]) - _neat.position
+		if Rect2(Vector2.ZERO, _map.size).grow(-60 * u).has_point(name_at):
+			Report.centered(_map, upright if which == "volcano" else italic, name_at, LANDS[which][0], 12.5 * u, INK if which != "valley" else BLUE)
+	_spread(upright, _spot(Vector2(-8500, -34600) if _key == "works" else Vector2(9500, -37500)) - _neat.position, "MAINLAND", 21 * u, 13.0 * u, Color(INK, 0.85))
 	_spread(upright, _spot(Vector2(600, 3450)) - _neat.position, "HOME ISLAND", 12.5 * u, 2.0 * u, INK)
 	# The airfield to scale, with the ring pilots look for.
 	var field := _spot(Vector2.ZERO) - _neat.position
@@ -555,9 +610,9 @@ func _draw_places(u: float) -> void:
 	_map.draw_line(field - Vector2(0, half_long), field + Vector2(0, half_long), INK, 3.4 * u)
 	_map.draw_line(field - Vector2(0, half_long - u), field + Vector2(0, half_long - u), Color(0.93, 0.89, 0.78), 1.4 * u)
 	_map.draw_line(field + Vector2(170 * _scale + 1.5 * u, -half_long), field + Vector2(170 * _scale + 1.5 * u, half_long), Color(INK, 0.8), 0.9 * u)
-	# The works, its railway and piers.
+	# The targets, their railways and piers.
 	for s: Array in Land.strips():
-		if absf(s[0] - Land.TARGET.x) > 1500.0 or absf(s[1] - Land.TARGET.y) > 2000.0:
+		if Vector2(s[0], s[1]).length() < 4000.0:
 			continue
 		var at := _spot(Vector2(s[0], s[1])) - _neat.position
 		var half := Vector2(s[2], s[3]) * _scale
@@ -613,7 +668,7 @@ func _draw_title(at: Vector2, u: float) -> void:
 	var italic := Report.face(Report.PRINTED, 400, true)
 	Report.centered(_map, plain, at + Vector2(0, -78) * u, "ARMY AIR FORCES", 11 * u, INK)
 	Report.centered(_map, bold, at + Vector2(0, -56) * u, "SPECIAL TARGET CHART", 20 * u, INK)
-	Report.centered(_map, plain, at + Vector2(0, -34) * u, "HOME ISLAND TO THE ENGINE WORKS" if not _high else "THE CITY ON THE DELTA", 11.5 * u, INK)
+	Report.centered(_map, plain, at + Vector2(0, -34) * u, {"works": "HOME ISLAND TO THE ENGINE WORKS", "volcano": "HOME ISLAND TO MOUNT TARU", "valley": "HOME ISLAND TO THE OKU VALLEY", "long": "HOME ISLAND AND ALL AROUND IT", "high": "THE CITY ON THE DELTA"}[_key], 11.5 * u, INK)
 	_map.draw_line(at + Vector2(-46, -21) * u, at + Vector2(46, -21) * u, INK, 0.9 * u)
 	Report.centered(_map, italic, at + Vector2(0, -9) * u, "Soundings in fathoms" if not _high else "From photographs taken at 30,000 feet", 11 * u, INK)
 	Report.centered(_map, italic, at + Vector2(0, 5) * u, "Heights in feet  -  All bearings are true", 11 * u, INK)
@@ -716,32 +771,51 @@ func _draw_course() -> void:
 		return
 	var u := _tall / 900.0
 	var home := _spot(Vector2.ZERO)
-	var target := _spot(Land.TARGET)
-	var way := home.direction_to(target)
-	var side := way.orthogonal()
 	var font := Report.hand()
-	# A ruled line, gone over twice.
-	_pencil.draw_line(home, target - way * 13 * u, Color(LEAD, 0.85), 1.9 * u)
-	_pencil.draw_line(home + side * 0.5 * u, target - way * 14 * u - side * 0.6 * u, Color(LEAD, 0.5), 1.1 * u)
-	var far := Land.TARGET.length()
-	for i in range(5, int(far / MILE), 5):
-		var at := home + way * i * MILE * _scale
-		_pencil.draw_line(at - side * 5 * u, at + side * 5 * u, LEAD, 1.5 * u)
-		Report.centered(_pencil, font, at - side * 15 * u, str(i), 13 * u, LEAD)
-	var out := fposmod(atan2(Land.TARGET.x, -Land.TARGET.y), TAU)
-	_pencil.draw_set_transform(home + (target - home) * 0.80, way.angle())
-	Report.centered(_pencil, font, Vector2(0, -20 * u), "out %s   %.1f mi" % [_degrees(out), far / MILE], 15 * u, LEAD)
-	_pencil.draw_set_transform(home + (target - home) * 0.29, way.angle())
-	Report.centered(_pencil, font, Vector2(0, -20 * u), "back %s" % _degrees(out + PI), 15 * u, LEAD)
-	_pencil.draw_set_transform(Vector2.ZERO)
-	# Red pencil around the target.
-	for i in 2:
-		_pencil.draw_arc(target, (13.0 + i * 0.9) * u, 0.3 + i, 0.3 + i + TAU * 0.97, 40, RED, 1.7 * u)
-	for spoke in 4:
-		var d := Vector2.RIGHT.rotated(spoke * PI * 0.5)
-		_pencil.draw_line(target + d * 9 * u, target + d * 19 * u, RED, 1.8 * u)
-	_pencil.draw_string(font, target + Vector2(24, -28) * u, "TARGET", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u), RED)
-	_pencil.draw_string(font, target + Vector2(25, -12) * u, "engine works", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * u), RED)
+	var many := Land.sites.size() > 1
+	# From one target to the next.
+	for i in Land.sites.size() - 1:
+		var from := _spot(Land.sites[i].place)
+		var to := _spot(Land.sites[i + 1].place)
+		if from.distance_to(to) > 40 * u:
+			var leg := from.direction_to(to)
+			_pencil.draw_multiline(_dashes(PackedVector2Array([from + leg * 20 * u, to - leg * 20 * u]), 7 * u, 4 * u), Color(LEAD, 0.8), 1.5 * u)
+	for i in Land.sites.size():
+		var site := Land.sites[i]
+		var place: Vector2 = site.place
+		var target := _spot(place)
+		var way := home.direction_to(target)
+		var side := way.orthogonal()
+		# A ruled line, gone over twice.
+		_pencil.draw_line(home, target - way * 13 * u, Color(LEAD, 0.85), 1.9 * u)
+		_pencil.draw_line(home + side * 0.5 * u, target - way * 14 * u - side * 0.6 * u, Color(LEAD, 0.5), 1.1 * u)
+		var far := place.length()
+		for n in range(5, int(far / MILE), 5):
+			var at := home + way * n * MILE * _scale
+			_pencil.draw_line(at - side * 5 * u, at + side * 5 * u, LEAD, 1.5 * u)
+			if not many:
+				Report.centered(_pencil, font, at - side * 15 * u, str(n), 13 * u, LEAD)
+		var out := fposmod(atan2(place.x, -place.y), TAU)
+		# Written so that it can be read from below.
+		var turn := way.angle() if way.x >= 0.0 else way.angle() + PI
+		var other := 1.0 if many and i % 2 else -1.0
+		_pencil.draw_set_transform(home + (target - home) * (0.80 if not many else 0.70 if i % 2 else 0.46), turn)
+		Report.centered(_pencil, font, Vector2(0, (20 if other > 0.0 else -20) * u), "out %s   %.1f mi" % [_degrees(out), far / MILE], 15 * u, LEAD)
+		if not many:
+			_pencil.draw_set_transform(home + (target - home) * 0.29, turn)
+			Report.centered(_pencil, font, Vector2(0, -20 * u), "back %s" % _degrees(out + PI), 15 * u, LEAD)
+		_pencil.draw_set_transform(Vector2.ZERO)
+		# Red pencil around the target.
+		for k in 2:
+			_pencil.draw_arc(target, (13.0 + k * 0.9) * u, 0.3 + k, 0.3 + k + TAU * 0.97, 40, RED, 1.7 * u)
+		for spoke in 4:
+			var d := Vector2.RIGHT.rotated(spoke * PI * 0.5)
+			_pencil.draw_line(target + d * 9 * u, target + d * 19 * u, RED, 1.8 * u)
+		if many and site.get("done", false):
+			for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+				_pencil.draw_line(target - d * 14 * u, target + d * 14 * u, RED, 2.6 * u)
+		_pencil.draw_string(font, target + Vector2(24, -28) * u, "TARGET" if not many else "%d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u), RED)
+		_pencil.draw_string(font, target + Vector2(25 if not many else 42, -12 if not many else -28) * u, site.name, HORIZONTAL_ALIGNMENT_LEFT, -1, int((14 if not many else 16) * u), RED)
 	_pencil.draw_string(font, home + Vector2(30, 26) * u, "HOME", HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * u), LEAD)
 
 

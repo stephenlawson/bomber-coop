@@ -59,6 +59,7 @@ var _flew := 0                 # who had the controls a moment ago
 var _drop_at := Vector2.ZERO   # how far off the bombardier aims this time
 var _runs := 0                 # times past the target
 var _over := false
+var _runs_at := 0
 
 
 func _ready() -> void:
@@ -707,6 +708,10 @@ func _bombing() -> bool:
 
 func _bomb(mind: Mind, delta: float) -> void:
 	var m: Mission = game.mission
+	if _runs_at != m.at:         # another target
+		_runs_at = m.at
+		_runs = 0
+		_over = false
 	var s: FlightState = game.flight.shown
 	if _drop_at == Vector2.INF:
 		# Nobody sets a bombsight perfectly.
@@ -723,8 +728,8 @@ func _bomb(mind: Mind, delta: float) -> void:
 		_say(mind.id, "Doors open. Hold her steady")
 	if lined_up and to.length() < 7000.0 * Mission.wide():
 		m.nudge.rpc_id(game.flying_id(), clampf(off_line * 6.0, -1.0, 1.0) if to.length() > 500.0 else 0.0)
-	# One stick on each half of the works.
-	var aim := 90.0 if m.bombs > Mission.stick else (-60.0 if Mission.load_size > 1 else 15.0)
+	# One stick on each half of the target.
+	var aim := m.along()
 	if gap < aim and gap > aim - 160.0 and absf(to.cross(ahead)) < (170.0 if _runs < 2 else 600.0) * Mission.wide() and m.doors > 0.95:
 		if m.release(s.pack()):
 			_drop_at = Vector2.INF
