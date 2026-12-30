@@ -2,9 +2,9 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-[![A loop from the trailer: both bombers, the gunners, fighters going down, bombs and the mushroom cloud](docs/video/trailer.gif)](docs/video/trailer.mp4)
+![A loop from the trailer: both bombers, the gunners, fighters going down, bombs and the mushroom cloud](docs/video/trailer.gif)
 
-**[Watch the trailer with sound](docs/video/trailer.mp4)** (40 seconds)
+**[Download the whole trailer, with sound](https://github.com/stephenlawson/bomber-coop/raw/main/docs/video/trailer.mp4)** (40 seconds, 9 MB)
 
 **Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. A second, short one drops a single atomic bomb from 31,000 feet and has to get away from the shock wave. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
