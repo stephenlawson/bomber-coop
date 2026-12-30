@@ -60,6 +60,7 @@ series("blister", "left")
 series("tail_gunner", "tail")
 series("top_sight", "top")
 series("b17_ball", "ball", B17)
+series("b17_top", "top", B17)
 series("b17_waist_gun", "left", B17)
 series("b17_tail_gunner", "tail", B17)
 

@@ -41,6 +41,8 @@ To play together, see [Play with friends](#play-with-friends). Do not use the gr
 | The B-29's tail | The B-17's nose and chin turret |
 | ![The home airfield](docs/images/airfield.jpg) | ![The harbor at the target](docs/images/harbor.jpg) |
 | The home airfield | The harbor at the target |
+| ![Our escort, a P-51D](docs/images/escort.jpg) | ![The ground crew at work](docs/images/reload.jpg) |
+| Our escort, a P-51D | The ground crew at work |
 
 ### Inside
 
@@ -53,6 +55,8 @@ To play together, see [Play with friends](#play-with-friends). Do not use the gr
 | The B-17's waist | The waist gunner's view |
 | ![Inside the ball turret](docs/images/b17_ball.jpg) | ![The B-29's tail gunner](docs/images/tail_gunner.jpg) |
 | Inside the ball turret | The B-29's tail gunner |
+| ![Inside the B-17's top turret](docs/images/b17_top.jpg) | ![The B-17's cockpit](docs/images/b17_cockpit.jpg) |
+| Inside the B-17's top turret | The B-17's cockpit |
 | ![The bombsight over the engine works](docs/images/bombsight.jpg) | ![The navigator's chart](docs/images/chart.jpg) |
 | The bombsight over the engine works | The navigator's chart |
 

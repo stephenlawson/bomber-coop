@@ -16,12 +16,10 @@ BARREL_ENDS = 1.32       # the tail's own barrels carry on from here
 def wanted(title, node, look, corners):
     low, high = min(p[1] for p in corners), max(p[1] for p in corners)
     if title == "ball_turret":
-        if node == "Guns":                 # the bulge in the ball's side covers this part
-            return not any(-0.68 < p[2] < -0.36 and math.hypot(abs(p[0]) - 0.388, p[1] - 0.65) > 0.070 for p in corners)
-        return node not in ("Suspension", "Ball") and all(math.dist(p, (0, 0.65, 0)) < 0.63 for p in corners)
+        # The bulge in the ball's side covers this part.
+        return not any(-0.68 < p[2] < -0.36 and math.hypot(abs(p[0]) - 0.388, p[1] - 0.65) > 0.070 for p in corners)
     if title == "top_turret":
-        # The column would stand in the cockpit, and build_b17_turrets.py makes the dome.
-        return node not in ("Column", "Crown") and low > 0.78
+        return any(abs(p[0]) > 0.150 for p in corners)       # top_room.gd makes the sight
     if title == "B17-nose":
         # b17_nose.gd builds the floor, table, seats, oxygen and the arm of the yoke.
         # The switchboard has its own file, without its legs, and hangs on the wall.
@@ -56,6 +54,8 @@ if __name__ == "__main__":
     convert(find("B17-nose"), "b17_nose", but=panel + ("DriftMeter",))
     convert(find("B17-nose"), "b17_nose_panel", only=panel)
     convert(find("B17-nose"), "b17_nose_drift", only=("DriftMeter",))
+    convert(find("B17-tail"), "b17_tail", False)
+    # Of the turrets only the guns are used. build_b17_turrets.py makes their shells, and
+    # ball_room.gd and top_room.gd what is inside.
     for title, ours in (("ball_turret", "b17_ball"), ("top_turret", "b17_top"), ("B17-tail", "b17_tail")):
-        convert(find(title), ours, False)
         convert(find(title), ours + "_guns", True)

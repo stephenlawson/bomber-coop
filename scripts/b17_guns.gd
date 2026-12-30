@@ -179,12 +179,16 @@ func _roof(x: float, z: float) -> float:
 func _add_top() -> void:
 	var pivot: Dictionary = _hull._pivot("top")
 	var low := TOP - Vector3(0, 0.79, 0) - HullB17.TOP_GUNS
-	var column := _moving_model(pivot.base, "b17_top", low, 1.0, {})
-	_hull._add_grips("top", pivot.base, column, Vector3(0.1387, 0.850, -0.0917), "grip")
+	var room := TopRoom.build(HullB17.TOP_EYE)
+	pivot.base.add_child(room)
+	_to_outside(room)
+	_hull._add_grips("top", pivot.base, room, TopRoom.GRIP, "grip")
+	var sight := TopRoom.build_sight(HullB17.TOP_EYE)
+	pivot.guns.add_child(sight)
+	_to_outside(sight)
 	_moving_model(pivot.base, "b17_top_shell", TOP - HullB17.TOP_GUNS, 1.0, {"green": "drab", "edge": "drab", "enamel": "shade", "glass": "glass"})
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_top_guns", low, 1.0, {}))
 	_hull._add_sight("top", 0.80, 0.44)
-	_build_on(pivot.guns, HullB17.TOP_GUNS, _add_top_fittings)
 	# The round plate they stand on turns with the turret. It hangs just above the
 	# floor until someone climbs in.
 	for up: bool in [false, true]:
@@ -234,30 +238,18 @@ func _add_top() -> void:
 	_outer.hose("drab", rim, 0.009, 8, true)
 
 
-## Knobs, a data plate and cables on the top gunner's sight.
-func _add_top_fittings() -> void:
-	var face := HullB17.TOP_GUNS + Vector3(0, 0.055, -0.120)
-	for x: float in [-1.0, 1.0]:
-		_outer.tube("steel", face + Vector3(x * 0.055, 0, -0.02), face + Vector3(x * 0.075, 0, -0.02), 0.016, -1.0, 24)
-		_outer.tube("rubber", face + Vector3(x * 0.075, 0, -0.02), face + Vector3(x * 0.090, 0, -0.02), 0.020, 0.018, 24)
-		var cable := PackedVector3Array()
-		for i in 15:
-			var t := i / 14.0
-			cable.append(face + Vector3(x * (0.040 + 0.10 * t), -0.03 - 0.10 * sin(t * PI * 0.6), -0.02 + 0.03 * t))
-		_outer.hose("rubber", cable, 0.006, 10)
-
-
 # --- ball turret ---------------------------------------------------------------
 
 func _add_ball() -> void:
 	var pivot: Dictionary = _hull._pivot("ball")
 	var low := Vector3(0, -0.65 * BALL_SIZE, 0)
-	_moving_model(pivot.guns, "b17_ball", low, BALL_SIZE, {})
+	var room := BallRoom.build(HullB17.BALL_EYE)
+	pivot.guns.add_child(room)
+	_to_outside(room)
 	_moving_model(pivot.guns, "b17_ball_shell", Vector3.ZERO, 1.0, {"green": "ball", "edge": "ball", "enamel": "lining", "glass": "glass"})
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_ball_guns", low, BALL_SIZE, {}))
 	_hull._add_sight("ball", 1.0, 0.44)
 	_build_on(pivot.base, BALL, _add_ball_arms)
-	_build_on(pivot.guns, BALL, _add_ball_fittings)
 	# The hatch above it, in the cabin floor.
 	var hatch := Vector3(BALL.x, HullB17.FLOOR, BALL.z)
 	_inner.tube("olive", hatch, hatch + Vector3(0, 0.010, 0), 0.34, -1.0, 48)
@@ -265,30 +257,6 @@ func _add_ball() -> void:
 	_inner.bar("steel", hatch + Vector3(-0.09, 0.030, 0.20), hatch + Vector3(0.09, 0.030, 0.20), 0.018, 0.018, Vector3.UP)
 	for x: float in [-0.12, 0.12]:
 		_inner.box("steel", hatch + Vector3(x, 0.014, -0.30), Vector3(0.07, 0.016, 0.09))
-
-
-## What the gunner has close to the eyes: ribs, a data plate and knobs on the sight,
-## and the cables to it.
-func _add_ball_fittings() -> void:
-	var face := BALL + Vector3(0, 0.205, -0.222)
-	for x: float in [-1.0, 1.0]:
-		for y: float in [-1.0, 1.0]:
-			_outer.tube("steel", face + Vector3(x * 0.098, y * 0.036, 0), face + Vector3(x * 0.098, y * 0.036, 0.004), 0.0050, 0.0042, 6)
-		_outer.tube("rubber", face + Vector3(x * 0.068, 0.012, 0), face + Vector3(x * 0.068, 0.012, 0.016), 0.015, 0.013, 24)
-		_outer.tube("alloy", face + Vector3(x * 0.068, 0.012, 0.016), face + Vector3(x * 0.068, 0.012, 0.018), 0.009, -1.0, 20)
-		_outer.box("yellow", face + Vector3(x * 0.068, 0.023, 0.0165), Vector3(0.002, 0.006, 0.002))
-		_outer.box("alloy", face + Vector3(x * 0.068, -0.026, 0.001), Vector3(0.036, 0.012, 0.002))
-		var cable := PackedVector3Array()
-		for i in 15:
-			var t := i / 14.0
-			cable.append(face + Vector3(x * (0.110 + 0.27 * t), 0.02 - 0.05 * sin(t * PI) + 0.02 * t, -0.02 + 0.10 * t))
-		_outer.hose("rubber", cable, 0.0065, 10)
-		# Ribs up the inside of the ball, each side of the windows.
-		var rib := PackedVector3Array()
-		for i in 25:
-			var a := lerpf(-0.35, 2.4, i / 24.0)
-			rib.append(BALL + Vector3(x * 0.455, sin(a) * 0.365, cos(a) * 0.365))
-		_outer.hose("lining", rib, 0.013, 10)
 
 
 ## The two cast brackets it hangs from. They turn with it, and it tilts between them.

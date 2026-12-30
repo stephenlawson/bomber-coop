@@ -27,17 +27,17 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/prepare_props.py assets/incoming` | Equipment for both planes made with ChatGPT, the B-17's wheels, bomb racks and bay doors |
 | `tools/prepare_fighter.py <downloads>` | The Zero |
 | `tools/prepare_deck.py assets/incoming` | The B-17's flight deck |
-| `tools/prepare_b17_guns.py assets/incoming` | The B-17's top and ball turrets, tail position, and from the nose room the bombsight, panel and drift meter. Its other guns and nose glass are built in `scripts/b17_guns.gd`, the rest of the nose room in `scripts/b17_nose.gd` |
+| `tools/prepare_b17_guns.py assets/incoming` | The guns of the B-17's top and ball turrets, its tail position, and from the nose room the bombsight, panel and drift meter. Its other guns and nose glass are built in `scripts/b17_guns.gd`, the rest of the nose room in `scripts/b17_nose.gd` |
 | `tools/build_b17_turrets.py` | The shells of the B-17's top and ball turrets: metal with window openings cut in it, rolled edges, rivets and glass. Needs `numpy`. The window shapes are formulas at the top of the file |
 | `tools/prepare_b17_tail.py` | The outlines of the B-17's tail windows, for the frames round them. Run it after `prepare_models.py` |
 | `tools/build_b17_nose.py` | The B-17's staggered cheek gun windows, in the skin, its paint and its glass. Run it once after `prepare_models.py`. Needs `numpy` and Pillow. The windows' places are at the top of the file |
 | `tools/paint_b29.py` | Bare metal over the B-29's black paint. Run it after `prepare_b29.py` |
 | `tools/prepare_scenery.py assets/incoming` | Trucks, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
 | `tools/prepare_pistol.py <colt_1911.glb>` | The M1911 in five parts, the hands that hold and reload it, and the hands on the machine guns. Without a file it only makes the hands again. Needs `numpy` |
-| `tools/draw_leaves.py`, `tools/draw_mustang.py` | The leaves of trees and bushes, and the markings of our escort. Both need only Pillow |
+| `tools/draw_leaves.py`, `tools/draw_mustang.py`, `tools/draw_turret_panels.py` | The leaves of trees and bushes, the markings of our escort, and the switches and dials in the B-17's turrets. They need only Pillow |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
 
-Some models are built in code when the game starts: our escort, a P-51D (`scripts/mustang.gd`), the B-29's engines and all propeller blades (`scripts/b29_engine.gd`, `scripts/propeller.gd`), and the trees and bushes (`scripts/scenery_plants.gd`).
+Some models are built in code when the game starts: our escort, a P-51D (`scripts/mustang.gd`), the B-29's engines and all propeller blades (`scripts/b29_engine.gd`, `scripts/propeller.gd`), the trees and bushes (`scripts/scenery_plants.gd`), and the insides of the B-17's ball and top turrets (`scripts/ball_room.gd`, `scripts/top_room.gd`).
 
 For example:
 
