@@ -9,6 +9,8 @@ extends RefCounted
 const RUNWAY_LONG := 2600.0          # runs north to south
 const RUNWAY_WIDE := 64.0
 const TARGET := Vector2(14000.0, -29900.0)
+## What this mission is after: the works, or the city of the high mission.
+static var target := TARGET
 ## Small islands on the way, which the crew can steer by: x, z, size.
 const ISLES := [Vector3(5200.0, -13500.0, 900.0), Vector3(10400.0, -18300.0, 520.0), Vector3(-3900.0, -20500.0, 1400.0)]
 
@@ -29,6 +31,8 @@ static func coast(x: float) -> float:
 
 
 static func is_land(x: float, z: float) -> bool:
+	if z < -100000.0 and City.covers(x, z):
+		return City.is_land(x, z)
 	if BASIN.has_point(Vector2(x, z) - TARGET):
 		return on_pavement(x, z)
 	if z < coast(x):
@@ -198,7 +202,17 @@ static func home_distance(s: FlightState) -> float:
 
 
 static func target_distance(s: FlightState) -> float:
+	return sqrt((s.x - target.x) ** 2 + (s.z - target.y) ** 2)
+
+
+## To the engine works with its guns, whatever the target is.
+static func works_distance(s: FlightState) -> float:
 	return sqrt((s.x - TARGET.x) ** 2 + (s.z - TARGET.y) ** 2)
+
+
+## Hills there are only around the city. Everything else is level.
+static func hill(x: float, z: float) -> float:
+	return City.height(x, z) if z < -100000.0 and City.covers(x, z) else 0.0
 
 
 ## Compass heading from the plane to a place, in radians.

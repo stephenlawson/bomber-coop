@@ -1,6 +1,7 @@
 class_name Mission
 extends Node
-## One mission: take off, bomb the engine works, come home.
+## Two missions: take off, bomb the engine works and come home, or the high mission, which
+## starts at 31,000 feet with one atomic bomb aboard, on the way to a city.
 ##
 ## The host decides which step the crew is on, what the bombs hit and how it
 ## ended. Every PC works out the bombs' fall by itself from the same numbers,
@@ -14,6 +15,16 @@ const MILE := 1609.34
 const HOLD := 1.0              # seconds to hold the key that lets all the bombs go
 const TOGETHER := 0.04         # seconds between them then
 const LOWEST := 650.0          # the AI crew does not go over the target lower than this
+const HIGH := 9449.0           # 31,000 feet
+const HIGH_SPEED := 146.6      # 328 mph
+const HIGH_RUN := 265.0        # the heading over the city
+const HIGH_FAR := 45000.0      # where it starts
+const ESCAPE := 155.0          # degrees to turn away after the drop
+const LAST_LOOK := 25.0        # when the bomb killed them all, they still see the cloud rise
+const WATCH := 150.0           # seconds the cloud is watched before the mission ends
+
+## The mission with the atomic bomb.
+static var high := false
 
 ## These follow from the plane in use and the kind of bomb.
 static var kind := Bombs.USUAL
@@ -35,6 +46,8 @@ var touch := 0.0               # how hard the first landing was
 var falling: Array[Dictionary] = []
 var dropping := false          # everything goes, to save the plane
 var let_go := 0                # bombs that went that way
+var burst := AtomBurst.new()
+var drop_heading := 0.0        # of the plane when the last bombs left
 
 var _scenery: Scenery
 var _bomb: PackedScene
@@ -44,14 +57,46 @@ var _nudge_left := 0.0
 var _busy := 0.0
 var _held := 0.0
 var _shut_in := 0.0
+var _dud := 0.0
 
 
 func _ready() -> void:
 	harm.resize(Land.WORKS.size())
+	burst.game = game
+	add_child(burst)
+
+
+## How high to fly to the target.
+static func height() -> float:
+	return HIGH if high else BRIEFED
+
+
+## Up high everything is further apart. Compared with the first mission.
+static func wide() -> float:
+	return 2.6 if high else 1.0
+
+
+## Where the bombardier wants the bombs: one stick on each half of the works, or the bridge
+## in the middle of the city.
+static func aim() -> Vector2:
+	return Land.target + (Vector2.ZERO if Bombs.atomic(kind) else Vector2(60.0, -60.0))
+
+
+static func high_start() -> FlightState:
+	var s := FlightState.new()
+	s.heading = deg_to_rad(HIGH_RUN)
+	s.x = City.PLACE.x - sin(s.heading) * HIGH_FAR
+	s.z = City.PLACE.y + cos(s.heading) * HIGH_FAR
+	s.altitude = HIGH
+	s.speed = HIGH_SPEED
+	s.throttle = 0.75
+	return s
 
 
 static func start_state() -> FlightState:
-	var s := FlightState.new()
+	var s := high_start() if high else FlightState.new()
+	if high and not Args.has("start"):
+		return s
 	s.x = START.x
 	s.z = START.y
 	s.speed = 0.0
@@ -68,7 +113,7 @@ static func start_state() -> FlightState:
 		s.altitude = n[2]
 		s.pitch = 0.0
 		s.heading = deg_to_rad(n[3])
-		s.speed = 82.0
+		s.speed = 82.0 if not high else HIGH_SPEED
 		s.throttle = 0.7
 		s.gear = 0.0
 		s.lever = 0.0
@@ -79,8 +124,16 @@ static func start_state() -> FlightState:
 ## Sets the plane on the runway, or back in the air for free flight.
 func begin(mission: bool) -> void:
 	on = mission
+	high = high and on
 	FlightModel.solid_ground = on
-	step = TAKE_OFF
+	Land.target = City.PLACE if high else Land.TARGET
+	game.outside.show_city(high)
+	burst.clear()
+	step = OUTBOUND if high else TAKE_OFF
+	_dud = 0.0
+	drop_heading = 0.0
+	if high:
+		game.combat.damage.start_fuel()
 	bombs = load_size
 	doors_open = false
 	doors = 0.0
@@ -120,6 +173,8 @@ func use_load(what: int) -> void:
 	kind = clampi(what, 0, Bombs.KINDS.size() - 1)
 	if Bombs.total(game.hull.title, kind) == 0:
 		kind = Bombs.USUAL           # the other plane's
+	if high and not Bombs.atomic(kind):
+		kind = Bombs.LITTLE_BOY
 	load_size = Bombs.total(game.hull.title, kind)
 	stick = ceili(load_size / 2.0)
 	every = Bombs.every(stick)
@@ -148,12 +203,13 @@ func ask_load(what: int) -> void:
 
 
 func pack() -> Array:
-	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind, Difficulty.level, dropping, let_go]
+	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind, Difficulty.level, dropping, let_go, high, burst.pack(), drop_heading]
 
 
 func apply(data: Array) -> void:
 	Difficulty.pick(data[10])
-	if data[0] != on or (step == OVER and data[1] != OVER):
+	if data[0] != on or data[13] != high or (step == OVER and data[1] != OVER):
+		high = data[13]
 		begin(data[0])
 	var before := step
 	var other: bool = data[9] != kind
@@ -171,6 +227,9 @@ func apply(data: Array) -> void:
 		_tell_drop()
 	dropping = data[11]
 	let_go = data[12]
+	drop_heading = data[15]
+	if not data[14].is_empty() and not burst.on:
+		burst.begin(data[14][0], data[14][1], data[14][2], data[14][3], data[14][4])
 	_show()
 	if step != before:
 		game.mission_moved()
@@ -206,6 +265,8 @@ func _physics_process(delta: float) -> void:
 	_drop_all(delta)
 	if step != TAKE_OFF and step != OVER:
 		seconds += delta
+	if bombs == 0 and falling.is_empty() and not burst.on:
+		_dud += delta
 	if s.ground != FlightState.FLYING and step > TAKE_OFF and touch == 0.0:
 		touch = s.touch
 	var next := _next_step(s)
@@ -224,13 +285,15 @@ func _next_step(s: FlightState) -> int:
 	if step == OVER:
 		return OVER
 	if game.crew and game.wounds.living().is_empty():
-		return OVER
+		return OVER if not burst.on or burst.age > LAST_LOOK else step
 	if s.ground == FlightState.WRECKED:
 		return OVER if s.speed < 1.0 else step
 	var home := Land.home_distance(s)
 	var target := Land.target_distance(s)
 	if step > TAKE_OFF and s.ground != FlightState.FLYING and s.speed < 2.5:
 		return OVER
+	if high:
+		return _next_high(target)
 	match step:
 		TAKE_OFF:
 			if s.ground == FlightState.FLYING and s.altitude > 30.0:
@@ -251,8 +314,22 @@ func _next_step(s: FlightState) -> int:
 	return step
 
 
-## Fighters stay away from the airfield.
+## The high mission ends in the air, once the cloud has been seen and the plane is safe.
+func _next_high(target: float) -> int:
+	if step == OUTBOUND and target < 9000.0 * wide():
+		return BOMB_RUN
+	if step == HOMEWARD:
+		return OVER if burst.felt >= 2 and burst.age > WATCH or _dud > 45.0 or target > 90000.0 else step
+	if bombs == 0:
+		return HOMEWARD
+	return step
+
+
+## Fighters stay away from the airfield. Up where the high mission flies they had no
+## time to climb, and could hardly catch a B-29.
 func fighters_may_come() -> bool:
+	if on and high:
+		return false
 	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > Difficulty.now().from \
 		and not game.flak.in_reach(game.flight.shown)      # they keep clear of their own guns
 
@@ -271,7 +348,39 @@ func destroyed() -> int:
 	return out
 
 
+func _high_result(s: FlightState) -> Dictionary:
+	var alone: bool = game.wounds.living().is_empty()
+	var lost := s.ground == FlightState.WRECKED or alone
+	var killed: int = game.wounds.lost()
+	var bombing := "The bomb was never dropped."
+	var lines := [["Bomb", Bombs.title(kind) + (", brought back" if bombs > 0 else ", let go without going off" if let_go > 0 else ", %d kilotons" % roundi(Bombs.KINDS[kind].kilotons))]]
+	if burst.on:
+		var gap := Vector2(burst.x - Land.target.x, burst.z - Land.target.y).length()
+		lines.append(["Burst", "%s feet up, %s feet from the bridge" % [_commas(burst.up * 3.2808), _commas(gap * 3.2808)]])
+		lines.append(["Shock wave", "%.1f g, %s from the burst" % [burst.felt_g, miles(burst.felt_at)] if burst.felt > 0 else "It never reached the plane"])
+		bombing = "The city is gone, and most of the people in it with it." if gap < 2500.0 else "The bomb fell wide. Part of the city is gone, and the people in it." if gap < 7000.0 else "The bomb missed the city."
+	elif let_go > 0:
+		bombing = "The bomb was let go to save the plane."
+	lines.append_array([["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Damage", game.combat.damage_report()],
+		["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()], ["Engine fires", game.engine_fires.report()]])
+	var ending := "The plane is on its way home."
+	if alone:
+		ending = "The whole crew was killed."
+	elif lost:
+		ending = "The plane is lost."
+	elif killed > 0:
+		ending = "The plane is on its way home, but %d of the crew did not live to see it." % killed
+	return {"title": "MISSION REPORT", "lines": lines, "verdict": bombing + " " + ending, "won": burst.on and not lost}
+
+
+static func _commas(n: float) -> String:
+	var m := roundi(n / 10.0) * 10
+	return "%d,%03d" % [m / 1000, m % 1000] if m >= 1000 else str(m)
+
+
 func _result(s: FlightState) -> Dictionary:
+	if high:
+		return _high_result(s)
 	var alone: bool = game.wounds.living().is_empty()
 	var lost := s.ground == FlightState.WRECKED or alone
 	var at_home := Land.home_distance(s) < 5000.0
@@ -454,6 +563,8 @@ func too_heavy() -> bool:
 		return true
 	if step != OUTBOUND and step != BOMB_RUN:
 		return false
+	if high:
+		return s.altitude < HIGH * 0.6
 	var there: float = s.altitude + minf(game.flight.margin, 0.0) * Land.target_distance(s) / maxf(s.speed, 1.0)
 	# Turning round and the way home cost height as well.
 	var back: float = there + minf(game.flight.light_margin, 0.0) * 1.3 * (Land.TARGET.length() + 6000.0) / maxf(s.speed, 1.0)
@@ -467,17 +578,24 @@ func away(state: PackedFloat64Array, first: int, many: int, chance: int, safe :=
 		var luck := RandomNumberGenerator.new()
 		luck.seed = chance
 		var v := FlightModel.velocity(s)
+		drop_heading = s.heading
 		v.x *= FlightModel.distance_scale
 		v.z *= FlightModel.distance_scale
 		for i in many:
 			var late := i * (TOGETHER if safe else every)
 			var up := s.altitude + v.y * late
 			falling.append({"wait": late, "t": 0.0, "x": s.x + v.x * late, "z": s.z + v.z * late, "up": up, "v": v,
-				"stray": Vector2(luck.randfn(0.0, 13.0), luck.randfn(0.0, 13.0)), "lasts": fall_time(up, v.y),
+				"stray": Vector2(luck.randfn(0.0, 13.0), luck.randfn(0.0, 13.0)), "lasts": fall_time(up - (burst_height(s) if not safe else Land.hill(s.x, s.z)), v.y),
+				"burst": burst_height(s),
 				"number": first + i, "node": null, "safe": safe})
 		bombs = load_size - first - many
 		if game._hud:
-			game._hud.notice("The bombs are gone. She is %s lighter" % Bombs.pounds(many * Bombs.weight(kind)) if safe else "Bombs away" if bombs > 0 else "Bombs away. The bays are empty")
+			var gone := "Bombs away" if bombs > 0 else "Bombs away. The bays are empty"
+			if safe:
+				gone = "The bombs are gone. She is %s lighter" % Bombs.pounds(many * Bombs.weight(kind))
+			elif Bombs.atomic(kind):
+				gone = "%s is away. Turn!" % Bombs.title(kind)
+			game._hud.notice(gone)
 	if Net.is_host():
 		show.call()
 	else:
@@ -488,11 +606,18 @@ static func fall_time(up: float, rising: float) -> float:
 	return (rising + sqrt(rising * rising + 2.0 * FlightModel.GRAVITY * maxf(up, 0.0))) / FlightModel.GRAVITY
 
 
+## How far above the sea the bombs go off. Only atomic ones do so in the air. Dropped from
+## lower than that, those go off on the ground.
+static func burst_height(s: FlightState) -> float:
+	var up: float = Bombs.KINDS[kind].get("burst", 0.0)
+	return up if s.altitude > up + 150.0 else 0.0
+
+
 ## Where a stick dropped now would land, as x and z in the world. The middle of
 ## the stick, because that is what the bombardier aims with.
 static func impact(s: FlightState) -> PackedFloat64Array:
 	var v := FlightModel.velocity(s) * FlightModel.distance_scale
-	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (stick - 1) * every * 0.5
+	var t := fall_time(s.altitude - burst_height(s), FlightModel.climb_rate(s)) + (stick - 1) * every * 0.5
 	return PackedFloat64Array([s.x + v.x * t, s.z + v.z * t])
 
 
@@ -522,6 +647,7 @@ func update(delta: float) -> void:
 	game.hull.show_doors(doors)
 	if not on:
 		return
+	burst.update(delta)
 	var s: FlightState = game.flight.shown
 	if _scenery:
 		_scenery.show_near(s)
@@ -529,11 +655,12 @@ func update(delta: float) -> void:
 	var hit := false
 	for i in range(falling.size() - 1, -1, -1):
 		var bomb := falling[i]
-		if bomb.wait > 0.0:
+		if bomb.wait >= 0.0:               # the first one waits 0 seconds, but has to leave the bay too
 			bomb.wait -= delta
 			if bomb.wait > 0.0:
 				continue
 			bomb.t = -bomb.wait
+			bomb.wait = -1.0
 			game.hull.show_bombs(load_size - int(bomb.number) - 1)
 			bomb.node = _make_bomb()
 		else:
@@ -579,6 +706,13 @@ func _land_bomb(bomb: Dictionary) -> void:
 		if _scenery:
 			_scenery.explode(x, z, 0.3 if not Land.is_land(x, z) else 0.12)
 		return
+	if Bombs.atomic(kind):
+		burst.begin(x, z, maxf(bomb.burst, 20.0), made.kilotons)
+		if Net.is_host() and not high:
+			burst.wreck(harm)
+			if Land.is_land(x, z):
+				craters.append(Vector3(x, z, made.crater))
+		return
 	var hits: Array[Vector2] = [Vector2(x, z)]
 	if made.has("scatters"):
 		# The cluster comes apart on the way down. The same everywhere, so that everyone sees the same fires.
@@ -613,13 +747,35 @@ func _land_bomb(bomb: Dictionary) -> void:
 # --- what to tell the crew -------------------------------------------------
 
 func briefing() -> Array:
+	if high:
+		return [
+			"HIGH MISSION",
+			"Target: The city on the river delta. Aim at the T-shaped bridge in its middle",
+			"Course: %03d to the target, %s to go" % [roundi(HIGH_RUN), miles(HIGH_FAR)],
+			"Altitude: 31,000 feet, above their guns and most of their fighters",
+			"Load: one %s, %s" % [Bombs.title(kind), Bombs.pounds(Bombs.weight(kind))],
+			"The bomb: As strong as %s tons of TNT. It goes off %s feet up, 43 seconds after the drop." % [_commas(Bombs.KINDS[kind].kilotons * 1000.0), _commas(Bombs.KINDS[kind].burst * 3.2808)],
+			"",
+			"CREW",
+			"Pilot: Hold 31,000 feet and 330 mph. After the drop, turn hard right to %s, nose a little down." % _degrees(HIGH_RUN + ESCAPE),
+			"Bombardier: Open the doors, line up on the bridge, drop. Allow for a long fall.",
+			"Navigator: Tell the pilot what to steer.",
+			"Engineer: Full power for the turn. Keep all four running.",
+			"Tail gunner: You see it best. Call out the shock wave when it comes.",
+			"Everyone else: Sit down before the bomb goes off. Do not look at the flash.",
+			"",
+			"Shock wave: It takes about a minute to reach us. Ten miles away it shakes the plane, at five it breaks it.",
+			"Echo: A second one follows, thrown back by the ground.",
+			"First aid: Hold H beside a wounded crewmate.",
+			"Crew list: C shows who sits where, and lets you change places.",
+		]
 	return [
 		"FIRST MISSION",
 		"Target: Aircraft engine works on the coast",
 		"Course: 025 out, 205 home, 21 miles each way",
 		"Altitude: 4,000 feet, just under the clouds",
 		"Load: %d x %s, in two drops of %d" % [load_size, Bombs.title(kind), stick] if load_size > 1 else "Load: one %s bomb. Make it count" % Bombs.title(kind),
-		"Bomb type: %s, for %s." % [Bombs.KINDS[kind].model, Bombs.KINDS[kind].use],
+		"Bomb type: %s, for %s." % [Bombs.KINDS[kind].model, Bombs.KINDS[kind].use] + (" From this low we will not get away from it." if Bombs.atomic(kind) else ""),
 		"",
 		"CREW",
 		"Pilot: Take off to the north. Hold steady over the target.",
@@ -641,6 +797,33 @@ static func miles(meters: float) -> String:
 	return ("%.1f miles" % m) if m < 10.0 else ("%d miles" % roundi(m))
 
 
+static func _degrees(degrees: float) -> String:
+	return "%03d" % (roundi(fposmod(degrees, 360.0)) % 360)
+
+
+## While an atomic bomb falls, and until its shock has passed.
+func waiting() -> bool:
+	return not falling.is_empty() and Bombs.atomic(kind) and not falling[0].safe or burst.on and burst.felt < 2 and burst.age < 120.0
+
+
+## Where to turn after the drop.
+func escape_heading() -> float:
+	return fposmod(drop_heading + deg_to_rad(ESCAPE), TAU)
+
+
+func _wait_line(s: FlightState, pilot: bool) -> String:
+	var turn := ""
+	var off := absf(rad_to_deg(angle_difference(s.heading, escape_heading())))
+	if pilot and off > 12.0:
+		turn = "Turn hard right to %s, nose a little down. " % _degrees(rad_to_deg(escape_heading()))
+	if not falling.is_empty():
+		var left := maxi(ceili(falling[0].lasts - falling[0].t), 0)
+		return turn + ("%d seconds to the burst" % left if left != 1 else "1 second to the burst") + ("" if pilot else ". Look away and hold on")
+	if burst.felt == 0:
+		return turn + "The shock wave is coming. %d seconds" % ceili(burst.seconds_left())
+	return turn + "Hold on. The echo from the ground follows"
+
+
 ## One line for the crew, and for the pilot what to do next.
 func objective(station: String) -> String:
 	if not on or step == OVER:
@@ -649,6 +832,8 @@ func objective(station: String) -> String:
 	var pilot := station == "pilot"
 	if dropping:
 		return "The bombs are going"
+	if waiting():
+		return _wait_line(s, pilot)
 	if bombs > 0 and step > TAKE_OFF and s.ground == FlightState.FLYING and (pilot or station == "bombardier") and game.flight.margin < 0.0:
 		return "Too heavy to hold this height. Hold J to let all the bombs go"
 	match step:
@@ -661,12 +846,12 @@ func objective(station: String) -> String:
 				return "Take off: hold Shift for full power"
 			return "Take off: keep straight with A and D, pull back with S at %d mph" % (ceili(FlightModel.lift_off(game.flight.mass) * 2.237 / 5.0) * 5) if s.speed < FlightModel.lift_off(game.flight.mass) else "Pull back with S"
 		OUTBOUND, BOMB_RUN:
-			var way := rad_to_deg(Land.heading_to(s, Land.TARGET))
+			var way := rad_to_deg(Land.heading_to(s, Land.target))
 			var far := miles(Land.target_distance(s))
 			if pilot and s.gear > 0.5 and s.lever > 0.5:
 				return "Raise the wheels with G and climb to 4,000 feet"
 			if step == OUTBOUND:
-				return "Fly to the target: heading %03d, %s, 4,000 feet" % [roundi(way) % 360, far]
+				return "Fly to the target: heading %03d, %s, %s feet" % [roundi(way) % 360, far, "31,000" if high else "4,000"]
 			if station == "bombardier":
 				if bombs == 0:
 					return "Bombs away. Close the doors with B"
@@ -674,6 +859,8 @@ func objective(station: String) -> String:
 					return "Bomb run: %s to go. Open the doors with B" % far
 				if not game.sight.open:
 					return "Bomb run: %s to go. Take the bombsight with F" % far
+				if Bombs.atomic(kind):
+					return "Bomb run: %s to go. Steer the line over the %s, and click when the mark reaches it" % [far, "T-shaped bridge" if high else "middle of the works"]
 				return "Bomb run: %s to go. Steer the line over the works, and click when the mark reaches them" % far
 			if pilot and bombs > 0 and Land.target_distance(s) > 3500.0 and game.flak.in_reach(s):
 				return "Flak. Weave to spoil their aim, back on %03d by 2 miles. %s to go" % [roundi(way) % 360, far]
@@ -681,6 +868,8 @@ func objective(station: String) -> String:
 				return "Bomb run: heading %03d, %s. Hold steady and let the bombardier steer" % [roundi(way) % 360, far]
 			return "Bomb run: %s to the target" % far
 		HOMEWARD:
+			if high:
+				return "Steer %s for home. The cloud is still rising behind us" % _degrees(HIGH_RUN + ESCAPE + 90.0) if burst.on else "Steer %s for home" % _degrees(HIGH_RUN + ESCAPE + 90.0)
 			return "Fly home: heading %03d, %s" % [roundi(rad_to_deg(Land.heading_to(s, Vector2.ZERO))) % 360, miles(Land.home_distance(s))]
 		LANDING:
 			return approach(s) if pilot else "Landing"

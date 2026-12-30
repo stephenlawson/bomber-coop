@@ -2,15 +2,14 @@
 
 **[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 270 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
-## New in v0.6
+## New in v0.7
 
-- **Radio operator,** a new seat in both planes: listen in on the fighters and warn the crew, call our own fighters in Morse, and jam the flak radar.
-- **Real weight and power.** Bombs, fuel and leaks change how the plane flies, and damaged engines pull less. With two engines out she sinks, unless the pilot or bombardier holds J and lets all the bombs go.
-- **An outline of the plane** at the bottom left shows your turrets, the crew, engines, wings and fuel. P hides it.
-- **Four levels:** easy, normal, hard and brutal. Normal is a good deal tougher than before.
-- **The B-17's real way to the nose,** down the opening between the pilots' seats and through the doorway. You can stand bent in the nose now, and the bombardier's gunsight no longer runs into the bombsight.
+- **A high mission** in the B-29: one atomic bomb, Little Boy or Fat Man, from 31,000 feet over a city on a river delta. Drop, turn away hard, and get as far as you can before the shock wave arrives.
+- **Fireball, mushroom cloud and shock wave,** with their real strength and timing. The cloud climbs past your own height.
+- **Both bombs in the first mission too.** From 4,000 feet that is a one-way trip.
+- **Fixed:** the first bomb of every drop fell unseen and stayed in the bay.
 
-It does not work together with v0.5, so everyone needs the new download.
+It does not work together with v0.6, so everyone needs the new download.
 
 ## Start
 

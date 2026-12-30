@@ -2,7 +2,7 @@ extends Node
 ## Takes screenshots from fixed spots, for checking the look by eye.
 ##   --shots=folder            every view below
 ##   --look="x,y,z,yaw,pitch,fov x,y,..."   views from anywhere, in meters and
-##                             degrees (yaw 0 looks forward, 90 left), saved as look0, look1...
+##                             degrees (yaw 0 looks forward, 90 left), saved as look0, look1... A seventh number banks the plane
 ##   --place=x,z,height,heading,pitch,gear   holds the plane there; height 0 is on its wheels
 ##   --guns=turn,tilt          points every turret that way, in degrees from its rest,
 ##                             as far as its keep-out limits allow
@@ -27,7 +27,14 @@ extends Node
 ##   --ways --belly           the round doors to the B-29's bomb bays are open, and the doors under them (needs --mission)
 ##   --briefing               the paper with the mission on it (needs --mission)
 ##   --bombed=2.5             half the bombs aboard hit the works that many seconds before the picture (needs --mission)
+##   --burst=0.5,20,90        the atomic bomb went off over the target that many seconds before each picture (needs --mission)
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
+##   --hunt="x,y,z,fov"        in a real fight, a camera there that follows the nearest fighter. Saves a series to --snap=file#.jpg,
+##                            each when someone fires and a fighter is within --near=200 meters. --when=down waits for one that falls
+##   --hunt="gun:top,back,up,side,fov"   behind whichever gun with "top" in its name fires
+##   --fly="x,y,z,yaw,pitch,fov x,y,..."   for --write-movie: the camera moves from the first spot to the second,
+##                            from --fly-at=4 on for --fly-for=4 seconds. --fly= alone films what the player sees. --hud keeps the texts
+##   --hunt="chase,far,up,fov"   the same from behind the fighter, with the bomber ahead of it. --until=60 ends the wait
 
 var game: Node
 const VIEWS_B29 := [
@@ -156,7 +163,17 @@ func _ready() -> void:
 		var people: Array = game.crew.keys().filter(func(id: int) -> bool: return id != game.me().id)
 		for i in mini(3, people.size()):
 			game.wounds.wound(people[i], [25.0, 70.0, 200.0][i])
+	if Args.has("hunt"):
+		_hunt()
+		return
+	if Args.has("fly"):
+		_fly()
+		return
 	if Args.has("snap"):
+		if Args.has("burst"):              # so old when the picture is taken
+			var what: Dictionary = Bombs.KINDS[Mission.kind]
+			game.mission.burst.begin(Land.target.x, Land.target.y, what.burst, what.kilotons, maxf(Args.number("burst") - Args.number("at", 5.0), 0.0))
+			game.mission.burst.felt = 2
 		await get_tree().create_timer(Args.number("at", 5.0) if not Args.has("battered") else 1.0).timeout
 		for i in int(Args.number("count", 1)):
 			while Args.has("when-firing") and game.me() and not game.me().firing:
@@ -297,15 +314,30 @@ func _run() -> void:
 		only = ""
 		for spec in Args.text("look").split(" ", false):
 			var n := spec.split_floats(",")
-			views.append(["look%d" % views.size(), Vector3(n[0], n[1], n[2]), deg_to_rad(n[3]), deg_to_rad(n[4]), 0.0, n[5] if n.size() > 5 else 60.0])
+			views.append(["look%d" % views.size(), Vector3(n[0], n[1], n[2]), deg_to_rad(n[3]), deg_to_rad(n[4]), deg_to_rad(n[6]) if n.size() > 6 else 0.0, n[5] if n.size() > 5 else 60.0])
+	var ages := Args.text("burst").split_floats(",", false)
+	var taken := -1
 	for view: Array in views:
 		if only != "" and not view[0] in only.split(","):
 			continue
+		taken += 1
+		var bomb: AtomBurst = game.mission.burst
+		if not ages.is_empty():
+			var what: Dictionary = Bombs.KINDS[Mission.kind]
+			if not bomb.on:
+				bomb.begin(Land.target.x, Land.target.y, what.burst, what.kilotons)
+				bomb.felt = 2
+				if not Mission.high:
+					bomb.wreck(game.mission.harm)
+					game.mission.craters.append(Vector3(Land.target.x, Land.target.y, what.crater))
+					game.mission._show()
 		state.bank = view[4]
 		state.bank_rate = 0.0
 		var wait := Time.get_ticks_msec() + 450
 		while Time.get_ticks_msec() < wait:
 			state.bank = view[4]
+			if not ages.is_empty():
+				bomb.age = ages[mini(taken, ages.size() - 1)]
 			_hold(state)
 			await get_tree().process_frame
 			for person in people:
@@ -334,14 +366,16 @@ func _write_triangles(to: String) -> void:
 
 
 ## One drop, all at the same moment.
-static func bomb_the_works(to: Node) -> void:
+static func bomb_the_works(to: Node, only := -1) -> void:
 	var m: Mission = to.mission
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	to.flak.on = false
 	for i in Mission.stick:
 		var along := (i - (Mission.stick - 1) * 0.5) * Mission.every * 200.0
-		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO, "number": i})
+		if only >= 0 and i != only:
+			continue
+		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO, "number": i, "safe": false, "burst": 0.0})
 	m._show()
 
 
@@ -446,6 +480,154 @@ func _process(_delta: float) -> void:
 			hull._pivots[key].inside.basis = Basis.from_euler(Vector3(tilt, turret.rest + turn, 0))
 
 
+## Nobody has a name over the head in a film.
+func _no_names() -> void:
+	for label: Label3D in game.find_children("*", "Label3D", true, false):
+		label.visible = label.billboard != BaseMaterial3D.BILLBOARD_ENABLED
+
+
+## Moves the camera from one spot to another, for films. See --fly.
+func _fly() -> void:
+	var ends: Array[PackedFloat64Array] = []
+	for spec in Args.text("fly").split(" ", false):
+		ends.append(spec.split_floats(","))
+	var begins := Args.number("fly-at", 4.0)
+	var lasts := Args.number("fly-for", 4.0)
+	var clock := 0.0
+	var falling := 0
+	var dropped := 0
+	var burst: AtomBurst = game.mission.burst
+	while clock < begins + lasts + 0.2:
+		await get_tree().process_frame
+		var delta := get_process_delta_time()
+		clock += delta
+		_no_names()
+		if not Args.has("hud"):
+			for layer: CanvasLayer in game.find_children("*", "CanvasLayer", true, false):
+				layer.visible = layer.get_parent() == burst
+		if not ends.is_empty():
+			var t := clampf((clock - begins) / lasts, 0.0, 1.0)
+			var a := ends[0]
+			var b := ends[-1]
+			var n: Array[float] = []
+			for i in 6:
+				n.append(lerpf(a[i], b[i], t))
+			game.camera_taken = true
+			game._camera.fov = n[5]
+			game._camera.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(n[4]), deg_to_rad(n[3]), 0.0)), Vector3(n[0], n[1], n[2]))
+		_hold(game.flight._current)
+		if game.mission.falling.size() > falling:
+			print("bombs away at %.1f s" % clock)
+		falling = game.mission.falling.size()
+		if Args.has("bombed"):             # one after the other, the first after that many seconds
+			while dropped < Mission.stick and clock > begins + Args.number("bombed") + dropped * 0.16:
+				bomb_the_works(game, dropped)
+				dropped += 1
+		if Args.has("burst"):              # that old when the camera starts. Below zero: goes off that much later
+			var age := Args.number("burst") + (clock - begins) * Args.number("burst-speed", 1.0)
+			if age >= 0.0 and not burst.on:
+				var what: Dictionary = Bombs.KINDS[Mission.kind]
+				burst.begin(Land.target.x, Land.target.y, what.burst, what.kilotons, maxf(age, 0.001))
+				burst.felt = 2
+			if burst.on:
+				burst.age = maxf(age, 0.0)
+	get_tree().quit()
+
+
+## Waits in a real fight for moments worth a picture. With --write-movie it just follows
+## the fight until --until, and Godot films it.
+func _hunt() -> void:
+	var how := Args.text("hunt").split(",")
+	var chase := how[0] == "chase"
+	var gun := how[0].trim_prefix("gun:") if how[0].begins_with("gun:") else ""
+	var near := Args.number("near", 200.0)
+	var falling := Args.text("when") == "down"
+	var film := OS.has_feature("movie")
+	var clock := 0.0
+	var next := Args.number("at", 3.0)
+	var taken := 0
+	var look := Quaternion.IDENTITY
+	var from := Vector3.ZERO
+	var watched: Fighter = null
+	var turret := ""
+	var held := 0.0
+	var fired := {}
+	while (film or taken < int(Args.number("count", 8))) and clock < Args.number("until", 60.0):
+		await get_tree().process_frame
+		var delta := get_process_delta_time()
+		clock += delta
+		held -= delta
+		_no_names()
+		game.camera_taken = true
+		for layer: CanvasLayer in game.find_children("*", "CanvasLayer", true, false):
+			layer.visible = false
+		var c: Combat = game.combat
+		var shooting := false
+		var spot := Vector3.ZERO
+		var goal := Vector3.ZERO
+		var steady := 9.0
+		var cut := false
+		if gun != "":
+			# Behind the gun and a little above it (below it for the belly), along the barrels.
+			for key: String in c._bursts:
+				if c._bursts[key] > 0:
+					fired[key] = clock
+				if gun in key and fired.get(key, -9.0) > clock - 0.15 and held <= 0.0 and (turret == "" or fired.get(turret, -9.0) < clock - 1.5):
+					cut = turret != key
+					turret = key
+					held = 3.0
+			if turret == "":
+				continue
+			shooting = c._bursts.get(turret, 0) > 1
+			var pivot: Dictionary = game.hull._pivots[turret]
+			var along: Vector3 = -(pivot.guns as Node3D).global_basis.z.normalized()
+			var up := 1.0 if game.hull.turrets[turret].up else -1.0
+			var side := along.cross(Vector3.UP).normalized() * float(how[3])
+			spot = (pivot.guns as Node3D).global_position - along * float(how[1]) + Vector3.UP * up * float(how[2]) + side
+			goal = (pivot.guns as Node3D).global_position + along * 7.0
+			# Never into the plane.
+			var level := (pivot.guns as Node3D).global_position.y
+			spot.y = maxf(spot.y, level + 0.6) if up > 0.0 else minf(spot.y, level - 0.35)
+			steady = 5.0
+		else:
+			var best := INF
+			var was := watched
+			watched = null
+			for f: Fighter in c.fighters.values():
+				# Stays with the one it follows unless another is much nearer.
+				var worth := f.global_position.length() * (0.4 if f == was else 1.0)
+				if worth < best and f.visible and (f.phase == Fighter.DOWN) == falling and (not chase or falling or f.phase in [Fighter.RUN, Fighter.BREAK]):
+					best = worth
+					watched = f
+			if watched == null:
+				continue
+			cut = watched != was
+			var at := watched.global_position
+			if chase:
+				var out := Vector3(at.x, at.y * 0.4, at.z).normalized()
+				var beside := out.cross(Vector3.UP).normalized() * float(how[1]) * 0.42
+				spot = at + out * float(how[1]) + Vector3.UP * float(how[2]) + beside
+				goal = at + (spot - at - beside).normalized() * -20.0
+				steady = 14.0
+			else:
+				spot = Vector3(float(how[0]), float(how[1]), float(how[2]))
+				goal = at
+			shooting = at.length() < near and (falling or chase or c._bursts.values().any(func(n: int) -> bool: return n > 0))
+		var want := Quaternion(Basis.looking_at(goal - spot, Vector3.UP))
+		var part := 1.0 if cut else 1.0 - exp(-delta * steady)
+		look = look.slerp(want, part) if not cut else want
+		from = from.lerp(spot, part) if gun != "" and not cut else spot
+		game._camera.fov = float(how[4] if gun != "" else how[3])
+		game._camera.transform = Transform3D(Basis(look), from)
+		if not film and shooting and not cut and clock > next:
+			next = clock + Args.number("every", 0.9)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg(Args.text("snap").replace("#", "%02d" % taken), 0.92)
+			taken += 1
+	print("hunt took ", taken)
+	get_tree().quit()
+
+
 ## Shells right beside the plane, caught in the middle of the flash.
 func _near_bursts() -> void:
 	seed(5)
@@ -478,6 +660,8 @@ func _hold(state: FlightState) -> void:
 	state.speed = 0.0 if n[2] == 0.0 else 75.0
 	game.mission.doors_open = Args.has("doors")
 	state.altitude = n[2] if n[2] > 0.0 else FlightModel.rest_height(state)
+	if n[2] > 0.0:
+		state.ground = FlightState.FLYING
 
 
 ## Fighters that hang still beside the plane, and some damage, to look at.

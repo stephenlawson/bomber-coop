@@ -63,17 +63,18 @@ func _ready() -> void:
 	_load_settings()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
-	# Tests are silent. Normal play is not.
+	# Tests are silent. Normal play is not, and neither is a film, which plays nothing aloud.
 	for test: String in ["mute", "bot", "shots", "snap", "motion", "keys", "battle", "report", "ai-watch", "speed"]:
-		if Args.has(test):
+		if Args.has(test) and not OS.has_feature("movie"):
 			AudioServer.set_bus_mute(0, true)
 	add_child(flight)
 	add_child(outside)
 	mission.name = "Mission"
 	mission.game = self
 	flight.mission = mission
+	Mission.high = Args.has("high")
 	Mission.kind = Bombs.named(Args.text("bombs", "500"))
-	_use_plane(Args.text("plane", "b29"))
+	_use_plane(Args.text("plane", "b29") if not Mission.high else "b29")
 	add_child(mission)
 	flak.name = "Flak"
 	flak.game = self
@@ -120,7 +121,7 @@ func _ready() -> void:
 	add_child(_camera)
 	flight.begin(_in_the_air())
 	# Tests start in the air unless they ask for the mission.
-	_wants_mission = Args.has("mission") or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
+	_wants_mission = Args.has("mission") or Mission.high or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
 		or Args.has("snap") or Args.has("motion") or Args.has("keys") or Args.has("battle") or Args.has("report") or Args.has("ai-watch") or Args.has("speed"))
 
 	Net.started.connect(_on_started)
@@ -161,7 +162,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -196,6 +197,7 @@ func _open_menu(message := "") -> void:
 		if Net.host():
 			_find_way_in(internet, Net.DEFAULT_PORT))
 	_menu.plane_picked.connect(_use_plane)
+	_menu.high_picked.connect(_pick_high)
 	_menu.show_marks(marks_fighters)
 	_menu.marks_picked.connect(func(yes: bool) -> void:
 		marks_fighters = yes
@@ -225,8 +227,21 @@ func _find_way_in(internet: bool, port: int) -> void:
 		way_in.open(port)
 
 
+## Only the B-29 can carry the bombs of the high mission.
+func _pick_high(yes: bool) -> void:
+	if yes:
+		Mission.kind = Bombs.LITTLE_BOY
+		if hull.title != "b29":
+			_use_plane("b29")
+			_menu.show_plane("b29")
+	elif Bombs.atomic(Mission.kind):
+		Mission.kind = Bombs.USUAL
+	_menu.show_bombs(hull.title)
+
+
 func _read_menu() -> void:
 	_wants_mission = _menu.wants_mission()
+	Mission.high = _menu.wants_high()
 	ai.on = _menu.ai_skill() >= 0
 	ai.skill = maxi(_menu.ai_skill(), 0)
 	Difficulty.pick(_menu.difficulty())
@@ -953,7 +968,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mine.station == "pilot" and mission.on:
 					flight.move_lever()
 			KEY_TAB:
-				if mission.on and mission.step != Mission.OVER:
+				if mission.on and (mission.step != Mission.OVER or Mission.high):
 					_show_report(not _report_open)
 			KEY_ENTER, KEY_KP_ENTER:
 				if _report_open and mission.step != Mission.OVER:
@@ -1041,6 +1056,11 @@ func mission_moved() -> void:
 		_chart.clear_trail()
 	match mission.step:
 		Mission.TAKE_OFF: _show_report(false)
+		Mission.OUTBOUND when Mission.high:
+			_chart.clear_trail()
+			_show_report(false)
+			_hud.notice("31,000 feet. The city is ahead, to the west")
+		Mission.HOMEWARD when Mission.high: pass
 		Mission.OUTBOUND: _hud.notice("Airborne. The target is to the north-east")
 		Mission.BOMB_RUN: _hud.notice("Target ahead. Bombardier, take the sight")
 		Mission.HOMEWARD: _hud.notice("Bombs gone. Turn for home" if mission.bombs == 0 else "Leaving the target. Turn for home")
@@ -1157,7 +1177,7 @@ func _update_hud(mine: CrewMember) -> void:
 			"+" if climb > 0 else "-" if climb < 0 else "", _commas(absi(climb)),
 			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0), _commas(roundi(flight.mass / FlightModel.POUND / 100.0) * 100)] + wheels + ("" if shows_plane else _engine_report()) + "\n" + keys)
 	elif sight.open:
-		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.stick)
+		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %s   F back to the guns" % ("%d bombs" % Mission.stick if Mission.stick > 1 else "it"))
 	elif mine.seated:
 		var help := "E leave seat"
 		var mends: bool = hull.stations[mine.station].get("mends", false)

@@ -12,6 +12,7 @@ extends RefCounted
 ## direct: what one does to the building it lands on, where 1 flattens it.
 ## reach: how many meters from a wall it still does harm. crater: meters of burnt ground.
 ## heavy: 1 breaks a big hall as easily as a shed.
+## kilotons, burst: an atomic bomb, and how many meters up it goes off. See atom_burst.gd.
 ## halls: how badly it can wreck the biggest halls, however many hit. Less than 1 leaves them standing.
 const KINDS := [
 	{"pounds": 100, "model": "M30", "b17": [42], "b29": [16, 16], "direct": 0.20, "reach": 20.0, "crater": 5.0, "blast": 0.55, "heavy": 0.0, "halls": 0.4, "wide": 0.208, "long": 0.98, "use": "airfields, trucks and guns in the open"},
@@ -23,8 +24,12 @@ const KINDS := [
 	{"pounds": 500, "name": "incendiary", "model": "E46", "b29": [16, 16], "direct": 0.13, "reach": 16.0, "crater": 7.0, "blast": 0.40, "heavy": 0.0, "halls": 1.0, "wide": 0.370, "long": 1.50, "short": 1.42, "nose": 0.10, "use": "setting wide areas on fire. Each cluster scatters 38 napalm bomblets", "scatters": 7},
 	{"pounds": 4000, "model": "M56", "b29": [2, 2], "direct": 2.30, "reach": 112.0, "crater": 19.0, "blast": 2.40, "heavy": 0.5, "halls": 1.0, "wide": 0.800, "long": 2.75, "nose": 0.13, "use": "whole blocks. A thin case full of explosive"},
 	{"pounds": 6300, "weighs": 10300, "name": "Pumpkin", "model": "Pumpkin", "b29": [1, 0], "direct": 3.20, "reach": 155.0, "crater": 27.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 1.290, "long": 2.75, "alone": -0.605, "use": "one great blast. The case of the Fat Man, filled with ordinary explosive"},
+	{"pounds": 9700, "name": "Little Boy", "model": "Mk 1", "b29": [1, 0], "kilotons": 15.0, "burst": 580.0, "direct": 9.0, "reach": 1700.0, "crater": 1650.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 0.711, "long": 3.05, "short": 2.78, "alone": -0.420, "use": "a whole city. A uranium bomb as strong as 15,000 tons of TNT"},
+	{"pounds": 10300, "name": "Fat Man", "model": "Mk 3", "b29": [1, 0], "kilotons": 21.0, "burst": 503.0, "direct": 9.0, "reach": 1900.0, "crater": 1850.0, "blast": 3.00, "heavy": 1.0, "halls": 1.0, "wide": 1.290, "long": 2.75, "alone": -0.605, "use": "a whole city. A plutonium bomb as strong as 21,000 tons of TNT"},
 ]
-const ORDER: Array[int] = [0, 1, 2, 6, 3, 4, 5, 7, 8]      # by weight
+const LITTLE_BOY := 9
+const FAT_MAN := 10
+const ORDER: Array[int] = [0, 1, 2, 6, 3, 4, 5, 7, 8, 9, 10]      # by weight
 const USUAL := 2
 const APART := 0.012           # between two bombs in the racks
 
@@ -32,7 +37,13 @@ static var _meshes: Dictionary[int, ArrayMesh] = {}
 
 
 static func title(kind: int) -> String:
+	if atomic(kind):
+		return KINDS[kind].name
 	return ("%s lb" % ("%d,%03d" % [KINDS[kind].pounds / 1000, KINDS[kind].pounds % 1000] if KINDS[kind].pounds >= 1000 else str(KINDS[kind].pounds))) + (" " + str(KINDS[kind].name) if KINDS[kind].has("name") else "")
+
+
+static func atomic(kind: int) -> bool:
+	return KINDS[kind].has("kilotons")
 
 
 ## Pounds of one bomb. The Pumpkin is known by the explosive inside.
@@ -71,7 +82,7 @@ static func length(plane: String, kind: int) -> float:
 ## The kind that a test asks for: its weight, or a name such as incendiary.
 static func named(what: String) -> int:
 	for i in KINDS.size():
-		if str(KINDS[i].get("name", "")).to_lower() == what.to_lower() and what != "":
+		if str(KINDS[i].get("name", "")).to_lower() == what.to_lower().replace("-", " ") and what != "":
 			return i
 	return weighing(int(what)) if what.is_valid_int() else USUAL
 
@@ -186,6 +197,8 @@ static func mesh(kind: int) -> ArrayMesh:
 	var steel := SurfaceTool.new()
 	for st: SurfaceTool in [body, bands, steel]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if kind == LITTLE_BOY:
+		return _little_boy()
 	if k.has("alone"):
 		return _pumpkin(kind)
 	var nose: float = 0.36 if k.has("pierces") else k.get("nose", 0.24)       # how much of its length is the nose
@@ -225,6 +238,50 @@ static func mesh(kind: int) -> ArrayMesh:
 		st.commit(out)
 		out.surface_set_material(i, paints[i])
 	_meshes[kind] = out
+	return out
+
+
+## The Little Boy: a dark gun barrel in a casing, with a blunt nose, a thin tail and a box of fins.
+static func _little_boy() -> ArrayMesh:
+	var k: Dictionary = KINDS[LITTLE_BOY]
+	var r: float = k.wide * 0.5
+	var long: float = k.long
+	var body := SurfaceTool.new()
+	var seams := SurfaceTool.new()
+	var steel := SurfaceTool.new()
+	for st: SurfaceTool in [body, seams, steel]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(0.0, 0.40), Vector2(0.004, 0.52)]
+	for i in 9:                                          # the blunt nose
+		var a := i / 8.0 * PI * 0.5
+		profile.append(Vector2(0.004 + 0.066 * (1.0 - cos(a)), 0.52 + 0.48 * sin(a)))
+	profile.append_array([Vector2(0.50, 1.0), Vector2(0.52, 0.985), Vector2(0.66, 0.70), Vector2(0.72, 0.60), Vector2(0.94, 0.56), Vector2(0.94, 0.0)])
+	_turned(body, profile, r, long)
+	for at: float in [0.075, 0.215, 0.500]:              # where the pieces of the casing are bolted together
+		_turned(seams, [Vector2(at, 0.99), Vector2(at + 0.001, 1.012), Vector2(at + 0.013, 1.012), Vector2(at + 0.014, 0.99)], r, long)
+	for i in 12:                                         # the bolts round the nose
+		var out_ := Vector3.UP.rotated(Vector3.BACK, i * TAU / 12.0)
+		_box(steel, out_ * r * 1.006 + Vector3(0, 0, (0.145 - 0.5) * long), Vector3(0.022, 0.012, 0.022), Basis(Vector3.BACK, i * TAU / 12.0))
+	for i in 4:
+		var turn := Basis(Vector3.BACK, i * PI * 0.5)
+		var slant := Basis(Vector3.BACK, i * PI * 0.5 + PI * 0.25)
+		_box(body, turn * Vector3(0, r * 0.70, 0.415 * long), Vector3(r * 1.41, 0.008, 0.165 * long), turn)
+		_box(body, slant * Vector3(0, r * 0.72, 0.360 * long), Vector3(0.008, r * 0.56, 0.270 * long), slant)
+		# The radar antennas that measure its height above the ground.
+		var side := Basis(Vector3.BACK, (i / 2) * PI + (0.62 if i % 2 else -0.62) + PI * 0.5)
+		_box(steel, side * Vector3(0, r + 0.050, (0.34 - 0.5) * long), Vector3(0.010, 0.100, 0.010), side)
+		_box(steel, side * Vector3(0, r + 0.098, (0.34 - 0.5) * long), Vector3(0.008, 0.008, 0.340), side)
+	_box(steel, Vector3(0, r + 0.022, -0.045 * long), Vector3(0.030, 0.060, 0.110), Basis.IDENTITY)      # the one lug it hangs from
+	for x: float in [-0.055, 0.055]:                     # the plugs pulled when it falls
+		_box(steel, Vector3(x, r + 0.006, 0.055 * long), Vector3(0.034, 0.020, 0.034), Basis.IDENTITY)
+	var out := ArrayMesh.new()
+	var paints := [Materials.painted(Color(0.098, 0.108, 0.098), 0.14, 0.10, 0.62), Materials.painted(Color(0.060, 0.066, 0.060), 0.05, 0.2, 0.55), Materials.painted(Color(0.30, 0.30, 0.29), 0.05, 0.6, 0.45)]
+	for i in 3:
+		var st: SurfaceTool = [body, seams, steel][i]
+		st.index()
+		st.commit(out)
+		out.surface_set_material(i, paints[i])
+	_meshes[LITTLE_BOY] = out
 	return out
 
 

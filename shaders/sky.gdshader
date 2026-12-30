@@ -6,12 +6,15 @@ uniform vec3 haze : source_color = vec3(0.62, 0.70, 0.78);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.93, 0.80);
 // Direction towards the sun, in world space (not turned with the plane).
 uniform vec3 sun_dir = vec3(0.4, 0.5, 0.3);
+uniform float height = 1000.0;
 uniform sampler2D noise : hint_default_white, filter_linear_mipmap, repeat_enable;
 
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	float up = max(d.y, 0.0);
-	vec3 color = mix(haze, zenith, pow(1.0 - exp(-up * 3.6), 0.85));
+	// Up high most of the air is below, and the sky turns dark blue.
+	float thin = smoothstep(2500.0, 10500.0, height);
+	vec3 color = mix(haze, zenith * mix(vec3(1.0), vec3(0.34, 0.40, 0.55), thin), pow(1.0 - exp(-up * mix(3.6, 7.0, thin)), 0.85));
 	float towards = max(dot(d, normalize(sun_dir)), 0.0);
 	color += sun_color * (pow(towards, 8.0) * 0.16 + pow(towards, 180.0) * 0.5);
 	if (!AT_CUBEMAP_PASS) {

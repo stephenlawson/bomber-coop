@@ -6,10 +6,8 @@ extends Control
 ##
 ## On the map everything is in meters like in land.gd: x is east, z is south.
 
-const NORTH := -37600.0              # the top and bottom of the sheet
-const SOUTH := 7800.0
-const MIDDLE := 5600.0               # x in the middle of the sheet
-const NARROWEST := 33000.0           # always show at least this much from west to east
+const SHEET := [-37600.0, 7800.0, 5600.0, 33000.0]      # top, bottom, x in the middle, and at least this much from west to east
+const HIGH_SHEET := [-222000.0, -177500.0, 13500.0, 70000.0]     # for the city
 const TRAIL_STEP := 500.0
 const MILE := 1609.344
 const NAUTICAL := 1852.0
@@ -18,6 +16,8 @@ const MPH := 2.236936
 ## Where the home runway is, in minutes of latitude and longitude. Made up.
 const HOME_LAT := 32.0 * 60.0 + 47.0
 const HOME_LON := 137.0 * 60.0 + 21.0
+const HIGH_LAT := 32.0 * 60.0 + 35.5
+const HIGH_LON := 132.0 * 60.0 + 27.0
 const LON_MINUTE := 1556.0           # meters, this far north
 const ISLE_NAMES := ["ANVIL I.", "BUTTON I.", "SADDLE I."]
 const NAMES_AT := [Vector2(1900, -13400), Vector2(10700, -16950), Vector2(-3900, -18150)]
@@ -32,6 +32,15 @@ const MARK := Color(0.07, 0.16, 0.50)      # blue pencil, for the plane
 
 static var _curves := {}             # height and depth lines, worked out once
 
+static var _paper: ImageTexture      # the bay as it is printed
+
+var _north := 0.0
+var _south := 1.0
+var _middle := 0.0
+var _narrowest := 1.0
+var _lat := HOME_LAT
+var _lon := HOME_LON
+var _high := false                   # which of the two charts is on the table
 var _view := SubViewport.new()
 var _table := ColorRect.new()
 var _under := Control.new()
@@ -95,7 +104,20 @@ void fragment() {
 	_log.draw.connect(_draw_log)
 	_plane.hide()
 	resized.connect(_layout)
+	_pick_sheet()
 	_layout()
+
+
+## Lays out the chart for the mission.
+func _pick_sheet() -> void:
+	_high = Mission.high
+	var sheet: Array = HIGH_SHEET if _high else SHEET
+	_north = sheet[0]
+	_south = sheet[1]
+	_middle = sheet[2]
+	_narrowest = sheet[3]
+	_lat = HIGH_LAT if _high else HOME_LAT
+	_lon = HIGH_LON if _high else HOME_LON
 
 
 ## Call every frame with where the plane is. Homeward turns the log around.
@@ -104,6 +126,9 @@ func show_state(s: FlightState, homeward: bool) -> void:
 	if _trail.is_empty() or _trail[-1].distance_to(here) >= TRAIL_STEP:
 		_trail.append(here)
 		_dots.queue_redraw()
+	if _high != Mission.high:
+		_pick_sheet()
+		_layout()
 	if is_inside_tree() and _pixels() != _drawn_for:
 		_layout()
 	var spot := _spot(here).clamp(_neat.position, _neat.end)
@@ -111,14 +136,16 @@ func show_state(s: FlightState, homeward: bool) -> void:
 	_plane.position = spot
 	_plane.rotation = s.heading
 
-	var place := Vector2.ZERO if homeward else Land.TARGET
+	var place := Vector2.ZERO if homeward else Land.target
+	if homeward and _high:           # the base is far beyond the edge of the chart
+		place = City.PLACE + Vector2.from_angle(deg_to_rad(Mission.HIGH_RUN + Mission.ESCAPE + 90.0) - PI * 0.5) * 2400000.0
 	var away := here.distance_to(place)
 	var over_ground := s.speed * cos(s.pitch)
 	var steer := Land.heading_to(s, place)
 	var off := int(round(rad_to_deg(wrapf(steer - s.heading, -PI, PI))))
 	var minutes := away / maxf(over_ground, 0.1) / 60.0
 	var notes := PackedStringArray([
-		_angle(HOME_LAT - s.z / NAUTICAL, "N"), _angle(HOME_LON + s.x / LON_MINUTE, "E"),
+		_angle(_lat - s.z / NAUTICAL, "N"), _angle(_lon + s.x / LON_MINUTE, "E"),
 		_degrees(s.heading), "%d mph" % roundi(over_ground * MPH), _feet(s.altitude),
 		"TO HOME FIELD" if homeward else "TO THE TARGET",
 		_degrees(steer),
@@ -156,7 +183,7 @@ func _pixels() -> Vector3:
 
 
 func _spot(p: Vector2) -> Vector2:
-	return _neat.get_center() + (p - Vector2(MIDDLE, (NORTH + SOUTH) * 0.5)) * _scale
+	return _neat.get_center() + (p - Vector2(_middle, (_north + _south) * 0.5)) * _scale
 
 
 func _layout() -> void:
@@ -170,7 +197,7 @@ func _layout() -> void:
 	var sheet := Rect2(0, gap, minf(size.x - pad.x - gap * 3.0, _tall * 1.62), _tall - gap * 2.0)
 	sheet.position.x = (size.x - sheet.size.x - pad.x - gap) * 0.5
 	_neat = sheet.grow(-_tall * 0.042)
-	_scale = minf(_neat.size.y / (SOUTH - NORTH), _neat.size.x / NARROWEST)
+	_scale = minf(_neat.size.y / (_south - _north), _neat.size.x / _narrowest)
 	_pad_at = Rect2(Vector2(sheet.end.x + gap, _tall * 0.045), pad)
 
 	Report.lay(_table, Rect2(Vector2.ZERO, size), _tall / 900.0)
@@ -270,8 +297,8 @@ func _shore(which: int, out: float) -> PackedVector2Array:
 	var line := PackedVector2Array()
 	if which < 0:
 		var half_wide := _neat.size.x * 0.5 / _scale + 500.0
-		var x := MIDDLE - half_wide
-		while x <= MIDDLE + half_wide:
+		var x := _middle - half_wide
+		while x <= _middle + half_wide:
 			line.append(Vector2(x, Land.coast(x) + out + _rough(x)))
 			x += 140.0
 		return line
@@ -296,8 +323,8 @@ func _on_map(line: PackedVector2Array) -> PackedVector2Array:
 func _fill(which: int, out: float, color: Color) -> void:
 	var line := _shore(which, out)
 	if which < 0:
-		line.append(Vector2(line[-1].x, NORTH - 2000.0))
-		line.append(Vector2(line[0].x, NORTH - 2000.0))
+		line.append(Vector2(line[-1].x, _north - 2000.0))
+		line.append(Vector2(line[0].x, _north - 2000.0))
 	_map.draw_colored_polygon(_on_map(line), color)
 
 
@@ -337,7 +364,62 @@ func _draw_pencil(middle: Vector2, long: float) -> void:
 	_under.draw_set_transform(Vector2.ZERO)
 
 
+## The bay in the colors of the chart, worked out once from the same map as the ground.
+static func _print_bay() -> ImageTexture:
+	if _paper:
+		return _paper
+	City._maps()
+	const WIDE := 100000.0
+	const N := 1600
+	var bay := City._bay
+	var each := City.BAY / bay.get_width()
+	var data := PackedByteArray()
+	data.resize(N * N * 3)
+	var at := 0
+	for row in N:
+		var y := int(((row + 0.5) / N - 0.5) * WIDE / each + bay.get_height() * 0.5)
+		for i in N:
+			var x := int(((i + 0.5) / N - 0.5) * WIDE / each + bay.get_width() * 0.5)
+			var c := bay.get_pixel(x, y)
+			var tone := Color(0.79, 0.82, 0.77)
+			if c.r > 0.5:
+				tone = Color(0.84, 0.75, 0.54).lerp(Color(0.70, 0.56, 0.36), clampf(c.b * 1.5, 0.0, 0.8))
+				tone = tone * lerpf(0.78, 1.10, clampf(c.a, 0.0, 1.0))
+			elif c.g > 0.05:
+				tone = tone.lerp(Color(0.62, 0.74, 0.76), clampf(c.g * 1.8, 0.0, 0.8))
+			if absf(c.r - 0.5) < 0.30:
+				tone = tone.lerp(INK, 0.75)
+			data[at] = int(clampf(tone.r, 0.0, 1.0) * 255.0)
+			data[at + 1] = int(clampf(tone.g, 0.0, 1.0) * 255.0)
+			data[at + 2] = int(clampf(tone.b, 0.0, 1.0) * 255.0)
+			at += 3
+	_paper = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RGB8, data))
+	return _paper
+
+
+func _draw_bay() -> void:
+	var u := _tall / 900.0
+	var half := Vector2.ONE * 50000.0
+	_map.draw_texture_rect(_print_bay(), Rect2(_spot(City.PLACE - half) - _neat.position, half * 2.0 * _scale), false, Color(1, 1, 1, 0.92))
+	_draw_grid(u)
+	var upright := Report.face(Report.PRINTED, 700)
+	# The rivers and the streets around them.
+	var town := _spot(City.PLACE + Vector2(200, 200)) - _neat.position
+	for i in 9:
+		for k in 9:
+			var p := Vector2(i - 4, k - 4) * 640.0
+			if p.length() < 2900.0 and City.is_land(City.PLACE.x + p.x, City.PLACE.y + p.y):
+				_map.draw_rect(Rect2(town + (p - Vector2.ONE * 230.0) * _scale, Vector2.ONE * 460.0 * _scale), Color(INK, 0.42))
+	_spread(Report.face(Report.PRINTED, 400, true), _spot(City.PLACE + Vector2(-3500, 14500)) - _neat.position, "THE  BAY", 17 * u, 4.0 * u, Color(BLUE, 0.95))
+	_spread(upright, _spot(City.PLACE + Vector2(9000, -15500)) - _neat.position, "MAINLAND", 21 * u, 13.0 * u, Color(INK, 0.85))
+	_draw_rose(Vector2(_map.size.x - _tall * 0.14, _map.size.y - _tall * 0.27), 0.088 * _tall)
+	_draw_title(Vector2(_tall * 0.19, _tall * 0.145), u)
+
+
 func _draw_map() -> void:
+	if _high:
+		_draw_bay()
+		return
 	_work_out()
 	var u := _tall / 900.0
 	_map.draw_rect(Rect2(Vector2.ZERO, _map.size), Color(0.62, 0.72, 0.73, 0.20))
@@ -401,20 +483,20 @@ static func _dashes(line: PackedVector2Array, on: float, off: float) -> PackedVe
 
 func _draw_grid(u: float) -> void:
 	for m in range(-60, 60, 5):
-		var x := _lon_at(HOME_LON - fposmod(HOME_LON, 5.0) + m)
+		var x := _lon_at(_lon - fposmod(_lon, 5.0) + m)
 		if x > 0.0 and x < _map.size.x:
 			_map.draw_line(Vector2(x, 0), Vector2(x, _map.size.y), Color(INK, 0.42), 0.8 * u)
-		var y := _lat_at(HOME_LAT - fposmod(HOME_LAT, 5.0) + m)
+		var y := _lat_at(_lat - fposmod(_lat, 5.0) + m)
 		if y > 0.0 and y < _map.size.y:
 			_map.draw_line(Vector2(0, y), Vector2(_map.size.x, y), Color(INK, 0.42), 0.8 * u)
 
 
 func _lon_at(minutes: float) -> float:
-	return _spot(Vector2((minutes - HOME_LON) * LON_MINUTE, 0)).x - _neat.position.x
+	return _spot(Vector2((minutes - _lon) * LON_MINUTE, 0)).x - _neat.position.x
 
 
 func _lat_at(minutes: float) -> float:
-	return _spot(Vector2(0, (HOME_LAT - minutes) * NAUTICAL)).y - _neat.position.y
+	return _spot(Vector2(0, (_lat - minutes) * NAUTICAL)).y - _neat.position.y
 
 
 ## Depths in fathoms, thicker near the shore as in a real survey.
@@ -426,10 +508,10 @@ func _draw_soundings(u: float) -> void:
 	var rose := _rose()
 	var legend := Rect2(_legend() - Vector2(0.165, 0.10) * _tall, Vector2(0.33, 0.29) * _tall)
 	var step := 1750.0
-	var z := NORTH
-	while z < SOUTH:
-		var x := MIDDLE - 40000.0
-		while x < MIDDLE + 40000.0:
+	var z := _north
+	while z < _south:
+		var x := _middle - 40000.0
+		while x < _middle + 40000.0:
 			var p := Vector2(x + random.randf_range(-600, 600), z + random.randf_range(-560, 560))
 			var keep := random.randf()
 			x += step
@@ -531,9 +613,9 @@ func _draw_title(at: Vector2, u: float) -> void:
 	var italic := Report.face(Report.PRINTED, 400, true)
 	Report.centered(_map, plain, at + Vector2(0, -78) * u, "ARMY AIR FORCES", 11 * u, INK)
 	Report.centered(_map, bold, at + Vector2(0, -56) * u, "SPECIAL TARGET CHART", 20 * u, INK)
-	Report.centered(_map, plain, at + Vector2(0, -34) * u, "HOME ISLAND TO THE ENGINE WORKS", 11.5 * u, INK)
+	Report.centered(_map, plain, at + Vector2(0, -34) * u, "HOME ISLAND TO THE ENGINE WORKS" if not _high else "THE CITY ON THE DELTA", 11.5 * u, INK)
 	_map.draw_line(at + Vector2(-46, -21) * u, at + Vector2(46, -21) * u, INK, 0.9 * u)
-	Report.centered(_map, italic, at + Vector2(0, -9) * u, "Soundings in fathoms", 11 * u, INK)
+	Report.centered(_map, italic, at + Vector2(0, -9) * u, "Soundings in fathoms" if not _high else "From photographs taken at 30,000 feet", 11 * u, INK)
 	Report.centered(_map, italic, at + Vector2(0, 5) * u, "Heights in feet  -  All bearings are true", 11 * u, INK)
 	_draw_scale(at + Vector2(0, 40) * u, NAUTICAL, "NAUTICAL MILES", u)
 	_draw_scale(at + Vector2(0, 88) * u, MILE, "STATUTE MILES", u)
@@ -565,7 +647,7 @@ func _draw_border() -> void:
 	_border.draw_rect(_neat, INK, false, 1.0 * u)
 	_border.draw_rect(outer, INK, false, 1.0 * u)
 	_border.draw_rect(outer.grow(4 * u), INK, false, 2.4 * u)
-	var first := int(floor(HOME_LON)) - 60
+	var first := int(floor(_lon)) - 60
 	for m in range(first, first + 120):
 		var a := clampf(_lon_at(m), 0.0, _neat.size.x) + _neat.position.x
 		var b := clampf(_lon_at(m + 1), 0.0, _neat.size.x) + _neat.position.x
@@ -576,7 +658,7 @@ func _draw_border() -> void:
 			var text := "%d°%02d'" % [m / 60, m % 60]
 			Report.centered(_border, font, Vector2(a, outer.position.y - 14 * u), text, 11 * u, INK)
 			Report.centered(_border, font, Vector2(a, outer.end.y + 14 * u), text, 11 * u, INK)
-	first = int(floor(HOME_LAT)) - 60
+	first = int(floor(_lat)) - 60
 	for m in range(first, first + 120):
 		var a := clampf(_lat_at(m + 1), 0.0, _neat.size.y) + _neat.position.y
 		var b := clampf(_lat_at(m), 0.0, _neat.size.y) + _neat.position.y
@@ -594,7 +676,44 @@ func _draw_border() -> void:
 
 # ---- what the navigator drew before takeoff ----
 
+## In from the east, a hard turn to the right after the drop, and home to the south-east.
+func _draw_high_course() -> void:
+	var u := _tall / 900.0
+	var font := Report.hand()
+	var run := Vector2.from_angle(deg_to_rad(Mission.HIGH_RUN - 90.0))
+	var target := _spot(City.PLACE)
+	var from := _spot(City.PLACE - run * Mission.HIGH_FAR)
+	_pencil.draw_line(from, target - run * 13 * u, Color(LEAD, 0.85), 1.9 * u)
+	_pencil.draw_line(from + Vector2(0, 0.6) * u, target - run * 14 * u, Color(LEAD, 0.5), 1.1 * u)
+	for i in range(5, int(Mission.HIGH_FAR / MILE), 5):
+		var at := target - run * i * MILE * _scale
+		_pencil.draw_line(at - run.orthogonal() * 5 * u, at + run.orthogonal() * 5 * u, LEAD, 1.5 * u)
+		Report.centered(_pencil, font, at + Vector2(0, 16) * u, str(i), 13 * u, LEAD)
+	_pencil.draw_set_transform(target - run * 27000.0 * _scale, run.angle() - PI)
+	Report.centered(_pencil, font, Vector2(0, -20 * u), "in %s   31,000 ft" % _degrees(deg_to_rad(Mission.HIGH_RUN)), 15 * u, LEAD)
+	_pencil.draw_set_transform(Vector2.ZERO)
+	# The turn starts at the drop, four miles short.
+	var at := City.PLACE - run * 6300.0
+	var heading := deg_to_rad(Mission.HIGH_RUN)
+	var line := PackedVector2Array([_spot(at)])
+	for i in 32:
+		heading += deg_to_rad(Mission.ESCAPE) / 32.0
+		at += Vector2.from_angle(heading - PI * 0.5) * 2400.0 * deg_to_rad(Mission.ESCAPE) / 32.0
+		line.append(_spot(at))
+	at += Vector2.from_angle(heading - PI * 0.5) * 15000.0
+	line.append(_spot(at))
+	_pencil.draw_multiline(_dashes(line, 7 * u, 4 * u), Color(LEAD, 0.9), 1.7 * u)
+	Report.centered(_pencil, font, _spot(at) + Vector2(10, -16) * u, "out %s" % _degrees(heading), 15 * u, LEAD)
+	for i in 2:
+		_pencil.draw_arc(target, (13.0 + i * 0.9) * u, 0.3 + i, 0.3 + i + TAU * 0.97, 40, RED, 1.7 * u)
+	_pencil.draw_string(font, target + Vector2(-112, -30) * u, "TARGET", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u), RED)
+	_pencil.draw_string(font, target + Vector2(-112, -14) * u, "the T bridge", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * u), RED)
+
+
 func _draw_course() -> void:
+	if _high:
+		_draw_high_course()
+		return
 	var u := _tall / 900.0
 	var home := _spot(Vector2.ZERO)
 	var target := _spot(Land.TARGET)

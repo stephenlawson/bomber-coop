@@ -106,6 +106,14 @@ func buffet(roll: float, nose: float) -> void:
 		_current.pitch_rate += nose
 
 
+## A shock wave from below throws it up. In meters per second and radians per second.
+func heave(rise: float, roll: float, nose: float) -> void:
+	if flying and _current.ground == FlightState.FLYING:
+		_current.sink -= rise
+		_current.bank_rate += roll
+		_current.pitch_rate += nose
+
+
 func _physics_process(delta: float) -> void:
 	# Bombs leave one after the other, and the plane jumps up a little as they go.
 	var was := mass

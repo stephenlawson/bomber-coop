@@ -23,6 +23,9 @@ func fly(delta: float, weave: bool, hands_off: bool) -> void:
 	f.brake = 0.0
 	if m.too_heavy():
 		m.ask_let_go.rpc_id(1)
+	if m.waiting() or m.high and m.step in [Mission.HOMEWARD, Mission.OVER]:
+		_escape(m, s, f)
+		return
 	match m.step:
 		Mission.TAKE_OFF:
 			_round = false
@@ -31,7 +34,7 @@ func fly(delta: float, weave: bool, hands_off: bool) -> void:
 			if s.lever > 0.5 and s.altitude > 60.0:
 				f.move_lever()
 			var off := 0.45 * sin(clock * 0.30) if weave and not _round and game.flak.in_reach(s) and Land.target_distance(s) > 3500.0 else 0.0
-			steer(to_target(s) + off, clampf((Mission.BRIEFED - s.altitude) * 0.03, -4.0, 6.0), _fast())
+			steer(to_target(s) + off, clampf((Mission.height() - s.altitude) * 0.03, -4.0, 6.0), _fast())
 			if m.step == Mission.BOMB_RUN and hands_off and not _round:
 				f.stick.x = 0.0
 		Mission.HOMEWARD, Mission.LANDING:
@@ -44,18 +47,30 @@ func fly(delta: float, weave: bool, hands_off: bool) -> void:
 ## The heading for the target. With bombs left after passing it, the plane first
 ## flies far enough out for a straight run in.
 func to_target(s: FlightState) -> float:
-	var way := Land.heading_to(s, Land.TARGET)
+	var way := Land.heading_to(s, Land.target)
 	var far := Land.target_distance(s)
 	if _round:
-		_round = far < 6500.0
-	elif far < 4500.0 and absf(angle_difference(s.heading, way)) > deg_to_rad(110.0):
+		_round = far < 6500.0 * Mission.wide()
+	elif far < 4500.0 * Mission.wide() and absf(angle_difference(s.heading, way)) > deg_to_rad(110.0):
 		_round = true
 	return way + PI if _round else way
 
 
 ## Fast enough in the thin air high up as well.
 func _fast() -> float:
-	return maxf(CRUISE, game.flight.stall() * 1.28)
+	return Mission.HIGH_SPEED if Mission.high else maxf(CRUISE, game.flight.stall() * 1.28)
+
+
+## Away from an atomic bomb: a hard turn to the right with the nose down and full power,
+## then straight on until the shock has passed. Then home, with the cloud on the right.
+func _escape(m: Mission, s: FlightState, f: Flight) -> void:
+	if m.waiting():
+		var off := absf(angle_difference(s.heading, m.escape_heading()))
+		steer(m.escape_heading(), -2.2 if off > 0.3 else 0.0, 175.0, deg_to_rad(41.0))
+	elif s.ground == FlightState.FLYING:
+		steer(deg_to_rad(Mission.HIGH_RUN + Mission.ESCAPE + 90.0), clampf((8900.0 - s.altitude) * 0.02, -2.0, 2.0), _fast())
+	else:
+		f.throttle_change = -1.0
 
 
 ## Straight and level, for free flight.
@@ -66,7 +81,8 @@ func cruise(delta: float, heading: float, height: float) -> void:
 
 ## Holds a heading (radians), a nose angle (degrees) and a speed. When the engines
 ## cannot give both, speed comes before height.
-func steer(heading: float, nose: float, speed: float) -> void:
+## steepest: how far it may lean in a turn, radians.
+func steer(heading: float, nose: float, speed: float, steepest := 0.42) -> void:
 	var f: Flight = game.flight
 	var s: FlightState = f.shown
 	var off := angle_difference(s.heading, heading)
@@ -77,8 +93,8 @@ func steer(heading: float, nose: float, speed: float) -> void:
 	if s.ground == FlightState.FLYING and s.altitude > 20.0:
 		nose = minf(nose, rad_to_deg((full - held) / weight) + (s.speed - slow * (1.14 if s.gear > 0.5 else 1.22)) * 0.8)
 	if s.ground == FlightState.FLYING:
-		var most := clampf((s.speed / slow - 1.05) * 2.0, 0.12, 0.42)      # turning costs speed
-		var bank := clampf(off * 1.4, -most, most)
+		var most := clampf((s.speed / slow - 1.05) * 2.0, 0.12, steepest)      # turning costs speed
+		var bank := clampf(off * 1.4 if steepest < 0.5 else off * 3.0, -most, most)
 		f.stick.x = clampf((bank - s.bank) * 4.0 - s.bank_rate * 3.0, -1.0, 1.0)
 	else:
 		f.stick.x = clampf(off * 14.0, -1.0, 1.0)

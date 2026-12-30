@@ -166,7 +166,7 @@ func radar_on() -> bool:
 	var s: FlightState = game.flight.shown
 	if not game.flak.on or not game.mission.on or game.mission.step == Mission.OVER or s.ground != FlightState.FLYING or s.altitude < Flak.LOWEST:
 		return false
-	if Land.target_distance(s) > Flak.REACH + RADAR_EARLY:
+	if Land.works_distance(s) > Flak.REACH + RADAR_EARLY:
 		return false
 	for i in Land.BATTERIES.size():
 		if not game.flak.silenced(i):

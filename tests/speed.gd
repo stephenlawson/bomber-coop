@@ -71,7 +71,15 @@ func _run() -> void:
 	var views: Array = VIEWS[game.hull.title]
 	if Args.has("bombed"):
 		views = [["bombs", Vector3(-2.0, -1.6, -16.0), 0.0, -0.52], ["bombs", Vector3(-2.0, -1.6, -16.0), 0.0, -0.52]]
+	if Args.has("burst"):                 # with --high --place=... the cloud from outside, close and far
+		views = [["city", Vector3(0, -8, 0), 0.0, -0.35], ["cloud", Vector3(0, -8, 0), 0.0, -0.35], ["old", Vector3(0, -8, 0), 0.0, -0.20]]
 	for view: Array in views:
+		if Args.has("burst") and view[0] != "city":
+			var b: AtomBurst = game.mission.burst
+			if not b.on:
+				b.begin(Land.target.x, Land.target.y, 580.0, 15.0)
+				b.felt = 2
+			b.age = 30.0 if view[0] == "cloud" else 160.0
 		game._camera.fov = 74.0
 		game._camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		await get_tree().create_timer(0.8).timeout

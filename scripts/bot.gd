@@ -75,7 +75,7 @@ func _first_aid(mine: CrewMember, delta: float) -> bool:
 	var hurt: bool = game.wounds.of(mine.id).bleed > 0.0
 	_hurt_for = _hurt_for + delta if hurt else 0.0
 	var low: bool = mine.station == "pilot" and game.mission.on and game.flight.shown.altitude < 300.0
-	var aiming: bool = mine.station == "bombardier" and game.mission.step == Mission.BOMB_RUN and Land.target_distance(game.flight.shown) < 3500.0
+	var aiming: bool = mine.station == "bombardier" and game.mission.step == Mission.BOMB_RUN and Land.target_distance(game.flight.shown) < 3500.0 * Mission.wide()
 	game.wounds.hold(_hurt_for > 4.0 and not low and not aiming)
 	return game.wounds.busy()
 
@@ -311,7 +311,7 @@ func _fly_mission(mine: CrewMember) -> void:
 	var s: FlightState = game.flight.shown
 	var taken: int = game.seats.get("bombardier", 0)
 	# Alone, it lines the plane up and then changes seats.
-	if (game.crew.size() == 1 or Args.has("crew")) and m.step == Mission.BOMB_RUN and Land.target_distance(s) < (3500.0 if Args.has("weave") else 7500.0):
+	if (game.crew.size() == 1 or Args.has("crew")) and m.step == Mission.BOMB_RUN and Land.target_distance(s) < (3500.0 if Args.has("weave") else 7500.0) * Mission.wide():
 		_bomb(mine, 0.0)
 		return
 	if not _take_seat(mine, "pilot"):
@@ -341,14 +341,14 @@ func _bomb(mine: CrewMember, _delta: float) -> void:
 		m.ask_doors.rpc_id(1, true)
 	var hit := Mission.impact(s)
 	var ahead := Vector2(sin(s.heading), -cos(s.heading))
-	var to := Vector2(Land.TARGET.x + 60.0 - hit[0], Land.TARGET.y - 60.0 - hit[1])
+	var to := Mission.aim() - Vector2(hit[0], hit[1])
 	var off := Vector2(ahead.x, ahead.y).angle_to(to)
 	var way := clampf(off * 6.0, -1.0, 1.0) if to.length() > 500.0 else 0.0
 	game.sight.steer = way
 	m.nudge.rpc_id(game.flying_id(), way)
 	var gap := to.dot(ahead)
 	# One stick on each half of the works.
-	var aim := 90.0 if m.bombs > Mission.stick else -60.0
+	var aim := 90.0 if m.bombs > Mission.stick else (-60.0 if Mission.load_size > 1 else 15.0)
 	if gap < aim and m.doors > 0.95 and _time - _dropped_at > 0.5:
 		_dropped_at = _time
 		m.ask_release.rpc_id(1, s.pack())

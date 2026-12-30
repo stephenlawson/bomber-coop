@@ -4,6 +4,8 @@ render_mode fog_disabled, ambient_light_disabled, cull_back;
 // offsets below say which part of the world that is, and are worked out in
 // 64-bit on the CPU so the ground never shimmers however far you fly.
 
+#include "res://shaders/air.gdshaderinc"
+
 uniform ivec2 field_base;
 uniform vec2 field_frac;
 uniform vec2 near_offset;   // position modulo 2048 m
@@ -69,7 +71,7 @@ float stripe(float d, float half_wide, float wide) {
 
 // The sun lights everything evenly, except where something casts a shadow.
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) {
+	if (LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT > 0.0) {      // not the flash of a bomb
 		DIFFUSE_LIGHT += vec3(mix(0.40, 1.0, ATTENUATION));
 	}
 }
@@ -267,7 +269,6 @@ void fragment() {
 	color *= 1.0 - 0.52 * smoothstep(cloud_cover, cloud_cover + 0.10, c);
 
 	color *= 2.5;
-	float air = 1.0 - exp(-dist / 26000.0);
-	ALBEDO = mix(color, haze, clamp(air, 0.0, 1.0));
+	ALBEDO = mix(color, haze, haze_between(dist, place.y));
 	SPECULAR = 0.0;
 }

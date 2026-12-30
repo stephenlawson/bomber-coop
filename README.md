@@ -2,7 +2,11 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
+[![A loop from the trailer: both bombers, the gunners, fighters going down, bombs and the mushroom cloud](docs/video/trailer.gif)](docs/video/trailer.mp4)
+
+**[Watch the trailer with sound](docs/video/trailer.mp4)** (40 seconds)
+
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. A second, short one drops a single atomic bomb from 31,000 feet and has to get away from the shock wave. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ## Download
 
@@ -14,37 +18,45 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 
 To play together, see [how to host and join](https://github.com/stephenlawson/bomber-coop/releases/latest). Do not use the green **Code** button for playing, it does not contain the exe.
 
-![The bomber](docs/images/outside.jpg)
+![A Zero goes down in flames under the bomber](docs/images/shot_down.jpg)
 
-![The airfield](docs/images/airfield.jpg)
+### The fight
 
-![The bombsight over the engine works](docs/images/bombsight.jpg)
+| ![The B-17's ball turret at work](docs/images/b17_ball_fight.jpg) | ![A Zero comes in on the B-17](docs/images/fight.jpg) |
+|:---:|:---:|
+| The B-17's ball turret at work | A Zero comes in on the B-17 |
+| ![The B-17's top turret](docs/images/b17_top_fight.jpg) | ![The B-29's upper turret, steered from a sight in the cabin](docs/images/b29_turrets.jpg) |
+| The B-17's top turret | The B-29's upper turret, steered from a sight in the cabin |
+| ![Aiming two turrets from the left blister](docs/images/blister.jpg) | ![The top gunner's sight](docs/images/top_sight.jpg) |
+| Aiming two turrets from the left blister | The top gunner's sight |
+| ![Bombs away, in the middle of the flak](docs/images/bombs_away.jpg) | ![2,000 lb bombs on the engine works](docs/images/bombs_2000.jpg) |
+| Bombs away, in the middle of the flak | 2,000 lb bombs on the engine works |
 
-![The navigator's chart](docs/images/chart.jpg)
+### The planes
 
-![Flak on the bomb run](docs/images/flak.jpg)
+| ![The B-29](docs/images/outside.jpg) | ![The B-17](docs/images/b17_outside.jpg) |
+|:---:|:---:|
+| The B-29 | The B-17 |
+| ![The B-29's tail](docs/images/tail.jpg) | ![The B-17's nose and chin turret](docs/images/b17_nose_out.jpg) |
+| The B-29's tail | The B-17's nose and chin turret |
+| ![The home airfield](docs/images/airfield.jpg) | ![The harbor at the target](docs/images/harbor.jpg) |
+| The home airfield | The harbor at the target |
 
-![The works after the bombs](docs/images/target.jpg)
+### Inside
 
-![The harbor at the target](docs/images/harbor.jpg)
+| ![The B-29's gunners' cabin](docs/images/gunners.jpg) | ![The B-29's cockpit](docs/images/cockpit.jpg) |
+|:---:|:---:|
+| The B-29's gunners' cabin | The B-29's cockpit |
+| ![The B-17's nose](docs/images/b17_nose.jpg) | ![The B-17's radio room](docs/images/b17_radio_room.jpg) |
+| The B-17's nose | The B-17's radio room |
+| ![The B-17's waist](docs/images/b17_waist.jpg) | ![The waist gunner's view](docs/images/b17_waist_gun.jpg) |
+| The B-17's waist | The waist gunner's view |
+| ![Inside the ball turret](docs/images/b17_ball.jpg) | ![The B-29's tail gunner](docs/images/tail_gunner.jpg) |
+| Inside the ball turret | The B-29's tail gunner |
+| ![The bombsight over the engine works](docs/images/bombsight.jpg) | ![The navigator's chart](docs/images/chart.jpg) |
+| The bombsight over the engine works | The navigator's chart |
 
-![Fighters attacking](docs/images/fight.jpg)
-
-![The right blister, with the sight that steers the turrets](docs/images/blister.jpg)
-
-![The tail gunner's view](docs/images/tail_gunner.jpg)
-
-![The B-17's tail gunner, looking along the ring and pin](docs/images/b17_tail_gunner.jpg)
-
-![The tail from outside](docs/images/tail.jpg)
-
-![Gunners' cabin, with the switch box between the blisters](docs/images/gunners.jpg)
-
-![Cockpit](docs/images/cockpit.jpg)
-
-![The B-17's radio room](docs/images/b17_radio_room.jpg)
-
-![The B-17's waist](docs/images/b17_waist.jpg)
+All pictures and the trailer were taken in the game.
 
 The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). Much of the equipment was made with ChatGPT, and the rest of the interior is built in code to fit the hull.
 
@@ -90,6 +102,8 @@ The host picks the mission or free flight, and how hard it is, on the start scre
 4. **Bomb it.** Fly steady from about 2 miles out. The bombardier opens the doors, takes the sight and lines up the plane.
 5. **Fly home and land.** Throttle back, lower the wheels with G and follow the line of advice at the top left. Touch down at about 110 mph in a B-29 and 80 in a B-17, then hold Space.
 
+![Flak on the bomb run](docs/images/flak.jpg)
+
 You can also land on the belly. Hitting the ground hard, a wing first, or coming down in the sea ends the mission. The host presses Enter to fly again.
 
 | Bombardier | What it does |
@@ -114,8 +128,10 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 | 2,000 lb M66 | 4 | 8 | 76 m | One flattens a hall and hurts its neighbors |
 | 4,000 lb M56 | | 4 | 112 m | Whole blocks |
 | 6,300 lb Pumpkin | | 1 | 155 m | One chance. The Fat Man's case with ordinary explosive, alone in the front bay |
+| Little Boy | | 1 | miles | Atomic, as strong as 15,000 tons of TNT. From 4,000 feet nobody in the plane survives it either |
+| Fat Man | | 1 | miles | Atomic, 21,000 tons |
 
-![2,000 lb bombs on the engine works](docs/images/bombs_2000.jpg)
+![The works after the bombs](docs/images/target.jpg)
 
 ![A Pumpkin bomb, seen through the window in the door](docs/images/b29_pumpkin.jpg)
 
@@ -184,6 +200,29 @@ Turrets stop before they point at your own plane. **The B-17's side guns do not:
 ![Rounds hitting a hangar at the home airfield](docs/images/impacts.jpg)
 
 Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time on normal. The host can press F2 to stop or restart them.
+
+## The high mission
+
+![Fat Man's cloud from the escape turn](docs/images/atomic_cloud.jpg)
+
+Pick **High mission** at the top of the start screen. It takes about 8 minutes, only in the B-29. You start at 31,000 feet, 28 miles from a city on a river delta. The city is roughly the shape of Hiroshima, but not a copy of it. Up here there are no fighters and no flak. The bomb is the danger.
+
+1. **The run.** Hold 265 degrees. The bombardier opens the doors and aims at the T-shaped bridge.
+2. **The turn.** The bomb falls for about 43 seconds. The plane suddenly weighs five tons less. Turn hard right by 155 degrees at once, nose a little down, full power.
+3. **The flash.** Do not look at it.
+4. **The shock wave.** It spreads at about the speed of sound, so it takes most of a minute to catch up with you. About 10 miles out it throws the plane around at 2 to 3 g. A weaker one follows, thrown back by the ground. Fly on towards the burst and it tears the wings. Much closer, it breaks the plane apart.
+
+The cloud passes your height within a few minutes. The tail gunner has the best view of it.
+
+![Little Boy in the bomb bay](docs/images/little_boy.jpg)
+
+![Little Boy leaves the bay](docs/images/released.jpg)
+
+![The city through the bombsight](docs/images/city_sight.jpg)
+
+**What it leaves out:** the heat, the radiation and the electromagnetic pulse, for now. The turrets stay on the plane, although the real ones were removed. How strong the blast is at each distance, how fast the bomb falls and how high the cloud climbs follow the [sources](docs/tech.md#sources).
+
+**About the subject.** These two bombs killed well over a hundred thousand people, most of them civilians. The game keeps no score for it, and the report says what happened to the city.
 
 ## Difficulty
 
@@ -335,11 +374,9 @@ Bullets and flak splinters can also start a fire in the cabin. Somebody has to l
 
 ![The B-17 on the runway](docs/images/b17_airfield.jpg)
 
-![The ball turret](docs/images/b17_ball.jpg)
+![The ball turret from outside](docs/images/b17_ball_out.jpg)
 
-![The B-17's turrets and nose](docs/images/b17_turrets.jpg)
-
-![The B-17's nose](docs/images/b17_nose.jpg)
+![The tail gunner, looking along the ring and pin](docs/images/b17_tail_gunner.jpg)
 
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 

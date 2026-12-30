@@ -64,7 +64,7 @@ func silenced(battery: int) -> bool:
 
 ## Whether the guns can reach the plane.
 func in_reach(s: FlightState) -> bool:
-	return on and game.mission.on and s.ground == FlightState.FLYING and s.altitude > LOWEST and Land.target_distance(s) < REACH + 700.0
+	return on and game.mission.on and s.ground == FlightState.FLYING and s.altitude > LOWEST and Land.works_distance(s) < REACH + 700.0
 
 
 ## Seconds for a shell to get that far. It slows down on the way.

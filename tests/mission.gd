@@ -14,6 +14,7 @@ var _fastest_sink := 0.0
 
 var _bad := 0
 var _aim_then := -1.0
+var _felt := 0
 
 
 func _ready() -> void:
@@ -47,6 +48,10 @@ func _physics_process(delta: float) -> void:
 		print("%5.0fs  %-9s %-10s x %6d z %6d  %5.0f m  %3.0f m/s  heading %3.0f  nose %4.1f  gear %.1f  ground %d  bombs %d  flat %d  fighters %d" % [
 			_time, NAMES[m.step], game.me().station if game.me() else "", s.x, s.z, s.altitude, s.speed, rad_to_deg(s.heading), rad_to_deg(s.pitch),
 			s.gear, s.ground, m.bombs, m.destroyed(), game.combat.fighters.size()])
+	if m.burst.on and m.burst.felt != _felt:
+		_felt = m.burst.felt
+		var e: PackedFloat32Array = game.combat.engines
+		print("%5.0fs  shock %d after %.1f s, %.1f km away: %.2f g at first. Height %.0f m, heading %.0f, bank %.0f. Engines %.2f %.2f %.2f %.2f, torn %s, alive %d" % [_time, _felt, m.burst.age, m.burst._away() / 1000.0, m.burst.felt_g, s.altitude, rad_to_deg(s.heading), rad_to_deg(s.bank), e[0], e[1], e[2], e[3], game.combat.damage.torn, game.wounds.living().size()])
 	if m.step == Mission.OVER or _time > Args.number("limit", 2400.0):
 		for line: Array in m.result.get("lines", []):
 			print("   ", line[0], ": ", line[1])

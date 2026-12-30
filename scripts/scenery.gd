@@ -65,7 +65,7 @@ func show_near(s: FlightState) -> void:
 	if _works == null:
 		return
 	_home.visible = Land.home_distance(s) < SEEN
-	_works.visible = Land.target_distance(s) < SEEN
+	_works.visible = Land.works_distance(s) < SEEN
 	Plume.set_order(get_tree(), -25 if s.altitude > OutsideWorld.CLOUD_BOTTOM else 0)
 	var reach := _outside._sun.directional_shadow_max_distance
 	shadow().set_shader_parameter("reach", reach)

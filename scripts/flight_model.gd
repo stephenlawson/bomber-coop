@@ -27,7 +27,7 @@ const ROLLING_DRAG := 0.30
 
 const GRAVITY := 9.81
 const MIN_ALTITUDE := 120.0      # free flight stops here instead of crashing
-const MAX_ALTITUDE := 9000.0
+const MAX_ALTITUDE := 10700.0
 const MAX_PITCH := deg_to_rad(20.0)
 const MAX_BANK := deg_to_rad(42.0)
 const HARD := 5.5                # coming down faster than this breaks the plane
@@ -196,8 +196,8 @@ static func step(s: FlightState, stick: Vector2, throttle_change: float, dt: flo
 	var falling := -climb_rate(s)
 	advance(s, dt)
 
-	s.speed = clampf(s.speed + ((pull - held) / heavy - GRAVITY * sin(s.pitch)) * dt, 28.0, 140.0)
-	if solid_ground and s.altitude <= rest_height(s) + 0.001:
+	s.speed = clampf(s.speed + ((pull - held) / heavy - GRAVITY * sin(s.pitch)) * dt, 28.0, 190.0)
+	if solid_ground and s.altitude <= lowest(s) + 0.001:
 		_touch(s, falling)
 
 
@@ -212,15 +212,20 @@ static func rest_height(s: FlightState) -> float:
 	return out
 
 
+## The same above the sea, where there are hills.
+static func lowest(s: FlightState) -> float:
+	return rest_height(s) + Land.hill(s.x, s.z)
+
+
 static func _touch(s: FlightState, falling: float) -> void:
 	s.touch = maxf(falling, 0.01)
 	s.sink = 0.0
 	s.bank_rate = 0.0
-	if not Land.is_land(s.x, s.z) or falling > HARD or absf(s.bank) > deg_to_rad(15.0) or s.pitch < deg_to_rad(-8.0):
+	if not Land.is_land(s.x, s.z) or Land.hill(s.x, s.z) > 5.0 or falling > HARD or absf(s.bank) > deg_to_rad(15.0) or s.pitch < deg_to_rad(-8.0):
 		s.ground = FlightState.WRECKED
 	else:
 		s.ground = FlightState.ROLLING if s.gear > 0.95 else FlightState.SLIDING
-	s.altitude = rest_height(s)
+	s.altitude = lowest(s)
 
 
 ## push, held: meters per second, each second, from the engines and the air.
@@ -284,9 +289,9 @@ static func advance(s: FlightState, dt: float) -> void:
 	s.x += sin(s.heading) * along
 	s.z -= cos(s.heading) * along
 	if s.ground != FlightState.FLYING:
-		s.altitude = rest_height(s)
+		s.altitude = lowest(s)
 	else:
-		s.altitude = clampf(s.altitude + climb_rate(s) * dt, rest_height(s) if solid_ground else MIN_ALTITUDE, MAX_ALTITUDE)
+		s.altitude = clampf(s.altitude + climb_rate(s) * dt, lowest(s) if solid_ground else MIN_ALTITUDE, MAX_ALTITUDE)
 
 
 ## How fast it moves over the ground: x east, y up, z south.

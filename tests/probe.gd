@@ -194,6 +194,7 @@ func _write() -> void:
 		"mission": {"let_go": game.mission.let_go, "pounds": game.flight.mass / FlightModel.POUND, "climb": game.flight.margin, "on": game.mission.on, "step": game.mission.step, "bombs": game.mission.bombs, "harm": Array(game.mission.harm),
 			"craters": game.mission.craters.size(), "kind": Mission.kind, "widest": Array(game.mission.craters).reduce(func(most: float, c: Vector3) -> float: return maxf(most, c.z), 0.0), "shells": game.flak.fired - _shells_before, "hits": game.combat.hits_taken, "engines": Array(game.combat.engines), "flat": game.mission.destroyed(), "falling_seen": _bombs_seen,
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
+		"atom": {"high": Mission.high, "on": game.mission.burst.on, "x": game.mission.burst.x, "z": game.mission.burst.z, "felt": game.mission.burst.felt, "felt_at": game.mission.burst.felt_at, "g": game.mission.burst.felt_g, "dead": game.wounds.lost()},
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"bay": {"open": game.bay_doors.open, "first": game.hull.first, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),

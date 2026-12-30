@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT to the Godot console exe.")
 SECONDS = 30
 MISSION_SECONDS = 56
+HIGH_LONGER = 66   # the bomb falls for 43 seconds, and the shock takes as long to come
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
-FOUR = ("fires", "pistol", "bay", "radio")      # scenarios with a fourth player
+FOUR = ("fires", "pistol", "bay", "radio", "atomic")      # scenarios with a fourth player
 LATE = 18          # seconds until the fourth player joins, where there is one
 AT_ONCE = 4        # scenarios
 WARP = 20  # covers ground 20 times faster, handles the same
@@ -55,6 +56,8 @@ SCENARIOS = {
     "mission, bombs let go": BAD + ["--mission", "--fighters=0", "--start=3000,-7000,1219,25", "--engines=0,1,1,0", "--let-go=12"],
     # A friend flies and one jams the radar, and the AI crew's bombardier steers and drops from the host's PC.
     "mission, bomb run with an AI crew": BAD + ["--ai=1", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    # From 31,000 feet, until the shock wave has passed. A fourth joins while the bomb falls.
+    "mission, high, atomic bomb": BAD + ["--mission", "--high", "--bombs=fat-man", "--start=9800,-200857,9449,265"],
     "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
     "mission, takeoff": BAD + ["--mission", "--fighters=0"],
     "smoothing off (must fail)": BAD + ["--no-smoothing"],
@@ -73,6 +76,8 @@ def start(name, port, folder, extra, role):
     seconds = MISSION_SECONDS if "--mission" in extra else SECONDS
     if "--mission" in extra and not any(x.startswith("--start") for x in extra):
         seconds += 18            # a loaded plane needs its time to get off the ground
+    if "--high" in extra or "--longer" in extra:
+        seconds += HIGH_LONGER
     if name == "host":
         seconds += 6
     if name == "late":
@@ -213,9 +218,10 @@ def fire_problems(rows):
 
 def mission_problems(title, rows):
     """Whether everyone flew the same mission."""
-    aboard = 9 if "AI crew" in title else 3
+    aboard = 9 if "AI crew" in title else len(rows)
     out = []
     host = rows[0][1]["mission"]
+    host_atom = rows[0][1]["atom"]
     for name, r in rows:
         def need(ok, text):
             if not ok:
@@ -231,8 +237,17 @@ def mission_problems(title, rows):
         need(r["heading_jump_deg"] < 0.12, f"heading jerks by {r['heading_jump_deg']:.2f} degrees")
         need(r["height_jump_m"] < 0.06, f"height jerks by {r['height_jump_m']:.3f} m")
         need(r["ground_skip_m"] < 0.3, f"ground skips by {r['ground_skip_m']:.2f} m")
-        need(m["kind"] == (5 if "2,000" in title else 2), f"carries bombs of kind {m['kind']}")
-        if "let go" in title:
+        need(m["kind"] == (5 if "2,000" in title else 10 if "atomic" in title else 2), f"carries bombs of kind {m['kind']}")
+        if "atomic" in title:
+            a, b = r["atom"], host_atom
+            need(a["high"], "is not on the high mission")
+            need(m["bombs"] == 0 and a["on"], "the bomb never went off")
+            need(abs(a["x"] - b["x"]) < 1 and abs(a["z"] - b["z"]) < 1, f"it went off at {a['x']:.0f}, {a['z']:.0f}, for the host at {b['x']:.0f}, {b['z']:.0f}")
+            need(a["felt"] == 2, f"felt {a['felt']} shocks")
+            need(abs(a["felt_at"] - b["felt_at"]) < 250, f"felt it {a['felt_at']:.0f} m away, the host {b['felt_at']:.0f}")
+            need(a["dead"] == 0, f"{a['dead']} dead")
+            need(m["step"] == 3, f"is on step {m['step']}, not on the way home")
+        elif "let go" in title:
             need(m["bombs"] == 0 and m["let_go"] == 40, f"{m['bombs']} bombs left, {m['let_go']} let go")
             need(m["craters"] == 0 and m["flat"] == 0, "the bombs went off")
             need(abs(m["pounds"] - host["pounds"]) < 60 and m["pounds"] < 110000, f"weighs {m['pounds']:.0f} lb, for the host {host['pounds']:.0f}")
@@ -308,7 +323,7 @@ def fly(scenarios):
     for i, (title, extra) in enumerate(scenarios.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
-        extra = [x for x in extra if not x.startswith(("--plane", "--bombs"))]
+        extra = ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs"))]
         if "radio" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=radio"]))
@@ -344,12 +359,12 @@ def fly(scenarios):
         time.sleep(LATE)
         for i, (title, extra) in enumerate(scenarios.items()):
             if any(x in title for x in FOUR):
-                running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=engineer"]))
+                running[title][1].append(start("late", PORT + i, running[title][0], ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs"))], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
             try:
-                p.wait(MISSION_SECONDS + 45)
+                p.wait(MISSION_SECONDS + 45 + (HIGH_LONGER if "atomic" in title else 0))
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []
@@ -388,7 +403,7 @@ def fly(scenarios):
                 found.append(f"the radar was not jammed for all: {[r['radio'] for _, r in rows]}")
         if "fires" in title:
             found += fire_problems(rows) if rows else []
-        if "mission" in title and len(rows) == 3:
+        if "mission" in title and len(rows) >= 3:
             found += mission_problems(title, rows)
         must_fail = "must fail" in title
         good = bool(found) if must_fail else not found
@@ -412,6 +427,8 @@ def fly(scenarios):
                 print(f"           blood in {len(r['blood'])} places")
             if "radio" in title:
                 print(f"           radio {r['radio']}")
+            if "atomic" in title:
+                print(f"           {r['atom']}")
             if "fires" in title:
                 f = r["fires"]
                 print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}  engines burning {f['engines']}  engine extinguishers {f['bottles']}")

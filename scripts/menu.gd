@@ -5,6 +5,7 @@ extends CanvasLayer
 signal host_pressed(player: String)
 signal join_pressed(player: String, address: String)
 signal solo_pressed(player: String)
+signal high_picked(yes: bool)
 signal plane_picked(which: String)
 signal marks_picked(yes: bool)
 
@@ -51,7 +52,9 @@ func _ready() -> void:
 	_name.max_length = 16
 	box.add_child(_name)
 	_kind.add_item("First mission: bomb the engine works")
+	_kind.add_item("High mission: one atomic bomb, 31,000 feet")
 	_kind.add_item("Free flight")
+	_kind.item_selected.connect(func(_which: int) -> void: high_picked.emit(wants_high()))
 	_kind.custom_minimum_size.y = 42
 	box.add_child(_kind)
 	_plane.add_item("B-29 Superfortress")
@@ -116,10 +119,11 @@ func show_plane(which: String) -> void:
 ## How many of each kind the plane takes.
 func show_bombs(plane: String) -> void:
 	_load.clear()
+	_plane.disabled = wants_high()
 	for i in Bombs.ORDER:
-		if Bombs.total(plane, i) == 0:
+		if Bombs.total(plane, i) == 0 or wants_high() and not Bombs.atomic(i):
 			continue
-		_load.add_item("Bombs: %d x %s" % [Bombs.total(plane, i), Bombs.title(i)], i)
+		_load.add_item("Bombs: %d x %s" % [Bombs.total(plane, i), Bombs.title(i)] if not Bombs.atomic(i) else "Bomb: %s, atomic" % Bombs.title(i), i)
 		_load.set_item_tooltip(_load.item_count - 1, "%s: %s. Blast reaches %d m." % [Bombs.KINDS[i].model, Bombs.KINDS[i].use, Bombs.KINDS[i].reach])
 		if i == Mission.kind:
 			_load.select(_load.item_count - 1)
@@ -149,7 +153,12 @@ func difficulty() -> int:
 
 
 func wants_mission() -> bool:
-	return _kind.selected == 0
+	return _kind.selected < 2
+
+
+## The B-29 with an atomic bomb. No other plane could carry one.
+func wants_high() -> bool:
+	return _kind.selected == 1
 
 
 func _player() -> String:

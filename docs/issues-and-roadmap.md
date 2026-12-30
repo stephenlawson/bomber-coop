@@ -27,6 +27,7 @@
 ## Subject matter
 
 - Bombing killed huge numbers of civilians. Choose military and industrial targets, and set a respectful tone.
+- The high mission is about the most civilian target of all. It names no city, gives no points, and its report says what the bomb did. Think about it again before showing the game to a wider public.
 - Nazi symbols are legally restricted in some countries, Germany in particular. Use the plain Balkenkreuz cross and skip swastikas.
 - Real aircraft maker names and logos can be trademarked. Avoid them in the title and marketing, and look into it properly before promoting the game widely.
 - "Bomber Crew" is already a game. Search any name before committing.

@@ -2,6 +2,10 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled, depth_draw_never;
 // One slice of the cloud layer. Several stacked slices give it thickness.
 
+#include "res://shaders/air.gdshaderinc"
+
+uniform float height = 1000.0;      // of the plane
+uniform vec3 clear_sky = vec3(0.0); // x, z, meters without clouds
 uniform vec2 offset;        // position modulo 16384 m
 uniform vec2 fine_offset;   // position modulo 2048 m
 uniform float slice = 0.0;  // 0 at the bottom, 1 at the top
@@ -36,11 +40,14 @@ void fragment() {
 	float round_ = (level - 0.22) / 0.78;
 	float need = cover + (level > 0.22 ? round_ * round_ * 0.14 : (0.22 - level) * 0.10);
 	float body = base + (detail - 0.5) * 0.17;
+	if (clear_sky.z > 0.0) {
+		body -= 0.30 * (1.0 - smoothstep(clear_sky.z * 0.55, clear_sky.z, distance(shifted, clear_sky.xy)));
+	}
 	float alpha = smoothstep(need, need + 0.055, body);
 	float dist = length(view_pos);
 	vec3 color = mix(vec3(0.50, 0.55, 0.62), vec3(1.0, 0.98, 0.94), pow(level, 0.7));
 	color *= mix(0.90, 1.08, detail);
-	float air = 1.0 - exp(-dist / 30000.0);
+	float air = mix(1.0 - exp(-dist / 30000.0), haze_between(dist, height), smoothstep(2200.0, 5000.0, height));
 	ALBEDO = mix(color, haze, air);
 	ALPHA = alpha * 0.45 * smoothstep(20.0, 160.0, dist) * (1.0 - smoothstep(45000.0, 70000.0, dist));
 }

@@ -21,6 +21,8 @@ var _clouds: Array[MeshInstance3D] = []
 var _to_sun := Vector3(-0.62, 0.50, -0.42).normalized()
 var _ready_to_draw := false
 var _pinned: Array[Array] = []       # node, x, z, height
+var city: City                       # only on the high mission
+var _glare: DirectionalLight3D       # the light of an atomic explosion
 
 
 func _ready() -> void:
@@ -132,6 +134,52 @@ func _flat(size: float, cuts: int, mat: Material) -> MeshInstance3D:
 	return node
 
 
+## Puts the city and its bay in place of the usual ground.
+func show_city(yes: bool) -> void:
+	if not _ready_to_draw or yes == (city != null):
+		return
+	_ground.visible = not yes
+	if yes:
+		city = City.new()
+		pin(city, City.PLACE.x, City.PLACE.y)
+		city.set_look("sun_dir", _to_sun)
+	else:
+		city.queue_free()
+		city = null
+	for slice in _clouds:
+		var mat: ShaderMaterial = slice.material_override
+		mat.set_shader_parameter("cover", 0.60 if yes else 0.53)
+
+
+## The light of an atomic explosion, from that way in the world. bright: compared with a
+## sun of 3. dazzle: 0 to 1, how far everything is overexposed.
+func glare(way: Vector3, bright: float, dazzle: float) -> void:
+	if not _ready_to_draw:
+		return
+	if bright < 0.02:
+		if _glare and _glare.visible:
+			_glare.visible = false
+			_environment.tonemap_exposure = 1.15
+		return
+	if _glare == null:
+		_glare = DirectionalLight3D.new()
+		_glare.light_color = Color(1.0, 0.95, 0.86)
+		_glare.light_specular = 0.0            # tells the ground's shaders that it is not the sun
+		_glare.shadow_enabled = true
+		_glare.shadow_bias = 0.03
+		_glare.shadow_normal_bias = 0.8
+		_glare.directional_shadow_max_distance = 45.0
+		_glare.light_volumetric_fog_energy = 0.5
+		_glare.light_cull_mask &= ~Hull.SHADED_LAYER
+		_glare.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(_glare)
+	_glare.visible = true
+	_glare.light_energy = bright
+	_glare.light_color = Color(1.0, 0.95, 0.86).lerp(Color(1.0, 0.62, 0.36), 1.0 - dazzle)
+	_glare.basis = Basis.looking_at(-way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
+	_environment.tonemap_exposure = 1.15 * (1.0 + 1.2 * dazzle)
+
+
 ## Burnt ground where bombs fell: x, z, size.
 func show_craters(list: PackedVector3Array) -> void:
 	if not _ready_to_draw:
@@ -177,6 +225,7 @@ func show_from(s: FlightState) -> void:
 		return
 	_environment.sky_rotation = basis.get_euler()
 	_ground.position.y = -s.altitude
+	_sky_material.set_shader_parameter("height", s.altitude)
 	_ground_material.set_shader_parameter("place", Vector3(s.x, s.altitude, s.z))
 	# Near the ground, shadows have to reach the buildings.
 	var low := 1.0 - clampf((s.altitude - 30.0) / 120.0, 0.0, 1.0)
@@ -192,9 +241,16 @@ func show_from(s: FlightState) -> void:
 	var drop := CLOUD_BOTTOM / _to_sun.y
 	_ground_material.set_shader_parameter("cloud_offset",
 		wrapped(s, 16384.0) + Vector2(_to_sun.x, _to_sun.z) * drop)
+	var hole := Vector3.ZERO
+	if city:
+		hole = Vector3(City.PLACE.x - s.x, City.PLACE.y - s.z, City.CLEAR)
+		city.set_look("height", s.altitude)
+		city.set_look("cloud_offset", Vector2(fposmod(City.PLACE.x, 16384.0), fposmod(City.PLACE.y, 16384.0)) + Vector2(_to_sun.x, _to_sun.z) * drop)
 	for i in _clouds.size():
 		var height := lerpf(CLOUD_BOTTOM, CLOUD_TOP, float(i) / (CLOUD_SLICES - 1))
 		_clouds[i].position.y = height - s.altitude
 		var mat: ShaderMaterial = _clouds[i].material_override
 		mat.set_shader_parameter("offset", wrapped(s, 16384.0))
 		mat.set_shader_parameter("fine_offset", wrapped(s, 2048.0))
+		mat.set_shader_parameter("height", s.altitude)
+		mat.set_shader_parameter("clear_sky", hole)

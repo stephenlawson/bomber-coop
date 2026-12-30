@@ -200,7 +200,7 @@ func _worth(station: String) -> float:
 		"pilot":
 			return 10.0
 		"bombardier":
-			if m.on and m.bombs > 0 and m.step in [Mission.OUTBOUND, Mission.BOMB_RUN] and Land.target_distance(game.flight.shown) < 14000.0:
+			if m.on and m.bombs > 0 and m.step in [Mission.OUTBOUND, Mission.BOMB_RUN] and Land.target_distance(game.flight.shown) < 14000.0 * Mission.wide():
 				return 8.0
 			return 0.60
 		"engineer":
@@ -584,7 +584,7 @@ func _bandage(mind: Mind, delta: float) -> bool:
 	mind.hurt_for += delta
 	var s: FlightState = game.flight.shown
 	var station := mind.member.station
-	if station == "pilot" and game.mission.on and s.altitude < 300.0 or station == "bombardier" and _bombing() and Land.target_distance(s) < 3500.0:
+	if station == "pilot" and game.mission.on and s.altitude < 300.0 or station == "bombardier" and _bombing() and Land.target_distance(s) < 3500.0 * Mission.wide():
 		return false
 	var health: float = game.wounds.of(mind.id).health
 	var shooting := mind.gunner.target != 0 and health > 40.0
@@ -673,7 +673,7 @@ func _fly(mind: Mind, delta: float) -> void:
 	# The bombardier gets the plane for the run: ours at once, a player when they start to steer.
 	var bombardier: int = game.seats.get("bombardier", 0)
 	var far := Land.target_distance(s)
-	var steers: bool = bombardier != 0 and not game.wounds.down(bombardier) and (far < 7500.0 if is_ai(bombardier) else m.nudged < 25.0)
+	var steers: bool = bombardier != 0 and not game.wounds.down(bombardier) and (far < 7500.0 * Mission.wide() if is_ai(bombardier) else m.nudged < 25.0)
 	_pilot.fly(delta, true, steers)
 	if steers and absf(game.flight.stick.x) < 0.001 and m.nudged > 0.5:
 		game.flight.stick.x = clampf(-s.bank * 3.0, -0.6, 0.6)       # keep the wings level meanwhile
@@ -702,7 +702,7 @@ func _may_go(mind: Mind, s: FlightState, delta: float) -> bool:
 
 func _bombing() -> bool:
 	var m: Mission = game.mission
-	return m.on and m.step == Mission.BOMB_RUN and m.bombs > 0 and Land.target_distance(game.flight.shown) < 9000.0
+	return m.on and m.step == Mission.BOMB_RUN and m.bombs > 0 and Land.target_distance(game.flight.shown) < 9000.0 * Mission.wide()
 
 
 func _bomb(mind: Mind, delta: float) -> void:
@@ -710,24 +710,26 @@ func _bomb(mind: Mind, delta: float) -> void:
 	var s: FlightState = game.flight.shown
 	if _drop_at == Vector2.INF:
 		# Nobody sets a bombsight perfectly.
-		var off := lerpf(60.0, 8.0, mind.gunner.skill)
+		var off := lerpf(60.0, 8.0, mind.gunner.skill) * (5.0 if Mission.high else 1.0)
 		_drop_at = Vector2(randfn(0.0, off), randfn(0.0, off))
 	var hit := Mission.impact(s)
 	var ahead := Vector2(sin(s.heading), -cos(s.heading))
-	var to := Vector2(Land.TARGET.x + 60.0 + _drop_at.x - hit[0], Land.TARGET.y - 60.0 + _drop_at.y - hit[1])
+	var to := Mission.aim() + _drop_at - Vector2(hit[0], hit[1])
 	var off_line := ahead.angle_to(to)
 	var gap := to.dot(ahead)
 	var lined_up := absf(off_line) < deg_to_rad(50.0)
-	if lined_up and not m.doors_open and to.length() < 5500.0:
+	if lined_up and not m.doors_open and to.length() < 5500.0 * Mission.wide():
 		m.set_doors(true)
 		_say(mind.id, "Doors open. Hold her steady")
-	if lined_up and to.length() < 7000.0:
+	if lined_up and to.length() < 7000.0 * Mission.wide():
 		m.nudge.rpc_id(game.flying_id(), clampf(off_line * 6.0, -1.0, 1.0) if to.length() > 500.0 else 0.0)
 	# One stick on each half of the works.
-	var aim := 90.0 if m.bombs > Mission.stick else -60.0
-	if gap < aim and gap > aim - 160.0 and absf(to.cross(ahead)) < (170.0 if _runs < 2 else 600.0) and m.doors > 0.95:
+	var aim := 90.0 if m.bombs > Mission.stick else (-60.0 if Mission.load_size > 1 else 15.0)
+	if gap < aim and gap > aim - 160.0 and absf(to.cross(ahead)) < (170.0 if _runs < 2 else 600.0) * Mission.wide() and m.doors > 0.95:
 		if m.release(s.pack()):
 			_drop_at = Vector2.INF
+			if Bombs.atomic(Mission.kind):
+				_say(mind.id, "Bomb away. She is all yours, get us out of here")
 	var past := gap < -300.0
 	if past and not _over:
 		_runs += 1

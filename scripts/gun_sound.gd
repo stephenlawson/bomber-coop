@@ -14,6 +14,7 @@ static func prepare() -> void:
 	fighter_guns()
 	fighter_engine()
 	boom()
+	shock()
 	flak(true)
 	flak(false)
 	body()
@@ -68,6 +69,25 @@ static func boom() -> AudioStreamWAV:
 			low += (random.randf_range(-1.0, 1.0) - low) * 0.10
 			lower += (low - lower) * 0.06
 			out.append((low * 1.2 * exp(-t * 7.0) + lower * 7.0 * exp(-t * 2.6)) * minf(1.0, t * 90.0))
+		return _wav(out, false))
+
+
+## The shock wave of an atomic bomb, felt through the whole plane: a slam, then a long roll.
+static func shock() -> AudioStreamWAV:
+	return _once("shock", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 6
+		var out := PackedFloat32Array()
+		var low := 0.0
+		var lower := 0.0
+		for i in int(RATE * 5.5):
+			var t := float(i) / RATE
+			var white := random.randf_range(-1.0, 1.0)
+			low += (white - low) * 0.16
+			lower += (low - lower) * 0.035
+			var roll := 0.7 + 0.3 * sin(t * 7.3) * sin(t * 2.9 + 1.0)
+			var v := low * 2.2 * exp(-t * 9.0) + sin(TAU * 31.0 * t * exp(-t * 0.35)) * 1.1 * exp(-t * 3.2) + lower * 13.0 * exp(-t * 0.95) * roll
+			out.append(v * minf(1.0, t * 260.0) * minf(1.0, (5.5 - t) * 2.0))
 		return _wav(out, false))
 
 

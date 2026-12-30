@@ -30,10 +30,10 @@ func set_open(yes: bool) -> void:
 	_layer.visible = yes
 	steer = 0.0
 	var s: FlightState = game.flight.shown
-	var way := absf(angle_difference(s.heading, Land.heading_to(s, Land.TARGET)))
-	if Land.target_distance(s) < 16000.0 and way < deg_to_rad(60.0):
-		_x = Land.TARGET.x
-		_z = Land.TARGET.y
+	var way := absf(angle_difference(s.heading, Land.heading_to(s, Land.target)))
+	if Land.target_distance(s) < 16000.0 * Mission.wide() and way < deg_to_rad(60.0):
+		_x = Land.target.x
+		_z = Land.target.y
 	else:
 		_x = s.x + sin(s.heading) * s.altitude * 1.6
 		_z = s.z - cos(s.heading) * s.altitude * 1.6
@@ -102,8 +102,8 @@ func look_through(camera: Camera3D, delta: float) -> void:
 ## Seconds until the middle of the target reaches the falling point, or -1.
 static func time_to_drop(s: FlightState) -> float:
 	var hit := Mission.impact(s)
-	var to := Vector2(Land.TARGET.x - hit[0], Land.TARGET.y - hit[1])
+	var to := Vector2(Land.target.x - hit[0], Land.target.y - hit[1])
 	var ahead := Vector2(sin(s.heading), -cos(s.heading))
-	if to.dot(ahead) < 0.0 or absf(to.cross(ahead)) > 350.0:
+	if to.dot(ahead) < 0.0 or absf(to.cross(ahead)) > 350.0 * Mission.wide():
 		return -1.0
 	return to.dot(ahead) / maxf(s.speed * FlightModel.distance_scale, 1.0)

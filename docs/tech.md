@@ -118,6 +118,15 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - Fighters stay away near the airfield, so nobody is attacked while taking off or landing.
 - The airfield, harbor and factory are in `scripts/scenery*.gd`. Everything is one paint shader with its colors in the mesh, so a whole truck is one draw call.
 
+## The atomic bombs
+
+- `scripts/atom_burst.gd` is the burst: when and where it was, how strong, and how old. The host decides when it goes off and tells everyone. Whoever joins later gets its age. Every PC works out the shock for itself from the same formula, and only the host counts damage.
+- `AtomBurst.pressure(meters, kilotons)` runs through three known points for 20 kilotons: 20 psi at 0.6 km, 5 psi at 1.7 km and 1 psi at 4.7 km. Other strengths scale with the cube root. The front starts faster than sound and slows down to it. A second front, thrown back by the ground, follows.
+- From 0.26 psi the shock tears the plane, and from 0.76 psi it breaks it up. Turned away in time, the plane gets less than that.
+- `shaders/mushroom.gdshader` draws the cloud: a ray for every pixel through a rolling ring with a dome on it, the stem and the dust on the ground. `scripts/mushroom_cloud.gd` puts the sheet it is drawn on in front of the eye. It costs about 0.15 ms on an RTX 3080 at 1920x1080.
+- `scripts/city.gd` is the high mission's land, 200 km north of the airfield. `tools/build_city_map.py` makes its three maps in `assets/textures`: 192 km of bay and hills, and 16 km around the city in two finer ones.
+- `--mission --high` flies it, with `--bombs=little-boy` or `fat-man`. Both also work in the first mission. `--keys=atom --high` checks the rules, `net_test.py "mission, high, atomic bomb"` flies it with four PCs, and `--burst=0.5,20,90` in `tests/shots.gd` takes pictures of the cloud at those ages.
+
 ## Flak
 
 - `scripts/flak.gd`. The host fires for four batteries (`Land.BATTERIES`). Each salvo aims at where the plane will be when the shells arrive. `aim` grows from 0 to 1 over 30 seconds of steady flying and drops when the plane turns or climbs. Extra shells burst ahead of the plane, for show.
@@ -171,7 +180,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Test bots for each seat are in `scripts/bot.gd`.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies twenty-two sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires and two the radio, with a fourth player who joins late, and six are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies twenty-three sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires and two the radio, with a fourth player who joins late, and six are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
@@ -186,6 +195,9 @@ Releases suit players better than "clone and run", because they skip installing 
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
 Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves), which override the level. Tests run without sound. Add `--mute` to silence a normal game.
+
+- `python tools/take_pictures.py <folder>` takes the README's pictures again. Those from a fight come as a series, pick the best and copy it to `docs/images`.
+- `python tools/make_trailer.py film <folder>`, then `look`, then `cut`, films and cuts the trailer with Godot's Movie Maker and ffmpeg. The drums and the drone in it are made by the script, so no music had to be licensed. `docs/video` holds the small version and the silent loop.
 
 ## Wounds
 
@@ -235,6 +247,7 @@ Below zero, health still falls while somebody bleeds, and at -40 they are dead (
 
 ## Sources
 
+- The atomic bombs, from Wikipedia: [Little Boy](https://en.wikipedia.org/wiki/Little_Boy), [Fat Man](https://en.wikipedia.org/wiki/Fat_Man), [the bombings](https://en.wikipedia.org/wiki/Atomic_bombings_of_Hiroshima_and_Nagasaki), [Enola Gay](https://en.wikipedia.org/wiki/Enola_Gay), [Silverplate](https://en.wikipedia.org/wiki/Silverplate), [effects of nuclear explosions](https://en.wikipedia.org/wiki/Effects_of_nuclear_explosions) and [mushroom clouds](https://en.wikipedia.org/wiki/Mushroom_cloud). The sources disagree on how long Little Boy fell, from 44 to 53 seconds. The angle of the escape turn and the 2 to 3 g are from memory and not checked.
 - [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
 - [Git LFS allowance](https://docs.github.com/en/billing/concepts/product-billing/git-lfs)
 - [Godot releases](https://github.com/godotengine/godot/releases) (4.8 stable, 10 December 2026)

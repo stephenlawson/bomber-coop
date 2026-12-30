@@ -16,7 +16,7 @@ var leaks := PackedFloat32Array([0, 0])     # how badly each one leaks
 
 func reset() -> void:
 	torn.fill(0.0)
-	fuel.fill(1.0)
+	start_fuel()
 	leaks.fill(0.0)
 
 
@@ -31,6 +31,11 @@ func tear(part: String, place: Vector3, much: float) -> void:
 	# Most of what comes through a tank only leaves a hole that seals.
 	if i < 2 and absf(place.x) > TANK.x and absf(place.x) < TANK.y and randf() < 0.5:
 		leaks[i] = minf(leaks[i] + minf(much * 14.0, 0.2), 1.0)
+
+
+## The high mission starts half way through a long flight.
+func start_fuel() -> void:
+	fuel.fill(0.6 if Mission.high else 1.0)
 
 
 ## Uses up fuel. sides: which tank feeds each engine, 0 or 1. tended: someone
