@@ -18,11 +18,15 @@ void vertex() {
 
 void fragment() {
 	vec2 shot = broken(own_at, normalize(own_way), max(length(fwidth(own_at)), 0.00001));
+	vec3 eye = CAMERA_POSITION_WORLD;
+	bool inside = length(vec2(eye.x, eye.y - middle)) < radius;
+	// From outside, cracks in the far side of the bubble look like glass lying inside.
+	if (!inside && !FRONT_FACING) {
+		shot = vec2(0.0);
+	}
 	if (shot.y > 0.5) {
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
-	bool inside = length(vec2(eye.x, eye.y - middle)) < radius;
 	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5);
 	ROUGHNESS = 0.05;
 	SPECULAR = inside ? 0.5 : 0.8;

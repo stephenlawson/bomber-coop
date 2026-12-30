@@ -145,7 +145,9 @@ def outside(folder, shapes):
         if p.material == "PaletteMaterial002":      # glass
             # The side windows are open, for the guns.
             if z > -14 and abs(x) < 1.0:
-                add(shapes, "b29_dome", roomier(p.triangles()) if z > 0 else p.triangles())
+                # The file closes the domes with a flat floor of glass. The real ones are open below.
+                domed = [t for t in p.triangles() if max(c[0][1] for c in t) - min(c[0][1] for c in t) > 0.004 or t[0][0][1] > 1.23]
+                add(shapes, "b29_dome", roomier(domed) if z > 0 else domed)
             continue
         if 13.6 < p.low[2] and 0.70 < p.low[1] and p.high[1] < 1.1:      # the tail gunner's painted windows
             continue

@@ -46,6 +46,10 @@ func _run() -> void:
 	_check(same, "who joins later gets the same %d marks" % g.marks.size())
 	g.clear()
 	_check(g.marks.is_empty() and pane.shots.is_empty(), "new glass at the base")
+	if game.hull.title == "b29":
+		var here: Transform3D = game.hull.global_transform
+		for z: float in [1.5, -8.7]:
+			_check(g._nearest(here * Vector3(0.05, 1.32, z), here * Vector3(0.05, 0.9, z), true).is_empty(), "no glass under the dome at %.1f" % z)
 
 	# The gunner behind it.
 	if b17:

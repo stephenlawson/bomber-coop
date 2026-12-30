@@ -82,6 +82,7 @@ func _add_pane(part: MeshInstance3D, look: ShaderMaterial) -> void:
 		pane.look.set_shader_parameter("bulletproof", true)
 	part.material_override = pane.look
 	pane.shots = PackedVector4Array()
+	pane.ways = PackedVector3Array()
 	_panes.append(pane)
 
 
@@ -149,12 +150,12 @@ func add(more: Array) -> void:
 			return
 		marks.append(mark)
 		if mark[3] == GLASS:
-			_break(mark[0], mark[1])
+			_break(mark[0], mark[1], mark[2])
 		else:
 			_dent(mark[0], mark[1], mark[2])
 
 
-func _break(frame: String, at: Vector3) -> void:
+func _break(frame: String, at: Vector3, out: Vector3) -> void:
 	for pane: Dictionary in _panes:
 		if pane.frame != frame or not (pane.box as AABB).grow(0.03).has_point(at):
 			continue
@@ -178,6 +179,7 @@ func _break(frame: String, at: Vector3) -> void:
 			shots[closest].w = minf(maxf(shots[closest].w + 0.030, wide), LARGEST)
 		else:
 			shots.append(Vector4(here.x, here.y, here.z, wide))
+			pane.ways.append(((pane.back as Transform3D).basis * out).normalized())
 		pane.shots = shots
 		_show(pane)
 
@@ -186,6 +188,9 @@ func _show(pane: Dictionary) -> void:
 	var full: PackedVector4Array = pane.shots.duplicate()
 	full.resize(IN_ONE_PANE)
 	pane.look.set_shader_parameter("shots", full)
+	var ways: PackedVector3Array = pane.ways.duplicate()
+	ways.resize(IN_ONE_PANE)
+	pane.look.set_shader_parameter("shot_ways", ways)
 	pane.look.set_shader_parameter("shot_count", pane.shots.size())
 
 
@@ -206,6 +211,7 @@ func clear() -> void:
 	for pane: Dictionary in _panes:
 		if not pane.shots.is_empty():
 			pane.shots = PackedVector4Array()
+			pane.ways = PackedVector3Array()
 			_show(pane)
 	for dent in _dents:
 		if is_instance_valid(dent):

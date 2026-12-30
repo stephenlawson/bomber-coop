@@ -19,14 +19,18 @@ void vertex() {
 
 void fragment() {
 	vec2 shot = broken(own_at, normalize(own_way), max(length(fwidth(own_at)), 0.00001));
+	vec3 eye = CAMERA_POSITION_WORLD;
+	bool inside = length(vec2(eye.x, eye.y - middle)) < radius && eye.z > nose && eye.z < 15.0;
+	// From outside, cracks in the far side look like glass lying inside.
+	if (!inside && !FRONT_FACING) {
+		shot = vec2(0.0);
+	}
 	if (shot.y > 0.5) {
 		discard;
 	}
-	if (!FRONT_FACING && shot.x < 0.01) {      // the far side of one with a single skin shows only its cracks
+	if (!FRONT_FACING && shot.x < 0.01) {      // from inside, one with a single skin shows only its cracks
 		discard;
 	}
-	vec3 eye = CAMERA_POSITION_WORLD;
-	bool inside = length(vec2(eye.x, eye.y - middle)) < radius && eye.z > nose && eye.z < 15.0;
 	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.6;

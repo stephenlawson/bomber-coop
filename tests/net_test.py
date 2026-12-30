@@ -86,7 +86,7 @@ def start(name, port, folder, extra, role):
     if name == "host":
         seconds += 6
     if name == "late":
-        seconds -= LATE + 1
+        seconds -= LATE - 2      # still before the host, but not while the wheels are only starting to move
     cmd = [GODOT, "--headless", "--path", str(ROOT), "--", f"--name={name}", f"--port={port}",
            f"--report={folder / (name + '.json')}", f"--duration={seconds}", "--expect=3",
            f"--warp={1 if '--mission' in extra else WARP}", *role, *extra]

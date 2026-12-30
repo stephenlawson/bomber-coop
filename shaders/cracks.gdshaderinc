@@ -2,6 +2,7 @@
 // mesh's own space. A small one is a hole in a white star of cracks, a large one is
 // where a piece has fallen out.
 uniform vec4 shots[16];               // place, and how wide the hole is
+uniform vec3 shot_ways[16];          // square to the glass there
 uniform int shot_count = 0;
 uniform bool bulletproof = false;     // stops the round: a crater, but no hole
 
@@ -11,14 +12,15 @@ float crack_dice(float n) {
 
 // x: how white the cracks are here, y: 1 where the glass is gone. px: how much of
 // a meter one dot on the screen covers.
-vec2 broken(vec3 at, vec3 face, float px) {
+vec2 broken(vec3 at, vec3 here, float px) {
 	vec2 res = vec2(0.0);
 	for (int i = 0; i < shot_count; i++) {
 		vec3 off = at - shots[i].xyz;
-		float deep = dot(off, face);
-		off -= face * deep;
 		float r = length(off);
-		if (abs(deep) > 0.07 || r > 0.50) {
+		// Laid on along the glass from the hole, so they follow a bubble and stop
+		// where another pane stands at an angle.
+		vec3 face = shot_ways[i];
+		if (r > 0.50 || abs(dot(face, here)) < 0.72 || abs(dot(off, face)) > 0.035 + r * 0.45) {
 			continue;
 		}
 		vec3 side = normalize(cross(face, abs(face.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
