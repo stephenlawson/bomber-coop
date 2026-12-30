@@ -65,6 +65,7 @@ func _ready() -> void:
 	mission.name = "Mission"
 	mission.game = self
 	flight.mission = mission
+	Mission.kind = Bombs.weighing(int(Args.number("bombs", 500)))
 	_use_plane(Args.text("plane", "b29"))
 	add_child(mission)
 	flak.name = "Flak"
@@ -143,7 +144,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -183,6 +184,7 @@ func _open_menu(message := "") -> void:
 		marks_fighters = yes
 		_keep_settings())
 	_menu.show_plane(hull.title)
+	_menu.show_bombs(hull.bays.size())
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
 		_menu.say("Connecting...", true)
@@ -211,6 +213,7 @@ func _read_menu() -> void:
 	ai.on = _menu.ai_skill() >= 0
 	ai.skill = maxi(_menu.ai_skill(), 0)
 	combat.numbers = _menu.fighters()
+	mission.use_load(_menu.bombs())
 
 
 static func _in_the_air() -> FlightState:
@@ -473,9 +476,9 @@ func _use_plane(which: String) -> void:
 	hull = Hull.make(which)
 	add_child(hull)
 	FlightModel.measure(hull)
-	Mission.load_size = hull.load_size
-	Mission.stick = hull.stick
-	mission.bombs = Mission.load_size
+	mission.use_load(Mission.kind)
+	if _menu:
+		_menu.show_bombs(hull.bays.size())
 	# People can come aboard before the host says which plane it is.
 	for member: CrewMember in crew.values():
 		member.hull = hull
@@ -865,6 +868,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				if mine.station == "bombardier" and mission.on:
 					mission.ask_doors.rpc_id(1, not mission.doors_open)
+			KEY_L:
+				if mission.may_reload(mine.id):
+					mission.ask_load.rpc_id(1, (Mission.kind + 1) % Bombs.KINDS.size())
+				elif mission.on:
+					_hud.notice("Bombs are loaded on the ground, before take-off" if not mission.can_reload() else "The host or the bombardier picks the bombs")
 			KEY_G:
 				if mine.station == "pilot" and mission.on:
 					flight.move_lever()
@@ -939,6 +947,14 @@ func _drop() -> void:
 		mission.ask_release.rpc_id(1, flight.shown.pack())
 
 
+## Other bombs hang in the racks.
+func load_changed() -> void:
+	if _hud and mission.on:
+		_hud.notice("Loaded %d x %s, for %s" % [Mission.load_size, Bombs.title(Mission.kind), Bombs.KINDS[Mission.kind].use])
+		if _report_open:
+			_show_report(true)
+
+
 ## The mission has reached its next step.
 func mission_moved() -> void:
 	if _hud == null:
@@ -969,7 +985,7 @@ func _show_report(yes: bool) -> void:
 		_report.show_result(result)
 	else:
 		_report.group = hull.group
-		_report.show_briefing(mission.briefing(), "Press Enter to start. Tab brings this back." if mission.step == Mission.TAKE_OFF else "Press Enter to put it away")
+		_report.show_briefing(mission.briefing(), ("Press Enter to start. Tab brings this back." if not mission.may_reload(Net.my_id()) else "Press Enter to start. Tab brings this back. L loads other bombs.") if mission.step == Mission.TAKE_OFF else "Press Enter to put it away")
 
 
 ## Rumble on the ground, and the bang of touching down or crashing.
@@ -1058,6 +1074,8 @@ func _update_hud(mine: CrewMember) -> void:
 				help = "Aim ahead of fighters that cross, and follow your tracers   Left click fire   Right click look closer   E leave seat"
 			if mine.station == "bombardier" and mission.on:
 				help = "F bombsight   B bomb doors   Left click fire   Right click look closer   E leave seat"
+				if mission.can_reload():
+					help = "L loads other bombs, now %d x %s   E leave seat" % [Mission.load_size, Bombs.title(Mission.kind)]
 			if mends:
 				help = "Left click fire   Right click look closer   Damaged engines and leaks mend while you hold your fire   E leave seat"
 			if (hull.stations[mine.station].turrets as Array).size() > 1:

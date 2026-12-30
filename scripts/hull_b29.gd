@@ -51,6 +51,8 @@ var _chair: Node3D             # the top gunner's seat, which turns with them
 
 
 func _init() -> void:
+	bays.assign(BAYS)
+	bay_space = Vector4(0.52, -1.42, 0.72, BAY_LONG)
 	title = "b29"
 	shape_file = "b29_shape"
 	spawn = Vector3(0.0, FLOOR + 0.03, -9.75)
@@ -757,9 +759,8 @@ func _add_bomb_bays() -> void:
 			for z: float in [middle - 1.05, middle + 1.05]:
 				_kit.box("frame", Vector3(0.42 * side, -0.55, z), Vector3(0.06, 1.75, 0.09))
 			for row in 4:
-				var at := Vector3(side * 0.74, -1.12 + row * 0.44, middle)
-				_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
-				_kit.box("steel", at + Vector3(-0.24 * side, 0.03, 0.0), Vector3(0.09, 0.05, 0.42))
+				# Rails between the posts and the bombs, clear of every size.
+				_kit.box("steel", Vector3(0.483 * side, -1.09 + row * 0.44, middle), Vector3(0.062, 0.05, 2.20))
 	# The wing runs through the body between the two bays.
 	for end: float in [BAYS[0] + BAY_LONG * 0.5 + 0.04, BAYS[1] - BAY_LONG * 0.5 - 0.04]:
 		_kit.box("frame", Vector3(0, -0.12, end), Vector3(2.70, 0.86, 0.03))
@@ -1202,20 +1203,3 @@ func _door_paint() -> StandardMaterial3D:
 	paint.roughness = 0.28
 	paint.metallic = 0.9
 	return paint
-
-
-## They leave the racks from the bottom up, one bay after the other.
-func _rack_order(number: int) -> int:
-	var row := number / 4
-	var bay := number % 2
-	var side := (number / 2) % 2
-	return bay * 8 + side * 4 + row
-
-
-func show_bombs(left: int) -> void:
-	for i in _racks.size():
-		_racks[_rack_order(i)].visible = i >= _racks.size() - left
-
-
-func rack(number: int) -> Vector3:
-	return Vector3(-0.74 if (number / 2) % 2 == 0 else 0.74, -1.12 + number / 4 * 0.44, BAYS[number % 2])

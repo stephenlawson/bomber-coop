@@ -40,6 +40,8 @@ SCENARIOS = {
     "pistol in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
+    # Only the host asks for these, so the friends have to be told.
+    "mission, bomb run with 2,000 lb bombs": BAD + ["--mission", "--bombs=2000", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     # A friend flies, and the AI crew's bombardier steers and drops from the host's PC.
     "mission, bomb run with an AI crew": BAD + ["--ai=1", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
@@ -52,7 +54,7 @@ SCENARIOS = {
 # "net_test.py fight 3" runs only scenarios with "fight" in the name, three of each.
 # Anything after that goes to the game: "net_test.py fight 3 --throttle=32".
 if len(sys.argv) > 1:
-    SCENARIOS = {f"{title}{' ' * k}": extra + sys.argv[3:] for title, extra in SCENARIOS.items() if sys.argv[1] in title
+    SCENARIOS = {f"{title}{' ' * k}": extra + sys.argv[3:] for title, extra in SCENARIOS.items() if (title == sys.argv[1] if sys.argv[1] in SCENARIOS else sys.argv[1] in title)
                  for k in range(int(sys.argv[2]) if len(sys.argv) > 2 else 1)}
 
 
@@ -185,7 +187,7 @@ def mission_problems(title, rows):
         m = r["mission"]
         need(r["crew"] == aboard, f"sees {r['crew']} crew, not {aboard}")
         need(m["on"], "is not on a mission")
-        for key in ["step", "bombs", "craters", "flat"]:
+        for key in ["step", "bombs", "craters", "flat", "kind", "widest"]:
             need(m[key] == host[key], f"{key} is {m[key]}, the host has {host[key]}")
         need(all(abs(a - b) < 0.001 for a, b in zip(m["harm"], host["harm"])), "sees other damage than the host")
         need(r["outside_frames"] == 0, f"{r['outside_frames']} frames with someone outside the hull")
@@ -193,9 +195,10 @@ def mission_problems(title, rows):
         need(r["heading_jump_deg"] < 0.12, f"heading jerks by {r['heading_jump_deg']:.2f} degrees")
         need(r["height_jump_m"] < 0.06, f"height jerks by {r['height_jump_m']:.3f} m")
         need(r["ground_skip_m"] < 0.3, f"ground skips by {r['ground_skip_m']:.2f} m")
+        need(m["kind"] == (5 if "2,000" in title else 2), f"carries bombs of kind {m['kind']}")
         if "bomb" in title:
             need(m["bombs"] == 0, f"{m['bombs']} bombs left")
-            need(m["falling_seen"] >= (6 if "B-17" in title else 8), f"only saw {m['falling_seen']} bombs fall at once")
+            need(m["falling_seen"] >= (3 if "2,000" in title else 6 if "B-17" in title else 8), f"only saw {m['falling_seen']} bombs fall at once")
             need(m["flat"] >= 1, "no building was destroyed")
             need(m["shells"] > 60 and abs(m["shells"] - host["shells"]) <= 40, f"saw {m['shells']} flak shells, the host {host['shells']}")
             need(abs(m["hits"] - host["hits"]) <= 12, f"counts {m['hits']} hits, the host {host['hits']}")
@@ -246,7 +249,7 @@ def main():
     for i, (title, extra) in enumerate(SCENARIOS.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
-        extra = [x for x in extra if not x.startswith("--plane")]
+        extra = [x for x in extra if not x.startswith(("--plane", "--bombs"))]
         if "mission" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=left" if "AI crew" in title else "--bot=bomber" if "bomb" in title else "--bot=walker"]))

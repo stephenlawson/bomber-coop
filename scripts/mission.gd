@@ -7,16 +7,16 @@ extends Node
 ## so everyone sees them land in the same places.
 
 enum {TAKE_OFF, OUTBOUND, BOMB_RUN, HOMEWARD, LANDING, OVER}
-const EVERY := 0.15            # seconds between them
 const START := Vector2(0.0, 1200.0)
 const BRIEFED := 1219.0        # 4,000 feet
-const DIRECT := 0.62           # what one bomb does to the building it hits
-const CLOSE := 38.0            # and how far away it still does some harm
+const CRATERS := 84
 const MILE := 1609.34
 
-## These belong to the plane in use, see game.gd.
+## These follow from the plane in use and the kind of bomb.
+static var kind := Bombs.USUAL
 static var load_size := 16
 static var stick := 8          # bombs that fall with one press
+static var every := 0.15       # seconds between them
 
 var game: Node
 var on := false                # false is free flight
@@ -102,14 +102,47 @@ func begin(mission: bool) -> void:
 	_show()
 
 
+## Fills the racks with one kind of bomb.
+func use_load(what: int) -> void:
+	kind = clampi(what, 0, Bombs.KINDS.size() - 1)
+	load_size = Bombs.KINDS[kind].load * game.hull.bays.size()
+	stick = load_size / 2
+	every = Bombs.every(stick)
+	bombs = load_size
+	game.hull.load_bombs(kind)
+	game.hull.show_bombs(bombs)
+
+
+## Before take-off there is time to load others.
+func can_reload() -> bool:
+	return on and step == TAKE_OFF and game.flight.shown.ground == FlightState.ROLLING and game.flight.shown.speed < 1.0
+
+
+func may_reload(id: int) -> bool:
+	return can_reload() and (id == 1 or _is_bombardier(id))
+
+
+@rpc("any_peer", "call_local", "reliable")
+func ask_load(what: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	Net.receive(true, func() -> void:
+		if Net.is_host() and may_reload(sender):
+			use_load(what)
+			_share()
+			game.load_changed())
+
+
 func pack() -> Array:
-	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch]
+	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind]
 
 
 func apply(data: Array) -> void:
 	if data[0] != on or (step == OVER and data[1] != OVER):
 		begin(data[0])
 	var before := step
+	var other: bool = data[9] != kind
+	if other:
+		use_load(data[9])
 	step = data[1]
 	bombs = data[2]
 	doors_open = data[3]
@@ -121,6 +154,8 @@ func apply(data: Array) -> void:
 	_show()
 	if step != before:
 		game.mission_moved()
+	if other:
+		game.load_changed()
 
 
 func _show() -> void:
@@ -261,7 +296,7 @@ func _result(s: FlightState) -> Dictionary:
 		"title": "MISSION REPORT",
 		"lines": [
 			["Buildings destroyed", "%d of %d" % [flat, harm.size()]], ["Buildings damaged", str(hurt)],
-			["Bombs dropped", "%d of %d" % [load_size - bombs, load_size]], ["Fighters shot down", str(shot)],
+			["Bombs dropped", "%d of %d, %s each" % [load_size - bombs, load_size, Bombs.title(kind)]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
 			["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()], ["Engine fires", game.engine_fires.report()],
@@ -322,7 +357,7 @@ func release(state: PackedFloat64Array) -> bool:
 	if not on or bombs <= 0 or not doors_open or doors < 0.95 or _busy > 0.0:
 		return false
 	var many := mini(stick, bombs)
-	_busy = many * EVERY + 0.3
+	_busy = many * every + 0.3
 	bombs -= many
 	away.rpc(state, load_size - bombs - many, many, randi())
 	return true
@@ -338,7 +373,7 @@ func away(state: PackedFloat64Array, first: int, many: int, chance: int) -> void
 		v.x *= FlightModel.distance_scale
 		v.z *= FlightModel.distance_scale
 		for i in many:
-			var late := i * EVERY
+			var late := i * every
 			var up := s.altitude + v.y * late
 			falling.append({"wait": late, "t": 0.0, "x": s.x + v.x * late, "z": s.z + v.z * late, "up": up, "v": v,
 				"stray": Vector2(luck.randfn(0.0, 13.0), luck.randfn(0.0, 13.0)), "lasts": fall_time(up, v.y),
@@ -360,7 +395,7 @@ static func fall_time(up: float, rising: float) -> float:
 ## the stick, because that is what the bombardier aims with.
 static func impact(s: FlightState) -> PackedFloat64Array:
 	var v := FlightModel.velocity(s) * FlightModel.distance_scale
-	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (stick - 1) * EVERY * 0.5
+	var t := fall_time(s.altitude, FlightModel.climb_rate(s)) + (stick - 1) * every * 0.5
 	return PackedFloat64Array([s.x + v.x * t, s.z + v.z * t])
 
 
@@ -442,27 +477,25 @@ func _place_bomb(bomb: Dictionary, s: FlightState) -> void:
 func _land_bomb(bomb: Dictionary) -> void:
 	var x: float = bomb.x + bomb.v.x * bomb.lasts + bomb.stray.x
 	var z: float = bomb.z + bomb.v.z * bomb.lasts + bomb.stray.y
+	var made: Dictionary = Bombs.KINDS[kind]
 	if _scenery:
-		_scenery.explode(x, z)
+		_scenery.explode(x, z, made.blast)
 	var s: FlightState = game.flight.shown
 	var away_by := Vector3(x - s.x, -s.altitude, z - s.z)
 	get_tree().create_timer(away_by.length() / 340.0).timeout.connect(func() -> void:
-		game.combat._play_at(GunSound.boom(), (s.basis().inverse() * away_by).normalized() * 30.0, 2.0 - away_by.length() * 0.004, 25.0)
-		game.combat.shake = maxf(game.combat.shake, clampf(1.0 - away_by.length() / 900.0, 0.0, 0.8)))
+		game.combat._play_at(GunSound.boom(), (s.basis().inverse() * away_by).normalized() * 30.0, 2.0 - away_by.length() * 0.004 + 9.0 * log(made.blast) / log(2.0), 25.0)
+		game.combat.shake = maxf(game.combat.shake, clampf(1.0 - away_by.length() / (900.0 * float(made.blast)), 0.0, 0.8)))
 	if not Net.is_host():
 		return
 	if Land.is_land(x, z):
-		craters.append(Vector3(x, z, 9.0))
-		if craters.size() > 32:
+		craters.append(Vector3(x, z, made.crater))
+		if craters.size() > CRATERS:
 			craters.remove_at(0)
 	for i in Land.WORKS.size():
 		var w: Array = Land.WORKS[i]
 		var off := Vector2(absf(x - Land.TARGET.x - w[0]) - w[2] * 0.5, absf(z - Land.TARGET.y - w[1]) - w[4] * 0.5)
 		var gap := Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length()
-		if gap < CLOSE:
-			# Small buildings fall sooner than the big halls.
-			var small := clampf(14000.0 / (w[2] * w[4]), 0.85, 1.7)
-			harm[i] = minf(1.0, harm[i] + DIRECT * small * (1.0 if gap == 0.0 else 0.6 * (1.0 - gap / CLOSE)))
+		harm[i] = maxf(harm[i], minf(Bombs.worst(kind, w[2] * w[4]), harm[i] + Bombs.harm(kind, w[2] * w[4], gap)))
 
 
 # --- what to tell the crew -------------------------------------------------
@@ -473,7 +506,8 @@ func briefing() -> Array:
 		"Target: Aircraft engine works on the coast",
 		"Course: 025 out, 205 home, 21 miles each way",
 		"Altitude: 4,000 feet, just under the clouds",
-		"Load: %d bombs, 500 lb each, in two drops of %d" % [load_size, stick],
+		"Load: %d bombs, %s each, in two drops of %d" % [load_size, Bombs.title(kind), stick],
+		"Bomb type: %s, for %s." % [Bombs.KINDS[kind].model, Bombs.KINDS[kind].use],
 		"",
 		"CREW",
 		"Pilot: Take off to the north. Hold steady over the target.",

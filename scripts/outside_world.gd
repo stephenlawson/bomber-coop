@@ -137,8 +137,16 @@ func show_craters(list: PackedVector3Array) -> void:
 	if not _ready_to_draw:
 		return
 	var out := list.duplicate()
-	_ground_material.set_shader_parameter("crater_count", mini(list.size(), 32))
-	out.resize(32)
+	_ground_material.set_shader_parameter("crater_count", mini(list.size(), Mission.CRATERS))
+	# A circle around them all, so that the rest of the ground need not look at each.
+	var middle := Vector2.ZERO
+	for c in list:
+		middle += Vector2(c.x, c.y) / list.size()
+	var reach := 0.0
+	for c in list:
+		reach = maxf(reach, middle.distance_to(Vector2(c.x, c.y)) + c.z * 2.6)
+	_ground_material.set_shader_parameter("crater_field", Vector3(middle.x, middle.y, reach))
+	out.resize(Mission.CRATERS)
 	_ground_material.set_shader_parameter("craters", out)
 
 

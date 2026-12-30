@@ -42,6 +42,10 @@ To play together, see [how to host and join](https://github.com/stephenlawson/bo
 
 ![Cockpit](docs/images/cockpit.jpg)
 
+![The B-17's radio room](docs/images/b17_radio_room.jpg)
+
+![The B-17's waist](docs/images/b17_waist.jpg)
+
 The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). Much of the equipment was made with ChatGPT, and the rest of the interior is built in code to fit the hull.
 
 ## Play it
@@ -92,7 +96,21 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 | Mouse | Moves the sight over the ground. It holds on to the spot, however the plane leans |
 | A / D | Turns the plane gently, as long as the pilot leaves the wheel alone |
 | B | Bomb bay doors |
-| Left button | Drops half the bombs where the mark is: 8 of 16 in the B-29, 6 of 12 in the B-17 |
+| Left button | Drops half the bombs where the mark is |
+| L | On the ground before take-off: loads other bombs. The host can do this from anywhere |
+
+**Bombs.** The host picks one of six sizes in the menu. The B-29 has two bomb bays and takes twice as many.
+
+| Bomb | B-17 | B-29 | Blast reaches | Good against |
+|---|---|---|---|---|
+| 100 lb M30 | 42 | 84 | 20 m | Guns and small buildings. Only pocks the roofs of big halls |
+| 250 lb M57 | 24 | 48 | 29 m | Light buildings. Big halls stay standing |
+| 500 lb M64 | 16 | 32 | 38 m | Factories |
+| 1,000 lb M65 | 8 | 16 | 53 m | Strong buildings |
+| 1,600 lb AN-Mk 1 | 6 | 12 | 24 m | One direct hit flattens anything, but the blast is small |
+| 2,000 lb M66 | 4 | 8 | 76 m | One flattens a hall and hurts its neighbors |
+
+![2,000 lb bombs on the engine works](docs/images/bombs_2000.jpg)
 
 The navigator gets a chart with the plane's real position and the heading to steer (F folds it away). Everyone else has to ask.
 

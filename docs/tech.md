@@ -100,7 +100,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 - `scripts/mission.gd` holds the steps: take off, fly out, bomb run, fly home, land, report. The host decides them and tells everyone. Late joiners get the whole state in one message.
 - The bombardier's PC works out when to let go, and the host works out where the bombs land and what they break.
-- A building breaks from a direct hit, and is damaged by bombs within 38 meters.
+- `scripts/bombs.gd` lists the six bombs: load, harm, reach, crater and size. It also finds room for them in the bays and draws them. A heavy bomb flattens a hall with one hit, and 100 and 250 lb bombs cannot flatten the biggest halls at all. `--bombs=2000` picks a size for tests, and `--keys=bombs --mission` checks them.
 - The bombsight holds one spot on the ground, however the plane leans (`scripts/bomb_sight.gd`). Its mark shows where bombs would land if dropped now.
 - Fighters stay away near the airfield, so nobody is attacked while taking off or landing.
 - The airfield, harbor and factory are in `scripts/scenery*.gd`. Everything is one paint shader with its colors in the mesh, so a whole truck is one draw call.

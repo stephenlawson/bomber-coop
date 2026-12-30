@@ -24,6 +24,8 @@ extends Node
 ##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture.
 ##                            --reload-at=0.5 stops halfway through it
 
+##   --briefing               the paper with the mission on it (needs --mission)
+##   --bombed=2.5             half the bombs aboard hit the works that many seconds before the picture (needs --mission)
 ##   --flak-near="x,y,z x,y,z"   shells burst there, and throw splinters, just before each picture
 
 var game: Node
@@ -138,6 +140,8 @@ func _ready() -> void:
 		get_tree().physics_frame.connect(func() -> void: game.me().firing = game.fires.held.has(1))
 	if Args.has("pistol"):
 		_draw.call_deferred()
+	if Args.has("briefing"):
+		game._show_report.call_deferred(true)
 	if Args.has("flash"):
 		_hold_flash.call_deferred()
 	if Args.has("snap"):
@@ -257,6 +261,9 @@ func _run() -> void:
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
 	await _bleed()
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
+	if Args.has("bombed"):
+		bomb_the_works(game)
+		await get_tree().create_timer(Args.number("bombed")).timeout
 	if Args.has("look"):
 		views.clear()
 		only = ""
@@ -286,6 +293,18 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+## One drop, all at the same moment.
+static func bomb_the_works(to: Node) -> void:
+	var m: Mission = to.mission
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	to.flak.on = false
+	for i in Mission.stick:
+		var along := (i - (Mission.stick - 1) * 0.5) * Mission.every * 200.0
+		m._land_bomb({"x": Land.TARGET.x - 40.0 + along + dice.randfn(0.0, 13.0), "z": Land.TARGET.y - 90.0 + dice.randfn(0.0, 13.0), "v": Vector3.ZERO, "lasts": 1.0, "stray": Vector2.ZERO})
+	m._show()
 
 
 func _bleed() -> void:

@@ -64,8 +64,8 @@ func _init() -> void:
 	wheels_ahead = 6.70
 	belly = 1.50
 	tail_wheel = Vector2(7.50, 1.25)
-	load_size = 12
-	stick = 6
+	bays = [BAY]
+	bay_space = Vector4(0.470, -1.10, 1.50, BAY_LONG)
 	sight_eye = Vector3(0.0, -0.40, -12.35)
 	stations = {
 		"pilot": {"label": "pilot", "seat": PILOT_SEAT, "exit": SEAT_EXIT},
@@ -188,7 +188,7 @@ func _ready() -> void:
 	B17FlightDeck.new(self).build()
 	_kit.finish(self)
 	_add_lights()
-	_tuck_in(["prop_radio_desk", "canvas", "alloy", "wood", "frame", "b17_deck"], _racks)      # the racks for the fins of the lowest bombs
+	_tuck_in(["prop_radio_desk", "canvas", "alloy", "wood", "frame", "b17_deck"])
 	_open_to_the_sun()
 
 
@@ -372,7 +372,7 @@ func show_engines(health: PackedFloat32Array) -> void:
 	_engine_health = health
 
 
-## Twelve bombs, six above each other on each side of the catwalk.
+## The racks on both sides of the catwalk, and the doors below.
 func _add_bomb_bay() -> void:
 	for side: float in [-1.0, 1.0]:
 		var door := _prop("b17_bay_door_left" if side < 0.0 else "b17_bay_door_right", Vector3(0.87 * side, -0.91, BAY))
@@ -380,24 +380,7 @@ func _add_bomb_bay() -> void:
 			part.layers = OUTSIDE_LAYER
 		door.visible = false
 		_bay_doors.append([door, side])
-		_prop("b17_bomb_rack", Vector3(0.50 * side, FLOOR, BAY), Basis(Vector3.UP, 0.0 if side > 0.0 else PI))
-		for row in 6:
-			var at := Vector3(side * 0.70, _bomb_height(row), BAY)
-			_racks.append(_prop("bomb_500lb", at - Vector3(0, 0.18, 0), Basis(Vector3.UP, PI)))
-
-
-static func _bomb_height(row: int) -> float:
-	return -0.74 + row * 0.38
-
-
-## They leave from the bottom up, left and right in turn.
-func rack(number: int) -> Vector3:
-	return Vector3(-0.70 if number % 2 == 0 else 0.70, _bomb_height(number / 2), BAY)
-
-
-func show_bombs(left: int) -> void:
-	for i in _racks.size():
-		_racks[(i % 2) * 6 + i / 2].visible = i >= _racks.size() - left
+		_prop("b17_bomb_rack", Vector3(0.45 * side, FLOOR, BAY), Basis(Vector3.UP, 0.0 if side > 0.0 else PI))
 
 
 func _add_waist() -> void:

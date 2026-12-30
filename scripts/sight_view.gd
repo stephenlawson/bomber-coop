@@ -204,10 +204,17 @@ func _dial(at: Vector2, r: float) -> void:
 func _draw_live() -> void:
 	var u := _u
 	_draw_doors(u)
+	# As many lamps as there are bombs, in rows that fill the plate.
+	var across := 4
+	while ceilf(Mission.load_size / float(across)) * 168.0 / (across + 1) > 160.0 * (4.0 / 5.0) * 1.05:
+		across += 2
+	var gap := 240.0 / across
+	var rows := ceili(Mission.load_size / float(across))
+	var down := minf(gap * 0.95, 42.0)
 	for i in Mission.load_size:
-		var at := _on_plate(0, 60 + (i % 4) * 60, 276 + (i / 4) * 42)
-		_lamp(at, 11 * u, Color(0.86, 0.50, 0.13), i < bombs)
-	Report.centered(_live, _face(), _on_plate(0, 150, 448), "%d LEFT" % bombs if bombs > 0 else "ALL GONE", 21 * u, PAINT)
+		var at := _on_plate(0, 30 + gap * (i % across + 0.5), 339 - (rows - 1) * down * 0.5 + (i / across) * down)
+		_lamp(at, minf(11.0, gap * 0.36) * u, Color(0.86, 0.50, 0.13), i < bombs)
+	Report.centered(_live, _face(), _on_plate(0, 150, 448), "%d x %s LEFT" % [bombs, Bombs.title(Mission.kind).to_upper()] if bombs > 0 else "ALL GONE", 21 * u, PAINT)
 	var numbers := ["%03d°" % (roundi(rad_to_deg(fposmod(heading, TAU))) % 360), Chart._feet(feet * Chart.FOOT), "%d mph" % roundi(mph)]
 	for i in 3:
 		var wide := _face().get_string_size(numbers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u)).x

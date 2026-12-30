@@ -291,6 +291,17 @@ func _place_spot(which: int) -> void:
 	spot.transform = Transform3D(Basis(side, _sun, side.cross(_sun)), _places[which] - _sun * reach)
 
 
+## Other things hang in the plane now, so the light falls differently.
+func swap(old: Array[Node], new: Array[Node]) -> void:
+	_to_learn = _to_learn.filter(func(node: Node) -> bool: return node not in old)
+	for list: Array[Dictionary] in [_inside, _outside]:
+		for i in range(list.size() - 1, -1, -1):
+			if list[i].node in old:
+				list.remove_at(i)
+	_to_learn.append_array(new)
+	set_process(true)
+
+
 ## Everything the light can land on, or that shades the plane from outside, gets
 ## ready a little at a time, so that nobody waits for it. The skin itself is left
 ## out: its shape comes from the hull.

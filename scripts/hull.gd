@@ -38,8 +38,8 @@ var wheels := 3.05
 var wheels_ahead := 3.76
 var belly := 1.75
 var tail_wheel := Vector2.ZERO
-var load_size := 16            # bombs aboard, and how many fall with one press
-var stick := 8
+var bays: Array[float] = []    # the middle of each bomb bay
+var bay_space := Vector4()    # how far out the racks are, the lowest and highest a bomb may hang, and how long the bay is
 var sight_eye := Vector3(0.0, -1.30, -14.9)      # the bombsight looks from here, clear of the plane
 ## Places to sit. seat, exit, label, and optionally: face (which way the chair
 ## points), turns (how far you can look to each side), up and down (how far you
@@ -84,7 +84,9 @@ var _aim: Dictionary = {}      # turret -> Vector2
 var _on_target: Dictionary = {}
 var _bay_doors: Array[Array] = []    # pivot, which way it opens
 var _bay_looks: Array[ShaderMaterial] = []
-var _racks: Array[Node3D] = []
+var _racks: Array[Node3D] = []            # the bombs aboard, in the order they fall
+var _places := PackedVector3Array()       # and where each hangs
+var _kind := -1
 var _narrow := PackedFloat32Array()    # the shortest way from the middle to the skin, ring by ring
 var _middles := PackedFloat32Array()
 var _kit := MeshKit.new()
@@ -451,10 +453,47 @@ func barrel(key: String, which: int) -> Transform3D:
 	return Transform3D(turn, turrets[key].at + turn * Vector3(side, 0, -float(turrets[key].long)))
 
 
-## A dead engine's propeller stands still.
+## Hangs a full load of one kind in the racks.
+func load_bombs(kind: int) -> void:
+	if kind == _kind:
+		return
+	_kind = kind
+	var old := _bomb_parts()
+	for bomb in _racks:
+		bomb.queue_free()
+	_racks.clear()
+	_places.clear()
+	var sides: Array = bays.map(func(bay: float) -> Array[Vector3]: return Bombs.places(self, kind, bay, bay_space.x, bay_space.y, bay_space.z, bay_space.w))
+	# From the bottom up, left and right in turn, one bay after the other.
+	for i in Bombs.KINDS[kind].load * bays.size():
+		if i / bays.size() / 2 >= (sides[i % bays.size()] as Array).size():
+			push_error("Not enough room for the bombs")
+			break
+		var spots: Array[Vector3] = sides[i % bays.size()]
+		var in_bay: int = i / bays.size()
+		_places.append(spots[in_bay / 2] * Vector3(-1.0 if in_bay % 2 == 0 else 1.0, 1.0, 1.0))
+	if DisplayServer.get_name() == "headless":
+		return
+	for at in _places:
+		var bomb := _bomb()
+		bomb.position = at
+		add_child(bomb)
+		_racks.append(bomb)
+	if holes:
+		holes.swap(old, _bomb_parts())
+
+
+func _bomb_parts() -> Array[Node]:
+	var out: Array[Node] = []
+	for bomb in _racks:
+		out.append_array(bomb.find_children("*", "MeshInstance3D", true, false))
+	return out
+
+
 ## How many bombs still hang in the racks.
-func show_bombs(_left: int) -> void:
-	pass
+func show_bombs(left: int) -> void:
+	for i in _racks.size():
+		_racks[i].visible = i >= _racks.size() - left
 
 
 ## Two curved doors, cut from the shape of the belly.
@@ -500,20 +539,31 @@ func show_doors(open: float) -> void:
 
 
 ## Where bomb number so-and-so hangs.
-func rack(_number: int) -> Vector3:
-	return Vector3.ZERO
+func rack(number: int) -> Vector3:
+	return _places[number] if number < _places.size() else Vector3.ZERO
 
 
-## A copy of a bomb to drop. The model lies with its nose towards +Z, so it hangs in a node that turns it.
-func loose_bomb() -> Node3D:
+## One bomb of the kind aboard, with its nose ahead.
+func _bomb() -> Node3D:
 	var out := Node3D.new()
-	var bomb := _prop("bomb_500lb", Vector3(0, -0.18, 0), Basis(Vector3.UP, PI))
-	bomb.reparent(out, false)
-	for part: Node in bomb.find_children("*", "MeshInstance3D", true, false):
+	if _kind == Bombs.USUAL:       # the model lies with its nose towards +Z
+		_prop("bomb_500lb", Vector3(0, -0.18, 0), Basis(Vector3.UP, PI)).reparent(out, false)
+	else:
+		var body := MeshInstance3D.new()
+		body.mesh = Bombs.mesh(_kind)
+		out.add_child(body)
+	return out
+
+
+## A copy of a bomb to drop.
+func loose_bomb() -> Node3D:
+	var out := _bomb()
+	for part: Node in out.find_children("*", "MeshInstance3D", true, false):
 		part.layers = OUTSIDE_LAYER
 	return out
 
 
+## A dead engine's propeller stands still.
 func show_engines(health: PackedFloat32Array) -> void:
 	for i in _discs.size():
 		_discs[i].set_shader_parameter("stopped", health[i] <= 0.0)

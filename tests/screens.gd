@@ -10,6 +10,8 @@ var _tag := ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_folder = Args.text("out", OS.get_user_data_dir() + "/screens")
+	Mission.kind = Bombs.weighing(int(Args.number("bombs", 500)))
+	Mission.load_size = Bombs.KINDS[Mission.kind].load * int(Args.number("bays", 1))
 	DirAccess.make_dir_recursive_absolute(_folder)
 	await get_tree().process_frame
 	_tag = "%dx%d" % [get_window().size.x, get_window().size.y]
@@ -149,7 +151,7 @@ func _report() -> void:
 	add_child(ground)
 	var report := Report.new()
 	add_child(report)
-	report.show_briefing(Report.BRIEFING, "Press Enter to start")
+	report.show_briefing(Report.BRIEFING, "Press Enter to start. Tab brings this back. L loads other bombs.")
 	await _save("report_briefing")
 	report.show_result({"title": "MISSION REPORT", "lines": [["Bombs on the works", "11 of 16"], ["Buildings destroyed", "7 of 18"], ["Fighters shot down", "3"], ["Engines lost", "1"],
 		["Crew hurt", "None"], ["Time in the air", "14 min 20 sec"], ["Landing", "On the runway, a little hard"]], "verdict": "TARGET DESTROYED", "footer": "Press Enter to fly again"})

@@ -45,9 +45,10 @@ All 14 have the right size and direction. The B-17 batch looks the best so far.
 
 | File | Result |
 |---|---|
-| `side_gunner_seat`, `navigator_table`, `crew_bunk`, `bomb_500lb` | In the B-29 |
+| `side_gunner_seat`, `navigator_table`, `crew_bunk` | In the B-29 |
+| `bomb_500lb` | In both planes. The other five sizes are drawn by `scripts/bombs.gd` |
 | `waist_gun` | In both planes. The B-29's turrets use its barrel too |
-| `radio_desk` | In the B-17 |
+| `radio_desk` | Replaced: the B-17's radio room is now built in `scripts/b17_radio_room.gd` |
 | `instrument_panel`, `control_column`, `throttle_stand`, `pilot_seat` | Replaced by the flight deck below |
 | `tail_gunner_station` | In the game. The seat's legs were cut off, because the tail is too low for them |
 | `norden_bombsight` | Not needed. The new B-17 nose has its own |

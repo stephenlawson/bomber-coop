@@ -22,7 +22,8 @@ uniform vec4 strips[48];      // paved: middle x and z, half width, half length
 uniform float strip_kinds[48];
 uniform vec4 bases[2];        // where the strips are: middle x and z, half width, half length
 uniform int crater_count = 0;
-uniform vec3 craters[32];     // x, z, size
+uniform vec3 craters[84];     // x, z, size
+uniform vec3 crater_field = vec3(0.0);     // a circle around them all
 
 const float FIELD = 340.0;
 varying vec2 flat_pos;
@@ -246,7 +247,8 @@ void fragment() {
 		color = mix(color, wet, sea);
 	}
 
-	for (int i = 0; i < crater_count; i++) {
+	bool cratered = crater_count > 0 && distance(world, crater_field.xy) < crater_field.z;
+	for (int i = 0; cratered && i < crater_count; i++) {
 		float r2 = length(world - craters[i].xy) / craters[i].z;
 		if (r2 < 2.6) {
 			float scorch = 1.0 - smoothstep(0.7, 2.4, r2 + (n_fine - 0.5) * 1.6);

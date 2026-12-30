@@ -2,6 +2,7 @@ extends Node
 ## Measures how long pictures take, with a lot of bullet holes in the plane.
 ##   godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48] [--blood]
 ## --blood adds as much blood as there can be.
+##   ... --mission --bombed --bombs=100 --start=14000,-29000,520,0   while a drop goes off below
 ##   ... --fire=-10,2.6 --fire-size=1   with fires, after the smoke has filled the cabin
 ## Prints frames per second and the milliseconds on the graphics card for a few fixed views.
 
@@ -67,10 +68,15 @@ func _run() -> void:
 	game.camera_taken = true
 	var screen := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(screen, true)
-	for view: Array in VIEWS[game.hull.title]:
+	var views: Array = VIEWS[game.hull.title]
+	if Args.has("bombed"):
+		views = [["bombs", Vector3(-2.0, -1.6, -16.0), 0.0, -0.52], ["bombs", Vector3(-2.0, -1.6, -16.0), 0.0, -0.52]]
+	for view: Array in views:
 		game._camera.fov = 74.0
 		game._camera.transform = Transform3D(Basis.from_euler(Vector3(view[3], view[2], 0)), view[1])
 		await get_tree().create_timer(0.8).timeout
+		if Args.has("bombed"):
+			load("res://tests/shots.gd").bomb_the_works(game)
 		var began := Time.get_ticks_usec()
 		var frames := 0
 		var card := 0.0

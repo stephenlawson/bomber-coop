@@ -99,13 +99,13 @@ func _add_bay() -> void:
 			var points: Array[Vector3] = []
 			for i in 9:
 				var t := i / 8.0
-				points.append(Vector3(0.405 * side, y - (0.030 if i % 2 else 0.0), lerpf(from, to, t)))
+				points.append(Vector3(0.385 * side, y - (0.030 if i % 2 else 0.0), lerpf(from, to, t)))
 			_hose_run("rope", points, 0.0075, 48)
 			for i in range(0, 9, 2):
 				var p := points[i]
 				_kit.tube("bright", p - Vector3(0, 0, 0.012), p + Vector3(0, 0, 0.012), 0.0115, -1.0, 12)
 			for z: float in [from, to]:
-				_kit.box("steel", Vector3(0.405 * side, y, z), Vector3(0.036, 0.050, 0.012))
+				_kit.box("steel", Vector3(0.385 * side, y, z), Vector3(0.036, 0.050, 0.012))
 	# On the wall towards the radio room.
 	_words("DO NOT WALK ON DOORS", Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.205, RADIO - 0.012)), 0.026, Color(0.45, 0.05, 0.04))
 	_words("MANUAL GEAR EXTENSION\nCRANK CLOCKWISE  -  DOWN", Transform3D(Basis.IDENTITY, Vector3(0, 1.205, HullB17.COCKPIT_WALL + 0.012)), 0.020, Color(0.10, 0.10, 0.11))

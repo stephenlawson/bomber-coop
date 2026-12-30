@@ -56,7 +56,7 @@ func clear() -> void:
 func silenced(battery: int) -> bool:
 	var at: Vector2 = Land.TARGET + Land.BATTERIES[battery]
 	for c: Vector3 in game.mission.craters:
-		if at.distance_to(Vector2(c.x, c.y)) < 32.0:
+		if at.distance_to(Vector2(c.x, c.y)) < 14.0 + 2.0 * c.z:
 			return true
 	return false
 
