@@ -310,6 +310,9 @@ func _add_airframe() -> void:
 		if look in ["b29_top", "b29_bottom"]:
 			_clear_body(part)
 		if look == "b29_parts":
+			var skin_ := part.get_active_material(0)
+			part.mesh = B29Engine.strip(part.mesh, shape().engines)
+			part.set_surface_override_material(0, skin_)
 			_split_wells(part)
 		if look.begins_with("gear_"):
 			_hang_gear(part, look)
@@ -323,7 +326,8 @@ func _add_airframe() -> void:
 		if key != "tail":
 			_add_fairing(key)
 	for hub: Array in shape().engines:
-		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.05), 5.1)
+		_add_propeller(B29Engine.center(hub), 5.1, 4)
+		B29Engine.add(self, hub, OUTSIDE_LAYER)
 
 
 ## The model's wing carries on straight through the body, where the bombs hang.

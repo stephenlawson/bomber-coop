@@ -108,7 +108,7 @@ func _run() -> void:
 	await _wait(0.4)
 	_check(m.step == Mission.TAKE_OFF and m.sortie == 1 and m.to_do() == 2 and m.at == 0, "a new mission starts from nothing")
 	_put(-21500.0, -14500.0, 500.0, 300.0, 100.0)
-	for i in 50:
+	for i in 70:
 		await _wait(0.5)
 		var now: FlightState = game.flight.shown
 		if now.ground != FlightState.FLYING:

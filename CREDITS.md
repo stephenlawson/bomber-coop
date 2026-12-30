@@ -17,7 +17,7 @@ These models are used under [CC BY 4.0](https://creativecommons.org/licenses/by/
 
 **Changes made to them:** parts removed, resized and turned, textures shrunk, some colors adjusted, a skeleton added to the airman, and his hand bent round the pistol. The scripts named `prepare_` in `tools/` do all of it.
 
-The outside of the B-29 is "Hawg Wild" by mgg8, from [Sketchfab](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c), released under CC0. No credit is required, but it is deserved. Propellers, landing gear, postwar markings and the painted nose were removed.
+The outside of the B-29 is "Hawg Wild" by mgg8, from [Sketchfab](https://sketchfab.com/3d-models/f3ac8db7269f4f61a8713143505b918c), released under CC0. No credit is required, but it is deserved. Propellers, engines, landing gear, postwar markings and the painted nose were removed.
 
 The enemy fighter is ["Mitsubishi A6M5 Zero 61-120"](https://sketchfab.com/3d-models/mitsubishi-a6m5-zero-61-120-d4c7c301d2754e9da0a37e9992886a2a), also by mgg8 and CC0. Its wheels and propeller blades were removed.
 

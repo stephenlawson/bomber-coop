@@ -95,7 +95,8 @@ var _kind := -1
 var _narrow := PackedFloat32Array()    # the shortest way from the middle to the skin, ring by ring
 var _middles := PackedFloat32Array()
 var _kit := MeshKit.new()
-var _discs: Array[ShaderMaterial] = []   # propellers, in the order of the engines
+var _discs: Array[MeshInstance3D] = []   # turning propellers, in the order of the engines
+var _still: Array = []         # and the same ones at rest: ready to start, and feathered
 var _gauges: Dictionary = {}
 var _shape: Dictionary = {}
 var _fence: ImageTexture
@@ -617,10 +618,16 @@ func loose_bomb() -> Node3D:
 	return out
 
 
-## A dead engine's propeller stands still.
+## A dead engine's propeller stands still, feathered. On the ground, with all of them
+## off, the blades are set for starting.
 func show_engines(health: PackedFloat32Array) -> void:
+	var parked := true
+	for one in health:
+		parked = parked and one <= 0.0
 	for i in _discs.size():
-		_discs[i].set_shader_parameter("stopped", health[i] <= 0.0)
+		_discs[i].visible = health[i] > 0.0
+		_still[i][0].visible = health[i] <= 0.0 and parked
+		_still[i][1].visible = health[i] <= 0.0 and not parked
 
 
 func _engine_boxes(size: Vector3) -> void:
@@ -1089,18 +1096,30 @@ func _add_seat(kit: MeshKit, seat: Vector3) -> void:
 
 
 ## A turning propeller, drawn as a blurred disc.
-func _add_propeller(at: Vector3, wide: float) -> void:
+func _add_propeller(at: Vector3, wide: float, blades: int) -> void:
 	var disc := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(wide, wide)
 	disc.mesh = quad
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/propeller.gdshader")
-	_discs.append(mat)
+	mat.set_shader_parameter("blades", float(blades))
+	_discs.append(disc)
 	disc.material_override = mat
 	disc.position = at
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(disc)
+	var pair := []
+	for feathered: bool in [false, true]:
+		var node := MeshInstance3D.new()
+		node.mesh = Propeller.blades(blades, wide, feathered)
+		node.position = at
+		node.rotation.z = 0.35 + _discs.size() * 1.9      # they never stop alike
+		node.layers = OUTSIDE_LAYER
+		node.visible = false
+		add_child(node)
+		pair.append(node)
+	_still.append(pair)
 
 
 func _add_gauge(key: String, at: Vector3, radius: float, tilt: Basis, still := 0.0) -> void:

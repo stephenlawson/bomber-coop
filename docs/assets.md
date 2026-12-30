@@ -34,7 +34,10 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/paint_b29.py` | Bare metal over the B-29's black paint. Run it after `prepare_b29.py` |
 | `tools/prepare_scenery.py assets/incoming` | Trucks, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
 | `tools/prepare_pistol.py <colt_1911.glb>` | The M1911 in five parts, the hands that hold and reload it, and the hands on the machine guns. Without a file it only makes the hands again. Needs `numpy` |
+| `tools/draw_leaves.py`, `tools/draw_mustang.py` | The leaves of trees and bushes, and the markings of our escort. Both need only Pillow |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |
+
+Some models are built in code when the game starts: our escort, a P-51D (`scripts/mustang.gd`), the B-29's engines and all propeller blades (`scripts/b29_engine.gd`, `scripts/propeller.gd`), and the trees and bushes (`scripts/scenery_plants.gd`).
 
 For example:
 

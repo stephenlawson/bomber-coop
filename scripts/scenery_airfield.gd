@@ -46,12 +46,17 @@ func _free(x: float, z: float, room: float) -> bool:
 
 # --- the bombers ------------------------------------------------------------
 
+const HUBS := [[-4.27, -0.22, -8.99, 0.3], [4.27, -0.22, -8.99, 0.9], [-9.42, 0.44, -8.64, 0.1], [9.42, 0.44, -8.64, 1.2]]     # engines, and how their propellers stand
+
 func _add_bombers() -> void:
 	var parts: Array = []            # mesh, material, how far it is seen
 	var small := SurfaceTool.new()
 	var plane: Node3D = (load("res://assets/models/b29.glb") as PackedScene).instantiate()
 	for part: MeshInstance3D in plane.find_children("*", "MeshInstance3D", true, false):
 		var title := part.mesh.surface_get_material(0).resource_name
+		if title == "b29_parts":
+			parts.append([B29Engine.strip(part.mesh, HUBS), _skin(title), 0.0])
+			continue
 		if title.begins_with("gear_") or title.begins_with("turret_"):
 			small.append_from(part.mesh, 0, Transform3D.IDENTITY)
 		else:
@@ -67,6 +72,8 @@ func _add_bombers() -> void:
 		spot.transform = K.at(224.0 + _rng.randf_range(-1.5, 1.5), WHEELS, -1000.0 + i * 250.0 + _rng.randf_range(-1.0, 1.0), PI * 0.5 + _rng.randf_range(-0.05, 0.05))
 		for part: Array in parts:
 			Scenery.put(spot, part[0], part[1], Transform3D.IDENTITY, part[2])
+		for hub: Array in HUBS:
+			B29Engine.add(spot, hub, 1, 350.0)
 		var at := spot.position
 		var yaw := spot.rotation.y
 		for b: Array in [[0.0, 0.0, 2.6, 29.0, 3.4], [0.0, -4.0, 42.0, 4.2, 3.6], [0.0, 12.2, 13.0, 2.8, 4.0], [0.0, 12.0, 0.8, 4.5, 8.6]]:
@@ -111,10 +118,10 @@ func _propellers() -> SceneryKit:
 		one.paint = K.look(0.45, 0.30, 0.03)
 		one.loft(rows.slice(4) as Array[PackedVector3Array])
 	one.paint = K.look(0.20, 0.20, 0.20, K.METAL)
-	one.lathe(PackedVector2Array([Vector2(0.20, -0.25), Vector2(0.23, 0.0), Vector2(0.20, 0.22), Vector2(0.10, 0.36), Vector2(0.0, 0.40)]), 14, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
+	one.lathe(PackedVector2Array([Vector2(0.09, -0.25), Vector2(0.12, 0.0), Vector2(0.115, 0.22), Vector2(0.08, 0.34), Vector2(0.0, 0.38)]), 14, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO))
 	var k := K.new()
-	for hub: Array in [[-4.27, -0.22, -8.99, 0.3], [4.27, -0.22, -8.99, 0.9], [-9.42, 0.44, -8.64, 0.1], [9.42, 0.44, -8.64, 1.2]]:
-		k.add(one, Transform3D(Basis(Vector3.BACK, hub[3]), Vector3(hub[0], hub[1], hub[2])))
+	for hub: Array in HUBS:
+		k.add(one, Transform3D(Basis(Vector3.BACK, hub[3]), B29Engine.center(hub)))
 	k.paint = K.look(0.035, 0.035, 0.036, K.METAL)
 	for gun: Array in [[1.37, -10.65, -1.0], [-1.79, -10.50, -1.0], [1.35, 3.17, 1.0], [-0.66, 8.90, 1.0], [0.47, 14.70, 1.0]]:
 		for x: float in [-0.12, 0.12]:
@@ -483,7 +490,12 @@ func _add_plants() -> void:
 			if _free(bx, bz, 2.5) and absf(bx) > 94.0:
 				low[_rng.randi() % 2].append(K.at(bx, 0, bz, _rng.randf() * TAU, _rng.randf_range(0.7, 1.9) * (1.0 if out < 10.0 else 1.5)))
 	var mat := Scenery.leaves()
-	Scenery.crowd(self, SceneryPlants.tree(60), mat, trees, 9000.0, 700.0)
+	for i in 3:
+		var typed: Array[Transform3D] = []
+		for n in range(i, trees.size(), 3):
+			typed.append(trees[n])
+		Scenery.crowd(self, SceneryPlants.tree(60 + i, true), mat, typed, 420.0, 260.0)
+		Scenery.crowd(self, SceneryPlants.tree(60 + i), mat, typed, 9000.0, 520.0, 420.0)
 	for i in 3:
 		var typed: Array[Transform3D] = []
 		typed.assign(palms[i])

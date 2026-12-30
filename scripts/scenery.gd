@@ -119,6 +119,7 @@ static func prop() -> ShaderMaterial:
 static func leaves() -> ShaderMaterial:
 	if _leaves == null:
 		_leaves = _with_noise(preload("res://shaders/leaves.gdshader"))
+		_leaves.set_shader_parameter("sprays", preload("res://assets/textures/leaves.png"))
 	return _leaves
 
 

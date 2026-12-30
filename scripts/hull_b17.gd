@@ -267,7 +267,7 @@ func _add_airframe() -> void:
 	_gear = B17Gear.new(self)
 	add_child(_gear)
 	for hub: Array in shape().engines:
-		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.30), 3.6)
+		_add_propeller(Vector3(hub[0], hub[1], hub[2] + 0.30), 3.6, 3)
 
 
 ## The fin and tailplane run on into the body, where the crawlway is. This paint

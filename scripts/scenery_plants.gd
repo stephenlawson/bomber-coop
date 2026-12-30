@@ -79,6 +79,28 @@ func clump(middle: Vector3, size: Vector3, around: int, up: int, shade: float) -
 	_sheet(rows, ups, Vector2(2.0, 1.0), Color(0.5, shade, 0))
 
 
+## Flat sprays of leaves all over a ball, turned every way. The light falls on them
+## as on the round crown, and those inside and underneath are darker.
+func sprays(at: Vector3, size: Vector3, count: int, wide: float, middle: Vector3, reach: float, tile: int) -> void:
+	for i in count:
+		var up := 1.0 - 1.75 * (i + 0.5) / count          # few at the very bottom
+		var a := i * 2.399 + rng.randf_range(-0.3, 0.3)
+		var out := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up))
+		var spot := at + out * size * rng.randf_range(0.72, 1.0)
+		var tilt := (out + Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.3, 0.9), rng.randf_range(-0.8, 0.8))).normalized()
+		var right := tilt.cross(Vector3(cos(a * 3.0), 0.2, sin(a * 3.0))).normalized() * wide * rng.randf_range(0.8, 1.15) * 0.5
+		var ahead := tilt.cross(right)
+		var far := spot - middle
+		var light := (out * 0.6 + far / reach * 0.7 + Vector3(0, 0.35, 0)).normalized()
+		var shade := clampf(0.52 + 0.18 * far.y / reach + 0.16 * (far.length() / reach - 0.6) + 0.08 * up, 0.28, 0.80) * rng.randf_range(0.88, 1.12)
+		for c: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var off := right * (c.x * 2.0 - 1.0) + ahead * (c.y * 2.0 - 1.0)
+			points.append(spot + off - tilt * 0.16 * wide * (off.length() / wide))      # hanging edges
+			normals.append((light + off.normalized() * 0.35).normalized())
+			uvs.append(Vector2((c.x + tile) * 0.5, c.y))
+			colors.append(Color(0.25, shade, rng.randf()))
+
+
 func mesh() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -129,20 +151,37 @@ static func fern(seed_: int) -> ArrayMesh:
 static func bush(seed_: int) -> ArrayMesh:
 	var p := SceneryPlants.new()
 	p.rng.seed = seed_
-	for i in 4:
+	var middle := Vector3(0, 0.55, 0)
+	for i in 5:
 		var a := i * 1.7
-		p.clump(Vector3(cos(a) * 0.55, 0.42 + 0.1 * i, sin(a) * 0.5), Vector3(0.75, 0.62, 0.70) * p.rng.randf_range(0.7, 1.1), 8, 5, p.rng.randf_range(0.42, 0.62))
-	for i in 7:
+		var at := Vector3(cos(a) * 0.62, p.rng.randf_range(0.45, 0.95), sin(a) * 0.55) * (0.0 if i == 4 else 1.0) + Vector3(0, 0.75 if i == 4 else 0.0, 0)
+		var size := Vector3(0.62, 0.52, 0.62) * p.rng.randf_range(0.8, 1.15)
+		p.clump(at, size * 0.62, 6, 4, 0.30)
+		p.sprays(at, size, 9, 0.95, middle, 1.1, i % 2)
+	for i in 5:
 		p.frond(Vector3(0, 0.3, 0), i * 2.399, p.rng.randf_range(0.8, 1.3), 1.0, p.rng.randf_range(1.0, 1.7), 0.2, 3, Color(0, 0.5, 0.1))
 	return p.mesh()
 
 
-static func tree(seed_: int) -> ArrayMesh:
+## A leafy tree about eight meters high: a trunk that forks into boughs, each with
+## its own cloud of leaves. The one for far away has fewer and larger sprays.
+static func tree(seed_: int, near := false) -> ArrayMesh:
 	var p := SceneryPlants.new()
 	p.rng.seed = seed_
-	p._stem(PackedVector3Array([Vector3(0, -0.1, 0), Vector3(0.1, 3.0, 0), Vector3(0.0, 5.5, 0.1)]), 0.24, 0.14, 5)
-	p.clump(Vector3(0, 6.3, 0), Vector3(2.6, 2.2, 2.6), 9, 6, 0.55)
-	for i in 5:
-		var a := i * TAU / 5.0 + p.rng.randf()
-		p.clump(Vector3(cos(a) * 1.9, p.rng.randf_range(4.2, 6.2), sin(a) * 1.9), Vector3(1.9, 1.5, 1.9) * p.rng.randf_range(0.75, 1.15), 8, 5, p.rng.randf_range(0.40, 0.60))
+	var sides := 7 if near else 4
+	var fork := Vector3(p.rng.randf_range(-0.3, 0.3), p.rng.randf_range(2.2, 3.1), p.rng.randf_range(-0.3, 0.3))
+	p._stem(PackedVector3Array([Vector3(0, -0.1, 0), fork * 0.5 + Vector3(0.12, 0, 0), fork]), 0.26, 0.19, sides)
+	var middle := Vector3(0, 5.3, 0)
+	var boughs := 7
+	var tile := p.rng.randi() % 2
+	for i in boughs + 1:
+		var a := i * TAU / boughs + p.rng.randf_range(-0.35, 0.35)
+		var out := p.rng.randf_range(1.5, 2.5)
+		var at := Vector3(cos(a) * out, p.rng.randf_range(4.3, 6.3), sin(a) * out)
+		if i == boughs:                       # the top
+			at = Vector3(fork.x, 7.0, fork.z)
+		p._stem(PackedVector3Array([fork, fork.lerp(at, 0.5) + Vector3(0, -0.25, 0), at]), 0.085, 0.035, 5 if near else 3)
+		var size := Vector3(1.65, 1.15, 1.65) * p.rng.randf_range(0.80, 1.15)
+		p.clump(at, size * 0.66, 7 if near else 5, 5 if near else 3, 0.30)
+		p.sprays(at, size, 30 if near else 9, 1.45 if near else 2.45, middle, 3.0, tile)
 	return p.mesh()
