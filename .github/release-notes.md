@@ -1,15 +1,15 @@
 ## Download
 
-**[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 270 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
+**[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 280 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
-## New in v0.7
+## New in v0.8
 
-- **A high mission** in the B-29: one atomic bomb, Little Boy or Fat Man, from 31,000 feet over a city on a river delta. Drop, turn away hard, and get as far as you can before the shock wave arrives.
-- **Fireball, mushroom cloud and shock wave,** with their real strength and timing. The cloud climbs past your own height.
-- **Both bombs in the first mission too.** From 4,000 feet that is a one-way trip.
-- **Fixed:** the first bomb of every drop fell unseen and stayed in the bay.
+- **Three new missions** with two to four targets each: a volcano island with a fighter field and a harbor, a river valley with an oil refinery and a railway yard, and a long day that adds a fuel depot on an atoll.
+- **Reload at base.** Out of bombs with a target left? Land at home, stop on the field and stay aboard. In about a minute the ground crew loads bombs and fuel, mends the plane and treats the wounded.
+- **Mountains,** up to 2,800 feet high, and solid.
+- **Settings** for sound, picture, mouse and display. Press Esc in the plane, or pick Settings on the start screen.
 
-It does not work together with v0.6, so everyone needs the new download.
+It does not work together with v0.7, so everyone needs the new download.
 
 ## Start
 
