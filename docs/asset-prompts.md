@@ -76,6 +76,8 @@ All 12 are good and in the game. Sizes, directions, hinges and triangle counts a
 
 `python tools/prepare_scenery.py` and `python tools/prepare_b17_guns.py` turn them into game files. The game paints the airfield pieces itself, because the greens were a little too bright.
 
+The `jeep`, `fuel_truck`, `cargo_truck` and `japanese_truck` were replaced later: `tools/build_vehicles.py` builds them now.
+
 The second versions of `jeep` (lower windshield) and `quonset_hut` (real ribs, rust) are in the game too. Nothing left to change.
 
 The originals are sorted into folders, see [assets/incoming](../assets/incoming/README.md).

@@ -11,10 +11,17 @@ var points := PackedVector3Array()
 var normals := PackedVector3Array()
 var paints := PackedColorArray()
 var paint := Color(0.3, 0.3, 0.3, 0.0)
+## For the first corners only, or none: how little light gets there and how dirty it is,
+## or below zero how worn. tools/build_vehicles.py works them out.
+var grime := PackedVector2Array()
+## Clear glass, in threes. It is a second surface of the mesh, with its own material.
+var panes := PackedVector3Array()
+var pane_normals := PackedVector3Array()
 
 static var _cube := PackedVector3Array()
 static var _cube_normals := PackedVector3Array()
 static var _tubes: Dictionary = {}       # sides -> [points, normals]
+static var _clear: ShaderMaterial
 
 
 static func look(r: float, g: float, b: float, kind := PAINT) -> Color:
@@ -210,9 +217,23 @@ func loft(rows: Array[PackedVector3Array], closed := true) -> void:
 
 ## Puts a copy of something else in this one.
 func add(other: SceneryKit, at := Transform3D.IDENTITY) -> void:
+	if not other.grime.is_empty():
+		_clean_rest()
+		grime.append_array(other.grime)
+	var turn := Transform3D(at.basis.orthonormalized(), Vector3.ZERO)
+	panes.append_array(at * other.panes)
+	pane_normals.append_array(turn * other.pane_normals)
 	points.append_array(at * other.points)
-	normals.append_array(Transform3D(at.basis.orthonormalized(), Vector3.ZERO) * other.normals)
+	normals.append_array(turn * other.normals)
 	paints.append_array(other.paints)
+
+
+## Everything that has no grime yet is clean.
+func _clean_rest() -> void:
+	var rest := PackedVector2Array()
+	rest.resize(points.size() - grime.size())
+	rest.fill(Vector2.ZERO)
+	grime.append_array(rest)
 
 
 func mesh() -> ArrayMesh:
@@ -221,10 +242,24 @@ func mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = paints
+	if not grime.is_empty():
+		_clean_rest()
+		arrays[Mesh.ARRAY_TEX_UV] = grime
 	var st := SurfaceTool.new()
 	st.create_from_arrays(arrays)
 	st.index()
-	return st.commit()
+	var out := st.commit()
+	if not panes.is_empty():
+		if _clear == null:
+			_clear = ShaderMaterial.new()
+			_clear.shader = preload("res://shaders/car_glass.gdshader")
+		arrays = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = panes
+		arrays[Mesh.ARRAY_NORMAL] = pane_normals
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(1, _clear)
+	return out
 
 
 static func at(x: float, y: float, z: float, yaw := 0.0, size := 1.0) -> Transform3D:

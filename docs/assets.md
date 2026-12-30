@@ -32,7 +32,8 @@ Two bombers, a cockpit, an airman and equipment, listed with links and authors i
 | `tools/prepare_b17_tail.py` | The outlines of the B-17's tail windows, for the frames round them. Run it after `prepare_models.py` |
 | `tools/build_b17_nose.py` | The B-17's staggered cheek gun windows, in the skin, its paint and its glass. Run it once after `prepare_models.py`. Needs `numpy` and Pillow. The windows' places are at the top of the file |
 | `tools/paint_b29.py` | Bare metal over the B-29's black paint. Run it after `prepare_b29.py` |
-| `tools/prepare_scenery.py assets/incoming` | Trucks, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
+| `tools/build_vehicles.py` | Jeep, cargo truck with and without canvas, fuel truck and Japanese truck, and a simple far version of each. `tools/vehicle_shapes.py` has its tools. Needs numpy |
+| `tools/prepare_scenery.py assets/incoming` | Carts, trains, buildings, tanks, anti-aircraft guns, ship and cranes for the airfield and target |
 | `tools/prepare_pistol.py <colt_1911.glb>` | The M1911 in five parts, the hands that hold and reload it, and the hands on the machine guns. Without a file it only makes the hands again. Needs `numpy` |
 | `tools/draw_leaves.py`, `tools/draw_mustang.py`, `tools/draw_turret_panels.py` | The leaves of trees and bushes, the markings of our escort, and the switches and dials in the B-17's turrets. They need only Pillow |
 | `tools/prepare_models.py <downloads>` | B-17, airman, helmet, bomb and small props |

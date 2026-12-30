@@ -6,11 +6,9 @@ extends RefCounted
 const P := preload("res://scripts/scenery_kit.gd")
 static var olive := P.look(0.075, 0.080, 0.042)
 static var olive_dark := P.look(0.045, 0.050, 0.030)
-static var canvas := P.look(0.150, 0.140, 0.082, P.CANVAS)
 static var tire := P.look(0.022, 0.021, 0.020, P.RUBBER)
 static var dark := P.look(0.018, 0.018, 0.018)
 static var steel := P.look(0.30, 0.30, 0.29, P.METAL)
-static var glass := P.look(0.045, 0.055, 0.058, P.GLASS)
 static var wood := P.look(0.230, 0.165, 0.098, P.WOOD)
 static var old_wood := P.look(0.145, 0.120, 0.092, P.WOOD)
 static var iron := P.look(0.215, 0.225, 0.205, P.IRON)
@@ -43,116 +41,6 @@ static func wheel(k: SceneryKit, at: Vector3, radius: float, wide: float, out: f
 		k.box(at + Vector3(out * h * 0.44, cos(a) * radius * 0.44, sin(a) * radius * 0.44), Vector3(0.01, radius * 0.10, radius * 0.10), Basis(Vector3.RIGHT, -a))
 
 
-## A curved mudguard: an arc over a wheel, along x from x0 to x1.
-static func mudguard(k: SceneryKit, middle: Vector3, radius: float, x0: float, x1: float, from: float, to: float, foot := 0.0) -> void:
-	var line := PackedVector2Array()
-	var back := PackedVector2Array()
-	for i in 9:
-		var a := deg_to_rad(lerpf(from, to, i / 8.0))
-		line.append(Vector2(cos(a), sin(a)) * radius)
-		back.append(Vector2(cos(a), sin(a)) * (radius - 0.03))
-	if foot > 0.0:          # runs on into the running board
-		line.append(line[8] + Vector2(-foot, -0.10))
-		back.append(back[8] + Vector2(-foot, -0.12))
-	back.reverse()
-	line.append_array(back)
-	# The outline lies in (forward, up); turn it so its thickness runs along x.
-	k.slab(line, x0, x1, Transform3D(Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT), middle))
-
-
-## A box with rounded upper corners, along z, whose ends may differ in size.
-static func hood(k: SceneryKit, z0: float, wide0: float, low0: float, top0: float, z1: float, wide1: float, low1: float, top1: float, soft := 0.16) -> void:
-	var rows: Array[PackedVector3Array] = []
-	for end: Array in [[z0, wide0, low0, top0], [z1, wide1, low1, top1]]:
-		var row := PackedVector3Array()
-		var w: float = end[1] * 0.5
-		row.append(Vector3(w, end[2], end[0]))
-		for i in 5:
-			var a := i * PI / 8.0
-			row.append(Vector3(w - soft + cos(a) * soft, end[3] - soft + sin(a) * soft, end[0]))
-		for i in 5:
-			var a := PI * 0.5 + i * PI / 8.0
-			row.append(Vector3(-w + soft + cos(a) * soft, end[3] - soft + sin(a) * soft, end[0]))
-		row.append(Vector3(-w, end[2], end[0]))
-		rows.append(row)
-	for i in 11:
-		k.quad(rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i])
-	for r in 2:
-		for i in range(1, 11):
-			if r == 0:
-				k.tri(rows[r][0], rows[r][i + 1], rows[r][i])
-			else:
-				k.tri(rows[r][0], rows[r][i], rows[r][i + 1])
-
-
-static func lamp(k: SceneryKit, at: Vector3, radius: float) -> void:
-	var turn := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at)
-	k.paint = olive
-	k.lathe(ring([Vector2(0.0, -radius * 0.9), Vector2(radius * 0.7, -radius * 0.6), Vector2(radius, 0.0), Vector2(radius, radius * 0.2)]), 12, turn)
-	k.paint = P.look(0.16, 0.165, 0.16, P.GLASS)
-	k.lathe(ring([Vector2(radius * 0.9, radius * 0.15), Vector2(0.0, radius * 0.32)]), 12, turn)
-
-
-## Frame, engine, cab and wheels of a two-and-a-half ton truck.
-static func truck_front(k: SceneryKit) -> void:
-	k.paint = olive_dark
-	for x: float in [-0.42, 0.42]:
-		k.box(Vector3(x, 0.74, 0.15), Vector3(0.09, 0.19, 6.0))
-	for z: float in [-2.15, 1.35, 2.42]:
-		k.tube(Vector3(-0.85, 0.50, z), Vector3(0.85, 0.50, z), 0.075)
-		k.lathe(ring([Vector2(0.0, -0.17), Vector2(0.15, -0.09), Vector2(0.18, 0.0), Vector2(0.15, 0.09), Vector2(0.0, 0.17)]), 10, Transform3D(Basis.IDENTITY, Vector3(0.12, 0.50, z)))
-	k.paint = olive
-	hood(k, -2.85, 0.92, 0.80, 1.52, -1.28, 1.24, 0.80, 1.62)
-	k.box(Vector3(0, 0.72, -3.12), Vector3(2.0, 0.22, 0.10))           # bumper
-	k.box(Vector3(0, 0.78, -2.95), Vector3(1.0, 0.10, 0.30))
-	k.paint = dark
-	k.box(Vector3(0, 1.17, -2.862), Vector3(0.72, 0.62, 0.02))
-	k.paint = olive
-	for i in 11:
-		k.box(Vector3(-0.35 + i * 0.07, 1.17, -2.885), Vector3(0.018, 0.66, 0.03))
-	for y: float in [0.86, 1.17, 1.48]:
-		k.box(Vector3(0, y, -2.885), Vector3(0.80, 0.025, 0.035))
-	k.paint = dark
-	for side: float in [-1.0, 1.0]:      # louvers beside the engine
-		for i in 7:
-			k.box(Vector3(side * 0.56, 1.13, -2.3 + i * 0.11), Vector3(0.02, 0.26, 0.03), Basis(Vector3.UP, side * -0.12))
-	k.paint = olive
-	for side: float in [-1.0, 1.0]:
-		var x0 := minf(side * 0.48, side * 1.06)
-		mudguard(k, Vector3(0, 0.50, -2.15), 0.62, x0, x0 + 0.58, 28.0, 152.0, 0.35)
-		k.box(Vector3(side * 0.88, 0.62, -0.95), Vector3(0.42, 0.05, 1.05))
-		lamp(k, Vector3(side * 0.72, 1.22, -2.68), 0.115)
-		k.paint = olive
-	# The open cab: floor, back, cowl, doorway edges, windshield and canvas top.
-	k.box(Vector3(0, 0.90, -0.85), Vector3(1.55, 0.06, 1.15))
-	k.box(Vector3(0, 1.25, -0.25), Vector3(1.75, 0.75, 0.06))
-	k.box(Vector3(0, 1.28, -1.25), Vector3(1.45, 0.74, 0.10))
-	for side: float in [-1.0, 1.0]:
-		k.slab(ring([Vector2(0.25, 0.90), Vector2(1.30, 0.90), Vector2(1.30, 1.64), Vector2(1.05, 1.64), Vector2(0.92, 1.22), Vector2(0.55, 1.18), Vector2(0.42, 1.55), Vector2(0.25, 1.62)]), side * 0.84 - 0.025, side * 0.84 + 0.025, Transform3D(Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT), Vector3.ZERO))
-		k.tube(Vector3(side * 0.80, 1.62, -0.25), Vector3(side * 0.80, 2.16, -0.28), 0.018, -1.0, 6)
-		k.tube(Vector3(side * 0.82, 1.62, -1.24), Vector3(side * 0.80, 2.14, -1.14), 0.022, -1.0, 6)
-	k.paint = canvas
-	k.slab(ring([Vector2(-0.86, 2.10), Vector2(0.86, 2.10), Vector2(0.84, 2.18), Vector2(0.45, 2.225), Vector2(-0.45, 2.225), Vector2(-0.84, 2.18)]), -1.28, -0.22)
-	k.quad(Vector3(-0.82, 1.55, -0.205), Vector3(0.82, 1.55, -0.205), Vector3(0.84, 2.14, -0.205), Vector3(-0.84, 2.14, -0.205))
-	k.quad(Vector3(0.82, 1.85, -0.215), Vector3(-0.82, 1.85, -0.215), Vector3(-0.84, 2.14, -0.215), Vector3(0.84, 2.14, -0.215))
-	k.paint = glass
-	k.box(Vector3(0, 1.88, -1.19), Vector3(1.50, 0.44, 0.012), Basis(Vector3.RIGHT, -0.18))
-	k.paint = olive
-	k.box(Vector3(0, 1.66, -1.235), Vector3(1.60, 0.04, 0.04))
-	k.box(Vector3(0, 1.88, -1.195), Vector3(0.04, 0.46, 0.035), Basis(Vector3.RIGHT, -0.18))
-	k.paint = P.look(0.10, 0.085, 0.05, P.CANVAS)
-	k.box(Vector3(0, 1.10, -0.60), Vector3(1.40, 0.16, 0.50))
-	k.box(Vector3(0, 1.42, -0.34), Vector3(1.40, 0.50, 0.12))
-	k.paint = dark
-	k.lathe(ring([Vector2(0.195, 0.0), Vector2(0.215, 0.012), Vector2(0.195, 0.024)]), 14, Transform3D(Basis(Vector3.RIGHT, 0.85), Vector3(-0.42, 1.55, -0.95)))
-	k.tube(Vector3(-0.42, 1.55, -0.95), Vector3(-0.42, 1.25, -1.20), 0.018, -1.0, 6)
-	for side: float in [-1.0, 1.0]:
-		wheel(k, Vector3(side * 0.86, 0.48, -2.15), 0.48, 0.21, side)
-		for z: float in [1.35, 2.42]:
-			wheel(k, Vector3(side * 0.93, 0.48, z), 0.48, 0.22, side)
-			wheel(k, Vector3(side * 0.69, 0.48, z), 0.48, 0.21, side)
-
-
 ## A Japanese army truck.
 static func works_truck() -> SceneryKit:
 	return SceneryModels.kit("japanese_truck")
@@ -160,31 +48,21 @@ static func works_truck() -> SceneryKit:
 
 ## The same from far away.
 static func works_truck_far() -> SceneryKit:
-	var k := SceneryKit.new()
-	truck_front(k)
-	k.paint = old_wood
-	k.box(Vector3(0, 1.02, 1.52), Vector3(2.15, 0.10, 3.35))
-	k.paint = olive
-	for side: float in [-1.0, 1.0]:
-		k.box(Vector3(side * 1.08, 1.25, 1.52), Vector3(0.05, 0.42, 3.35))
-		for i in 5:
-			k.box(Vector3(side * 1.115, 1.40, -0.08 + i * 0.80), Vector3(0.05, 0.80, 0.09))
-		for y: float in [1.55, 1.74]:
-			k.box(Vector3(side * 1.08, y, 1.52), Vector3(0.03, 0.11, 3.35))
-		k.box(Vector3(side * 0.83, 0.86, 1.88), Vector3(0.52, 0.03, 2.0))      # over the back wheels
-	k.box(Vector3(0, 1.32, 3.20), Vector3(2.15, 0.55, 0.05))
-	k.box(Vector3(0, 1.40, -0.15), Vector3(2.15, 0.70, 0.05))
-	k.paint = tire
-	k.lathe(ring([Vector2(0.0, -0.1), Vector2(0.46, -0.1), Vector2(0.48, 0.0), Vector2(0.46, 0.1), Vector2(0.0, 0.1)]), 16, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.75, 1.32, -0.02)))
-	return k
+	return SceneryModels.kit("japanese_truck_far")
 
 
 ## The Army's own truck, with a white star. Not for the target.
 static func army_truck(covered := true) -> SceneryKit:
-	if covered:
-		return SceneryModels.kit("cargo_truck")
-	var k := SceneryModels.kit("cargo_truck", ["cloth"])
-	k.add(crates(5, 0.62), P.at(0.0, 1.05, 1.5, 0.1))
+	return SceneryModels.kit("cargo_truck") if covered else _loaded(SceneryModels.kit("cargo_truck_open"))
+
+
+## The same from more than SceneryModels.NEAR meters away.
+static func army_truck_far(covered := true) -> SceneryKit:
+	return SceneryModels.kit("cargo_truck_far") if covered else _loaded(SceneryModels.kit("cargo_truck_open_far"))
+
+
+static func _loaded(k: SceneryKit) -> SceneryKit:
+	k.add(crates(5, 0.62), P.at(-0.40, 1.18, 1.6, PI * 0.5))     # in a row along the bed
 	return k
 
 
@@ -192,8 +70,16 @@ static func fuel_truck() -> SceneryKit:
 	return SceneryModels.kit("fuel_truck")
 
 
+static func fuel_truck_far() -> SceneryKit:
+	return SceneryModels.kit("fuel_truck_far")
+
+
 static func jeep() -> SceneryKit:
 	return SceneryModels.kit("jeep")
+
+
+static func jeep_far() -> SceneryKit:
+	return SceneryModels.kit("jeep_far")
 
 
 ## A bomb lying along z, its nose at -z.

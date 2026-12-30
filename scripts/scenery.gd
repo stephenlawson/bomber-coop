@@ -146,10 +146,18 @@ static func _with_noise(shader: Shader) -> ShaderMaterial:
 	return out
 
 
+## The glass of a car keeps its own material.
+static func _dress(node: GeometryInstance3D, mesh: Mesh, mat: Material) -> void:
+	if mesh.get_surface_count() > 1:
+		mesh.surface_set_material(0, mat)
+	else:
+		node.material_override = mat
+
+
 static func put(parent: Node3D, mesh: Mesh, mat: Material, at := Transform3D.IDENTITY, seen := 0.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
-	node.material_override = mat
+	_dress(node, mesh, mat)
 	node.transform = at
 	node.visibility_range_end = seen
 	parent.add_child(node)
@@ -178,12 +186,18 @@ static func crowd(parent: Node3D, mesh: Mesh, mat: Material, places: Array[Trans
 				multi.set_instance_color(i, Color(s, s, s, 1.0))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
-		node.material_override = mat
+		_dress(node, mesh, mat)
 		node.visibility_range_begin = from
 		node.visibility_range_end = seen
 		if mat == _spot:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)
+
+
+## Vehicles in many places: the good ones near, the simple ones further off.
+static func crowd_near_far(parent: Node3D, near: SceneryKit, far: SceneryKit, places: Array[Transform3D], seen: float) -> void:
+	crowd(parent, near.mesh(), prop(), places, SceneryModels.NEAR, 60.0)
+	crowd(parent, far.mesh(), prop(), places, seen, 60.0, SceneryModels.NEAR)
 
 
 ## Flat outlines on the ground of what these boxes would shade: middle x and

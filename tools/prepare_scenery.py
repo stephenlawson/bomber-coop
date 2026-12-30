@@ -11,9 +11,10 @@ from pathlib import Path
 
 from prepare_models import MODELS, Glb, Shape, write_glb
 
-NAMES = ("fuel_truck", "jeep", "bomb_cart", "control_tower", "quonset_hut", "work_stand", "cargo_ship", "dock_crane",
-         "cargo_truck", "power_cart", "bomb_stack", "aa_gun", "searchlight",
-         "boxcar", "coal_wagon", "tank_wagon", "locomotive", "fuel_tank", "water_tower", "hangar", "japanese_truck", "gun_director", "rangefinder")
+# The jeep and the trucks are not here: tools/build_vehicles.py makes better ones.
+NAMES = ("bomb_cart", "control_tower", "quonset_hut", "work_stand", "cargo_ship", "dock_crane",
+         "power_cart", "bomb_stack", "aa_gun", "searchlight",
+         "boxcar", "coal_wagon", "tank_wagon", "locomotive", "fuel_tank", "water_tower", "hangar", "gun_director", "rangefinder")
 
 # Parts that move get a file of their own: where the hinge is, and by how many
 # degrees the part was modeled raised. The game wants it level.

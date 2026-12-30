@@ -31,7 +31,7 @@ func _add_yard() -> void:
 			along = side >= 2
 			x = w[0] + (_rng.randf_range(-0.5, 0.4) * w[2] if along else (w[2] * 0.5 + off) * (1.0 if side == 0 else -1.0))
 			z = w[1] + (_rng.randf_range(-0.5, 0.4) * w[4] if not along else (w[4] * 0.5 + off) * (1.0 if side == 2 else -1.0))
-		var kind: Array = [["crates", 5.4, 3.0, 4.4, 3.6], ["drums", 5.0, 2.6, 5.0, 1.0], ["timber", 4.4, 3.8, 3.3, 2.0], ["pipes", 4.2, 3.8, 3.2, 1.8], ["crates", 5.2, 3.0, 4.4, 3.6], ["truck", 3.6, 3.4, 2.2, 2.4], ["heap", 9.5, 4.2, 7.0, 1.6]][_rng.randi() % 7]
+		var kind: Array = [["crates", 5.4, 3.0, 4.4, 3.6], ["drums", 5.0, 2.6, 5.0, 1.0], ["timber", 4.4, 3.8, 3.3, 2.0], ["pipes", 4.2, 3.8, 3.2, 1.8], ["crates", 5.2, 3.0, 4.4, 3.6], ["truck", 3.6, 3.4, 2.1, 1.8], ["heap", 9.5, 4.2, 7.0, 1.6]][_rng.randi() % 7]
 		var turned: bool = kind[0] in ["timber", "pipes", "truck"]
 		for n in _rng.randi_range(1, 2 if kind[0] == "heap" else 7):
 			var px: float = x + (n * kind[1] if along else _rng.randf_range(-0.15, 0.15))
@@ -48,20 +48,18 @@ func _add_yard() -> void:
 			var yaw := (0.0 if along == turned else PI * 0.5) + _rng.randf_range(-0.04, 0.04)
 			var size := _rng.randf_range(0.7, 1.2) if kind[0] == "heap" else 1.0
 			stuff[kind[0]].append(K.at(px, 0, pz, yaw, size))
-			shades.append([px, pz, kind[3], 6.6 if turned else kind[3] * 0.62, kind[4], yaw])
+			shades.append([px, pz, kind[3], 5.5 if kind[0] == "truck" else 6.6 if turned else kind[3] * 0.62, kind[4], yaw])
 	for x: float in [-119.0, 119.0, 321.0]:
 		for i in 11:
 			if _free(x, -240.0 + i * 60.0, 0.4):
 				stuff.lamp.append(K.at(x, 0, -240.0 + i * 60.0, PI if x > 0.0 else 0.0))
 	var prop := Scenery.prop()
 	const SEEN := 9000.0
-	const NEAR := 700.0
 	Scenery.crowd(self, Props.crates(3, 1.5).mesh(), prop, stuff.crates, SEEN)
 	Scenery.crowd(self, Props.drums(5, 6, 4).mesh(), prop, stuff.drums, SEEN)
 	Scenery.crowd(self, Props.long_stack(2, false).mesh(), prop, stuff.timber, SEEN)
 	Scenery.crowd(self, Props.long_stack(3, true).mesh(), prop, stuff.pipes, SEEN)
-	Scenery.crowd(self, Props.works_truck().mesh(), prop, stuff.truck, NEAR, 100.0)
-	Scenery.crowd(self, Props.works_truck_far().mesh(), prop, stuff.truck, SEEN, 100.0, NEAR)
+	Scenery.crowd_near_far(self, Props.works_truck(), Props.works_truck_far(), stuff.truck, SEEN)
 	Scenery.crowd(self, Props.heap(4.0, 2.0, K.look(0.10, 0.085, 0.07, K.EARTH), 2).mesh(), prop, stuff.heap, SEEN)
 	Scenery.crowd(self, Props.lamp_post().mesh(), prop, stuff.lamp, 4000.0)
 	var still := K.new()
