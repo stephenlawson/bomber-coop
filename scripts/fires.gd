@@ -55,7 +55,7 @@ func _ready() -> void:
 
 
 func _start_for_test(z: float) -> void:
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, false).timeout
 	_begin(plan.nearest(Vector3(0, -0.5, z), burning.keys()), STARTED)
 	if Args.has("fire-size"):
 		for spot: int in burning:

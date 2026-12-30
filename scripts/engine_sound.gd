@@ -7,6 +7,7 @@ const SECONDS := 4
 
 
 func _ready() -> void:
+	bus = "Engines"
 	stream = _make_loop()
 	volume_db = -13.0
 	play()

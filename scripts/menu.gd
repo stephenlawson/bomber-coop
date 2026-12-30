@@ -7,7 +7,6 @@ signal join_pressed(player: String, address: String)
 signal solo_pressed(player: String)
 signal high_picked(yes: bool)
 signal plane_picked(which: String)
-signal marks_picked(yes: bool)
 
 const PLANES := ["b29", "b17"]
 const NOTES := [
@@ -25,8 +24,9 @@ var _plane := OptionButton.new()
 var _load := OptionButton.new()
 var _ai := OptionButton.new()
 var _level := OptionButton.new()
-var _marks := OptionButton.new()
+var _box := ScrollContainer.new()
 var _reach := OptionButton.new()
+var _panel: SettingsPanel
 var _buttons: Array[Button] = []
 
 
@@ -43,12 +43,18 @@ func _ready() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 380
 	box.add_theme_constant_override("separation", 8)
-	margin.add_child(box)
+	# Scrolls when the window is small or the texts are large.
+	_box.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(_box)
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_box.custom_minimum_size.x = 398
+	_box.add_child(box)
 	box.add_child(_label("BOMBER CO-OP", 40, Color(0.93, 0.90, 0.80)))
 	box.add_child(_label("Working title. Early prototype.", 16, Color(0.7, 0.69, 0.6)))
 	box.add_child(_gap(6))
 	box.add_child(_label("Your name", 15, Color(0.75, 0.74, 0.65)))
-	_name.text = Args.text("name", "Airman")
+	_name.text = Args.text("name", Prefs.of("player"))
 	_name.max_length = 16
 	box.add_child(_name)
 	_kind.add_item("First mission: bomb the engine works")
@@ -77,12 +83,6 @@ func _ready() -> void:
 	_level.tooltip_text = "How many fighters come, how soon, how long they stay, how much their hits break and how easily the plane burns. The host picks it."
 	_level.custom_minimum_size.y = 42
 	box.add_child(_level)
-	_marks.add_item("Mark fighters on my screen")
-	_marks.add_item("No markers, harder to spot them")
-	_marks.custom_minimum_size.y = 42
-	_marks.tooltip_text = "Only for you, also when you join a friend. M switches it during the flight."
-	_marks.item_selected.connect(func(which: int) -> void: marks_picked.emit(which == 0))
-	box.add_child(_marks)
 	_reach.add_item("Friends join over the internet")
 	_reach.add_item("Friends join by Wi-Fi or Tailscale only")
 	_reach.custom_minimum_size.y = 42
@@ -91,17 +91,41 @@ func _ready() -> void:
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
 	box.add_child(_gap(10))
 	box.add_child(_label("Host's address", 15, Color(0.75, 0.74, 0.65)))
+	_address.text = Prefs.of("address")
+	_address.max_length = 80
 	_address.placeholder_text = "the host finds it with C"
 	_address.text_submitted.connect(func(_t: String) -> void: _join())
 	box.add_child(_address)
 	box.add_child(_button("Join a flight", _join))
 	box.add_child(_gap(10))
 	box.add_child(_button("Fly without other players", func() -> void: solo_pressed.emit(_player())))
-	box.add_child(_button("Quit", func() -> void: get_tree().quit()))
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 8)
+	box.add_child(last)
+	for b: Button in [_button("Settings", settings), _button("Quit", func() -> void: get_tree().quit())]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		last.add_child(b)
 	_message.add_theme_color_override("font_color", Color(0.93, 0.70, 0.42))
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.custom_minimum_size = Vector2(380, 60)
 	box.add_child(_message)
+
+
+func settings() -> void:
+	_box.visible = false
+	_panel = SettingsPanel.new()
+	add_child(_panel)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 90)
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_panel.closed.connect(func() -> void:
+		_panel = null
+		_box.visible = true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _panel and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_panel.close()
 
 
 func _join() -> void:
@@ -132,10 +156,6 @@ func show_bombs(plane: String) -> void:
 ## Which kind to take along.
 func bombs() -> int:
 	return _load.get_selected_id()
-
-
-func show_marks(yes: bool) -> void:
-	_marks.select(0 if yes else 1)
 
 
 ## 0 to 2, or -1 for none.

@@ -161,7 +161,24 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 | P | Show or hide the outline of the plane | Same |
 | M | Mark the fighters on your screen, or stop marking them | Same |
 | F3 | Show speed and connection details | Same |
-| Esc | Free the mouse, again to quit | Same |
+| F11 | Full screen on or off | Same |
+| Esc | Menu: settings, leave the flight, quit. Alone, the flight waits meanwhile | Same |
+
+## Settings
+
+Pick **Settings** on the start screen, or press Esc in the plane. Every change works at once, and the game remembers it.
+
+| Tab | What you can set |
+|---|---|
+| Sound | How loud everything is, and engines, guns and radio each on their own. Silence while you use another window |
+| Picture | Full screen, V-Sync, frame limit, brightness, field of view, and the quality in one go or piece by piece |
+| Mouse and flying | Mouse speed, also while aiming, up and down swapped for the mouse or the wheel, and how much the view shakes |
+| On screen | Size of the texts, fighter markers, outline of the plane, names on seats, connection details |
+| Keys | A list of all keys |
+
+If the game stutters, set the quality to **Low**. In our test that made it about twice as fast. If you get motion sick, try a wider field of view and less shaking.
+
+![The settings](docs/images/settings.jpg)
 
 ## The first mission
 

@@ -800,6 +800,7 @@ func _speak(turret: String, on: bool) -> void:
 		var speaker := AudioStreamPlayer3D.new()
 		speaker.stream = GunSound.turret()
 		speaker.unit_size = 7.0
+		speaker.bus = "Battle"
 		speaker.volume_db = -4.0
 		speaker.position = game.hull.turrets[turret].at
 		game.hull.add_child(speaker)
@@ -819,6 +820,7 @@ func _play_at(stream: AudioStream, place: Vector3, loud: float, size: float) -> 
 	speaker.stream = stream
 	speaker.volume_db = loud
 	speaker.unit_size = size
+	speaker.bus = "Battle"
 	speaker.pitch_scale = randf_range(0.88, 1.12)
 	speaker.position = place
 	game.hull.add_child(speaker)

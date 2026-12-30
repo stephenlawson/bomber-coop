@@ -186,7 +186,7 @@ func _burst(shell: Dictionary) -> void:
 		game._hud.notice("Flak, " + Combat.bearing(place))
 	# The bang takes a moment to arrive, the harm does not.
 	if far < 2200.0:
-		get_tree().create_timer(far / 340.0).timeout.connect(func() -> void:
+		get_tree().create_timer(far / 340.0, false).timeout.connect(func() -> void:
 			game.combat._play_at(GunSound.flak(far < 160.0), place.normalized() * minf(far, 45.0), 7.0 - far * 0.012, 14.0))
 	var near := clampf(1.0 - far / 130.0, 0.0, 1.0)
 	if near > 0.0:

@@ -54,7 +54,10 @@ func _ready() -> void:
 	_table_back.visible = false
 	add_child(_table_back)
 	_debug.position = Vector2(28, 62)
-	_debug.visible = Args.has("debug")
+	_debug.visible = Args.has("debug") or Prefs.of("numbers")
+	Prefs.changed.connect(func(key: String) -> void:
+		if key == "numbers":
+			_debug.visible = Prefs.of(key))
 	_style(_notice, 20, HORIZONTAL_ALIGNMENT_CENTER)
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_KEEP_SIZE, 60)
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -155,6 +158,8 @@ func _draw_signs() -> void:
 	var font := ThemeDB.fallback_font
 	_draw_foes(font)
 	for mark: Array in _marks:
+		if not mark[2] and not Prefs.of("names"):
+			continue
 		var at: Vector2 = mark[0]
 		var color := Color(1.0, 0.80, 0.42) if mark[2] else Color(0.93, 0.91, 0.82, mark[3])
 		var tall := 19 if mark[2] else 15
@@ -192,10 +197,6 @@ func table(text: String) -> void:
 ## A hint that stays clear of the chart.
 func corner(text: String) -> void:
 	_corner.text = text
-
-
-func toggle_debug() -> void:
-	_debug.visible = not _debug.visible
 
 
 func debug(text: String) -> void:

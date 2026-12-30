@@ -9,8 +9,6 @@ const SEAT_REACH := 1.1
 const PASSAGE_REACH := 0.80
 const HOW_TO_MOVE := "Mouse to look, WASD to walk. Look at a seat or doorway and press E.   C lists the crew   1 draws your pistol"
 
-const SETTINGS := "user://settings.cfg"
-
 var flight := Flight.new()
 var hull: Hull
 var outside := OutsideWorld.new()
@@ -23,7 +21,6 @@ var engine_fires := EngineFires.new()
 var bay_doors := BayDoors.new()
 var switches := TurretSwitches.new()
 var radio := Radio.new()
-var shows_plane := true        # the outline of the plane in the corner. P
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var spectator := Spectator.new()
@@ -35,9 +32,9 @@ var pilot_id := 0               # 0 means nobody, so the host's PC holds course
 var bot: Bot
 var camera_taken := false       # set by the screenshot test
 
-var marks_fighters := true           # frames and arrows that show where they are
 var _camera := Camera3D.new()
 var _menu: Menu
+var _pause: PauseMenu
 var way_in: WayIn             # only on the host
 var _hud: Hud
 var _papers := CanvasLayer.new()    # the chart and the typed sheets
@@ -60,7 +57,6 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		RadioSound.prepare()
 		Mustang.prepare()
-	_load_settings()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not, and neither is a film, which plays nothing aloud.
@@ -117,8 +113,12 @@ func _ready() -> void:
 	ai.skill = clampi(int(Args.number("ai", 1.0)), 0, 2) if Args.text("ai") != "" else 1
 	_camera.near = 0.05
 	_camera.far = 160000.0
-	_camera.fov = 74.0
+	_camera.fov = Prefs.of("fov")
 	add_child(_camera)
+	# Shows at once, also while the flight waits.
+	Prefs.changed.connect(func(key: String) -> void:
+		if key == "fov" and get_tree().paused:
+			_camera.fov = Prefs.of(key))
 	flight.begin(_in_the_air())
 	# Tests start in the air unless they ask for the mission.
 	_wants_mission = Args.has("mission") or Mission.high or not (Args.has("free") or Args.has("bot") or Args.has("shots") \
@@ -134,7 +134,7 @@ func _ready() -> void:
 	else:
 		_sound = EngineSound.new()
 		add_child(_sound)
-	_my_name = Args.text("name", "Airman")
+	_my_name = Args.text("name", Prefs.of("player"))
 	if Args.has("host"):
 		var port := int(Args.number("port", Net.DEFAULT_PORT))
 		if Net.host(port) and (Args.has("internet") or Args.has("way-in")):
@@ -162,7 +162,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -192,24 +192,24 @@ func _open_menu(message := "") -> void:
 	_menu.say(message)
 	_menu.host_pressed.connect(func(player: String) -> void:
 		_my_name = player
+		Prefs.put("player", player)
 		var internet := _menu.for_internet()
 		_read_menu()
 		if Net.host():
 			_find_way_in(internet, Net.DEFAULT_PORT))
 	_menu.plane_picked.connect(_use_plane)
 	_menu.high_picked.connect(_pick_high)
-	_menu.show_marks(marks_fighters)
-	_menu.marks_picked.connect(func(yes: bool) -> void:
-		marks_fighters = yes
-		_keep_settings())
 	_menu.show_plane(hull.title)
 	_menu.show_bombs(hull.title)
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
 		_my_name = player
+		Prefs.put("player", player)
 		_menu.say("Connecting...", true)
+		Prefs.put("address", address)
 		Net.join(address))
 	_menu.solo_pressed.connect(func(player: String) -> void:
 		_my_name = player
+		Prefs.put("player", player)
 		_read_menu()
 		_on_started())
 
@@ -313,6 +313,22 @@ func _on_ended(reason: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit(3)
 		return
+	_back_to_menu(reason)
+
+
+## Your own choice, from the Esc menu. If you host, it ends for everyone.
+func _leave() -> void:
+	roster.clear()
+	if Net.is_online():
+		Net.leave()
+	if way_in:
+		way_in.queue_free()
+		way_in = null
+	_back_to_menu("")
+
+
+func _back_to_menu(reason: String) -> void:
+	_open_pause(false)
 	_aboard = false
 	for member: CrewMember in crew.values():
 		member.queue_free()
@@ -652,7 +668,7 @@ func _process(delta: float) -> void:
 		_camera.transform = mine.eye_transform()
 		bay_doors.bend(_camera)
 		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
-		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else (54.0 if sidearm.aims(mine) else 74.0), 1.0 - exp(-delta * 12.0))
+		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else (54.0 if sidearm.aims(mine) else float(Prefs.of("fov"))), 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
 	elif not _aboard:
 		_menu_time += delta
@@ -672,12 +688,14 @@ func _look_at_set(mine: CrewMember, delta: float) -> void:
 
 ## Engine vibration, too small to see but easy to feel, and everything that hits us.
 func _shake_view(camera: Camera3D, guns: float) -> void:
-	if spectator.on() and spectator.watching == 0:
+	var much: float = Prefs.of("shake") / 100.0
+	if spectator.on() and spectator.watching == 0 or much <= 0.0:
 		return
 	var view := camera.transform
+	guns *= much
 	var t := Net.now()
-	view.origin += Vector3(sin(t * 47.0), sin(t * 59.0 + 1.0), 0.0) * 0.0007
-	var jolt := combat.shake * combat.shake
+	view.origin += Vector3(sin(t * 47.0), sin(t * 59.0 + 1.0), 0.0) * 0.0007 * much
+	var jolt := combat.shake * combat.shake * much
 	view.origin += Vector3(sin(t * 83.0), sin(t * 97.0 + 2.0), 0.0) * 0.008 * jolt
 	view.basis *= Basis.from_euler(Vector3(sin(t * 71.0), sin(t * 89.0), sin(t * 63.0)) * 0.006 * jolt)
 	view.origin += Vector3(sin(t * 160.0), sin(t * 137.0), 0.0) * guns
@@ -686,21 +704,53 @@ func _shake_view(camera: Camera3D, guns: float) -> void:
 
 # --- input and display -----------------------------------------------------
 
+## Whether mouse and keys move you, not a menu.
+func _playing() -> bool:
+	return (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")) and _pause == null
+
+
+## The Esc menu. Alone, the flight waits. With others it has to go on.
+func _open_pause(yes: bool) -> void:
+	if yes == (_pause != null):
+		return
+	if yes:
+		radio.press(false)
+		_pause = PauseMenu.new()
+		if not Net.is_online():
+			_pause.note = "The flight waits for you."
+		elif Net.is_host():
+			_pause.note = "The flight goes on meanwhile. Friends are aboard, and it ends for everyone if you leave."
+			_pause.leave_text = "End the flight for everyone"
+		else:
+			_pause.note = "The flight goes on meanwhile."
+		_pause.back.connect(func() -> void: _open_pause(false))
+		_pause.leave.connect(_leave)
+		add_child(_pause)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_pause.queue_free()
+		_pause = null
+		if bot == null and not Args.has("shots"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	get_tree().paused = yes and not Net.is_online()
+	Net.hold(get_tree().paused)
+
+
 func _key(code: Key) -> float:
 	return 1.0 if Input.is_physical_key_pressed(code) else 0.0
 
 
 func _fly_camera(delta: float) -> void:
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys"):
+	if _playing():
 		spectator.fly(Vector3(_key(KEY_D) - _key(KEY_A), _key(KEY_R) - _key(KEY_F), _key(KEY_S) - _key(KEY_W)), _key(KEY_SHIFT) > 0.0, delta)
 
 
 ## A dead player's mouse and keys. Whatever is left also works as usual.
 func _spectate(event: InputEvent) -> bool:
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
+	var captured := _playing()
 	if event is InputEventMouseMotion:
 		if captured and spectator.on():
-			spectator.look(event.screen_relative * 0.0022 * _camera.fov / 74.0)
+			spectator.look(Prefs.turn(event.screen_relative, _camera.fov, false))
 		return true
 	if event is InputEventMouseButton and event.pressed and captured:
 		if spectator.on() and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -720,7 +770,7 @@ func _zooming(mine: CrewMember) -> bool:
 
 
 func _read_controls(mine: CrewMember) -> void:
-	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")
+	var active := _playing()
 	var right := (_key(KEY_D) - _key(KEY_A)) if active else 0.0
 	var ahead := (_key(KEY_W) - _key(KEY_S)) if active else 0.0
 	wounds.hold(active and _key(KEY_H) > 0.0)
@@ -731,7 +781,7 @@ func _read_controls(mine: CrewMember) -> void:
 		mine.firing = active and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if mine.station == "pilot":
 		# Push forward to dive, pull back to climb, like the real wheel.
-		flight.stick = Vector2(right, -ahead)
+		flight.stick = Vector2(right, ahead if Prefs.of("stick_flip") else -ahead)
 		flight.throttle_change = (_key(KEY_SHIFT) - _key(KEY_CTRL)) if active else 0.0
 		flight.brake = _key(KEY_SPACE) if active else 0.0
 		mine.wish = Vector2.ZERO
@@ -876,7 +926,7 @@ func _go_through(mine: CrewMember, passage: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mine := me()
-	if mine == null or bot:
+	if mine == null or bot or _pause:
 		return
 	if wounds.dead(mine.id):
 		_list_open = false
@@ -886,14 +936,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if radio.key_down and (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT or event is InputEventKey and event.physical_keycode == KEY_SPACE) and not event.pressed:
 		radio.press(false)
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
-		sight.move(event.screen_relative)
-	elif event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")) and radio.open():
+	elif event is InputEventMouseMotion and _playing() and sight.open:
+		sight.move(Prefs.turn(event.screen_relative, 74.0, false) / 0.0022)
+	elif event is InputEventMouseMotion and _playing() and radio.open():
 		radio.turn(event.screen_relative.x / RadioSet.SPREAD)
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var slow := 0.0022 * _camera.fov / 74.0
-		mine.look_yaw -= event.screen_relative.x * slow
-		mine.look_pitch -= event.screen_relative.y * slow
+	elif event is InputEventMouseMotion and _playing():
+		var by := Prefs.turn(event.screen_relative, _camera.fov, _zooming(mine) or sidearm.aims(mine))
+		mine.look_yaw -= by.x
+		mine.look_pitch -= by.y
 		mine.limit_look()
 		if bay_doors.peeking >= 0:
 			bay_doors.limit_look(mine)
@@ -978,38 +1028,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif mission.on and mission.step == Mission.OVER and Net.is_host():
 					mission.again.rpc(flight.epoch + 1)
 			KEY_P:
-				shows_plane = not shows_plane
+				Prefs.flip("plane_card")
 			KEY_M:
-				marks_fighters = not marks_fighters
-				_hud.notice("Fighters are marked" if marks_fighters else "Fighters are not marked. Keep your eyes open")
-				_keep_settings()
+				_hud.notice("Fighters are marked" if Prefs.flip("marks_fighters") else "Fighters are not marked. Keep your eyes open")
 			KEY_F2:
 				if Net.is_host():
 					combat.coming = not combat.coming
 					_hud.notice("More fighters will come" if combat.coming else "No more fighters will come")
 			KEY_F3:
-				_hud.toggle_debug()
+				Prefs.flip("numbers")
 			KEY_ESCAPE:
-				if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				else:
-					get_tree().quit()
-
-
-## What a player likes to keep from one evening to the next.
-func _keep_settings() -> void:
-	if not _under_test():
-		var file := ConfigFile.new()
-		file.set_value("view", "marks_fighters", marks_fighters)
-		file.save(SETTINGS)
-
-
-func _load_settings() -> void:
-	var file := ConfigFile.new()
-	if not _under_test() and file.load(SETTINGS) == OK:
-		marks_fighters = file.get_value("view", "marks_fighters", true) == true
-	if Args.has("no-marks"):
-		marks_fighters = false
+				_open_pause(true)
 
 
 func _under_test() -> bool:
@@ -1116,7 +1145,7 @@ func _update_hud(mine: CrewMember) -> void:
 		if _chart.visible:
 			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
 	var chart_open := _chart != null and _chart.visible
-	var covered: bool = _report_open or chart_open or sight.open or radio.open() or not shows_plane
+	var covered: bool = _report_open or chart_open or sight.open or radio.open() or not Prefs.of("plane_card")
 	_hud.plane(self, null if covered else mine, get_process_delta_time())
 	var at_set: bool = radio.open()
 	var keys_ := ""
@@ -1129,13 +1158,13 @@ func _update_hud(mine: CrewMember) -> void:
 	_hud.table(_crew_table() if _list_open and not _report_open else "")
 	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
-		_hud.prompt("Click to return.  Esc again to quit." if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
+		_hud.prompt("Click to return" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
 		_hud.status("")
 		_hud.marks([])
 		_hud.foes([])
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null:
-		_hud.prompt("Click to return.  Esc again to quit.")
+		_hud.prompt("Click to return")
 	elif wounds.dead(mine.id):
 		_hud.prompt(spectator.prompt() if spectator.on() else ("You fell out of the plane" if mine.falling else "You were killed"))
 		_hud.status(spectator.help() if spectator.on() else "")
@@ -1175,7 +1204,7 @@ func _update_hud(mine: CrewMember) -> void:
 		_hud.status("%d mph, stalls at %d    %s ft, %s%s a minute    heading %03d    throttle %d%%    %s lb" % [
 			roundi(s.speed * 2.237), roundi(flight.stall() * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
 			"+" if climb > 0 else "-" if climb < 0 else "", _commas(absi(climb)),
-			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0), _commas(roundi(flight.mass / FlightModel.POUND / 100.0) * 100)] + wheels + ("" if shows_plane else _engine_report()) + "\n" + keys)
+			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0), _commas(roundi(flight.mass / FlightModel.POUND / 100.0) * 100)] + wheels + ("" if Prefs.of("plane_card") else _engine_report()) + "\n" + keys)
 	elif sight.open:
 		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %s   F back to the guns" % ("%d bombs" % Mission.stick if Mission.stick > 1 else "it"))
 	elif mine.seated:
@@ -1199,12 +1228,12 @@ func _update_hud(mine: CrewMember) -> void:
 			help = radio.help()
 		elif mends:
 			help = "Your work mends damaged engines and leaking tanks   E leave seat"
-		var report := _engine_report() if mends and not shows_plane else ""
+		var report := _engine_report() if mends and not Prefs.of("plane_card") else ""
 		if mends and engine_fires.started > 0 and engine_fires.burning.is_empty():
 			report += "    " + engine_fires._left().to_lower()
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
-		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), ("" if shows_plane else _guns(mine)) + report, help])
+		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), ("" if Prefs.of("plane_card") else _guns(mine)) + report, help])
 	else:
 		_hud.status(sidearm.status())
 	if mine.seated and sidearm.drawn:
@@ -1229,7 +1258,7 @@ func _engine_report() -> String:
 ## attacking, how many].
 func _foe_marks(mine: CrewMember) -> Array:
 	var out := []
-	if not marks_fighters or not mine.seated or sight.open or wounds.down(mine.id):
+	if not Prefs.of("marks_fighters") or not mine.seated or sight.open or wounds.down(mine.id):
 		return out
 	var size := get_viewport().get_visible_rect().size
 	var middle := size * 0.5

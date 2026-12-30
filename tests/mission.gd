@@ -264,9 +264,9 @@ func _foes() -> void:
 	var arrows := marks.filter(func(m: Array) -> bool: return m[2] != Vector2.ZERO)
 	_check(framed.size() == 1 and absf(framed[0][3] - 800.0) < 1.0, "the fighter ahead is framed: %s" % [framed])
 	_check(not arrows.is_empty() and arrows.reduce(func(n: int, m: Array) -> int: return n + m[5], 0) == 2, "arrows point to the two behind, and the far one is not marked: %s" % [arrows])
-	game.marks_fighters = false
+	Prefs.put("marks_fighters", false)
 	_check(game._foe_marks(me).is_empty(), "switched off, there are none")
-	game.marks_fighters = true
+	Prefs.put("marks_fighters", true)
 	me.seated = false
 	_check(game._foe_marks(me).is_empty(), "and none while walking about")
 	c.reset()

@@ -171,6 +171,7 @@ func _show_spray(delta: float) -> void:
 			var voice := AudioStreamPlayer3D.new()
 			voice.stream = FireSound.hiss()
 			voice.unit_size = 2.5
+			voice.bus = "Battle"
 			add_child(voice)
 			_hiss[id] = voice
 			voice.play(randf())

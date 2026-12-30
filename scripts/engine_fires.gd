@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 func _start_for_test(number: int) -> void:
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, false).timeout
 	for i in 4:
 		if game.combat.engine_number(i) == number:
 			game.combat.wear(i, 0.55)

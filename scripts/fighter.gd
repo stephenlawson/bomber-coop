@@ -98,6 +98,7 @@ func _speaker(stream: AudioStream, size: float, loud: float) -> AudioStreamPlaye
 	var out := AudioStreamPlayer3D.new()
 	out.stream = stream
 	out.unit_size = size
+	out.bus = "Battle"
 	out.volume_db = loud
 	out.max_distance = 1500.0
 	add_child(out)

@@ -85,7 +85,21 @@ func _make_sky() -> void:
 	_sun.directional_shadow_split_3 = 0.5
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(_sun)
+	for key: String in ["bright", "sunbeams", "corners"]:
+		_like(key)
+	Prefs.changed.connect(_like)
 	_sun.basis = Basis.looking_at(-_to_sun, Vector3.UP)
+
+
+## What the player picked in the settings.
+func _like(key: String) -> void:
+	match key:
+		"bright":
+			_environment.adjustment_brightness = Prefs.of(key) / 100.0
+		"sunbeams":
+			_environment.volumetric_fog_enabled = Prefs.of(key)
+		"corners":
+			_environment.ssao_enabled = Prefs.of(key)
 
 
 func _make_ground() -> void:

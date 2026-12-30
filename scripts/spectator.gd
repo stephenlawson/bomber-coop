@@ -126,7 +126,7 @@ func aim(camera: Camera3D) -> float:
 	if not them.seated and not them.down and game.hull.is_crawl(them.shown_position()):
 		view.origin = them.shown_position() + Vector3(0, CrewMember.CRAWL_EYE, 0)
 	camera.transform = view
-	return 74.0
+	return Prefs.of("fov")
 
 
 func prompt() -> String:

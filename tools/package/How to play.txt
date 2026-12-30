@@ -27,7 +27,8 @@ Everyone needs the same version. Yours is at the top of this file.
 
 KEYS
   Mouse look, W A S D walk or fly, E take or leave a seat, Tab briefing,
-  C crew list, P outline of the plane, M fighter markers, Esc twice to quit.
+  C crew list, P outline of the plane, M fighter markers, F11 full screen.
+  Esc opens the menu: settings for sound, picture and mouse, leave, quit.
   The bottom of the screen shows the keys for your seat.
 
   1 draws your pistol, left click fires, right click aims, R reloads.

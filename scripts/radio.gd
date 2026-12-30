@@ -528,6 +528,7 @@ func _hear(what: String, make: Callable, loud: float) -> void:
 			return
 		var speaker := AudioStreamPlayer.new()
 		speaker.stream = make.call()
+		speaker.bus = "Radio"
 		add_child(speaker)
 		_speakers[what] = speaker
 	var player: AudioStreamPlayer = _speakers[what]
@@ -543,6 +544,7 @@ func _play_once(stream: AudioStream) -> void:
 		return
 	var speaker := AudioStreamPlayer.new()
 	speaker.stream = stream
+	speaker.bus = "Radio"
 	speaker.volume_db = -8.0
 	add_child(speaker)
 	speaker.finished.connect(speaker.queue_free)

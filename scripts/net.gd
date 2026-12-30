@@ -24,6 +24,8 @@ var loss_percent := 0.0
 ## screen belongs to the same instant even if the PC hiccups mid-frame.
 var frame_time := 0.0
 
+static var _held := 0.0         # when the clock was stopped, or 0
+static var _lost := 0.0         # how long it has stood still in all
 var _waiting: Array[Dictionary] = []
 var _last_reliable_due := 0.0
 
@@ -77,7 +79,17 @@ func _exit_tree() -> void:
 
 
 static func now() -> float:
-	return Time.get_ticks_usec() / 1000000.0
+	return (_held if _held > 0.0 else Time.get_ticks_usec() / 1000000.0) - _lost
+
+
+## Stops the clock, while a player who is alone has the menu open.
+static func hold(yes: bool) -> void:
+	var time := Time.get_ticks_usec() / 1000000.0
+	if yes and _held == 0.0:
+		_held = time
+	elif not yes and _held > 0.0:
+		_lost += time - _held
+		_held = 0.0
 
 
 func host(port := DEFAULT_PORT) -> bool:

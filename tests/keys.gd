@@ -125,11 +125,11 @@ func _turrets() -> void:
 		and PlaneCard.state({"dead": true, "down": true, "bleed": 1.0}) == PlaneCard.GONE, "the tail guns are not this gunner's, and people are good, dying or dead")
 	card.free()
 	await _tap(KEY_H)
-	_check(game.shows_plane, "H, for bandages, leaves the outline alone")
+	_check(Prefs.of("plane_card"), "H, for bandages, leaves the outline alone")
 	await _tap(KEY_P)
-	_check(not game.shows_plane, "P puts it away")
+	_check(not Prefs.of("plane_card"), "P puts it away")
 	await _tap(KEY_P)
-	_check(game.shows_plane, "and brings it back")
+	_check(Prefs.of("plane_card"), "and brings it back")
 	await _tap(KEY_Q)
 	me.look_yaw = PI - 0.9
 	me.look_pitch = 0.5

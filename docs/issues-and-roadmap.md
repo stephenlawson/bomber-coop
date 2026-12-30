@@ -21,7 +21,7 @@
 - **Difficulty.** Must scale with the number of human players.
 - **Replay value.** Vary weather, routes, faults and attacks. A 10-mission tour with the same plane and crew gives people a reason to return.
 - **Strangers.** One bad pilot ruins it for all. Start with friends only.
-- **Motion sickness.** Small windows and a banking plane are a bad mix. Offer camera settings early.
+- **Motion sickness.** Small windows and a banking plane are a bad mix. The settings have the field of view and how much the view shakes.
 - **Accessibility.** Subtitles for callouts, color-blind safe gauges, remappable keys.
 
 ## Subject matter

@@ -727,7 +727,7 @@ func _land_bomb(bomb: Dictionary) -> void:
 				_scenery.burn(hit.x, hit.y)
 	var s: FlightState = game.flight.shown
 	var away_by := Vector3(x - s.x, -s.altitude, z - s.z)
-	get_tree().create_timer(away_by.length() / 340.0).timeout.connect(func() -> void:
+	get_tree().create_timer(away_by.length() / 340.0, false).timeout.connect(func() -> void:
 		game.combat._play_at(GunSound.boom(), (s.basis().inverse() * away_by).normalized() * 30.0, 2.0 - away_by.length() * 0.004 + 9.0 * log(made.blast) / log(2.0), 25.0)
 		game.combat.shake = maxf(game.combat.shake, clampf(1.0 - away_by.length() / (900.0 * float(made.blast)), 0.0, 0.8)))
 	if not Net.is_host():

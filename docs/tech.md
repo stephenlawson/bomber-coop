@@ -156,6 +156,15 @@ Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb w
 - `Flight.margin` is the best climb the plane could still manage. Below 0 the crew is told, and `Mission.too_heavy()` decides for the AI pilot when to let the bombs go.
 - `--keys=weight --mission --start=0,-12000,1219,0 --fighters=0` checks all of it. `--engines=0,1,1,0` starts with two dead engines.
 
+## Settings
+
+- `scripts/prefs.gd` (autoloaded as `Prefs`) holds every setting in one table: tab, name, usual value, what it can be. `scripts/settings_panel.gd` builds the window from that table, so a new setting is one line there plus the place that uses it. `Prefs.changed` tells who has to act.
+- They are kept in `user://settings.cfg`, in the Godot app data of the player. Tests neither read nor write it. Values that make no sense are ignored.
+- There are three sound buses besides the main one: Engines, Battle and Radio. New sounds should pick one.
+- `scripts/pause_menu.gd` is the Esc menu. A flight alone really stops: the tree is paused and `Net.now()` stands still, so use that clock and not the one of the PC for anything in the game. With friends the flight goes on.
+- `--keys=settings --mission` tests all of it, `--out=folder` saves a picture of every tab, and `--prefs=quality:low,fov:90` tries values in any other test.
+- On a B-29 with 48 bullet holes at 1920x1080, Low takes 1.2 to 1.5 ms on the graphics card, Medium 1.8 to 2.4, High 2.5 to 3.8 and Very high 2.6 to 4.4.
+
 ## How people get the game
 
 The goal is a free download from the Git repo. There are two audiences:
