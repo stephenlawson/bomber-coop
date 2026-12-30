@@ -280,13 +280,16 @@ func _add_hardstand_clutter() -> void:
 			["open", 362, 545, 1.5], ["cart", 372, 548, 1.6], ["cart", 380, 548, 1.6], ["cart", 388, 548, 1.55], ["cargo", 420, 540, 1.6], ["jeep", 470, 170, 1.0], ["cargo", 326.8, 300, PI], ["cargo", 333.2, -640, 0.0], ["jeep", 326.8, 620, PI], ["open", 700, 38.3, -PI * 0.5]]:
 		kinds[spot[0]].append(K.at(spot[1], 0, spot[2], spot[3]))
 	var prop := Scenery.prop()
-	var makes := {"jeep": Props.jeep(), "cargo": Props.army_truck(), "open": Props.army_truck(false), "fuel": Props.fuel_truck(), "cart": Props.bomb_cart(), "stand": Props.work_stand(), "power": Props.power_cart(), "drums": Props.drums(7, 5, 3), "crates": Props.crates(12)}
-	var sizes := {"jeep": [1.5, 3.3, 1.1], "cargo": [2.2, 6.4, 2.3], "open": [2.2, 6.4, 1.6], "fuel": [2.3, 12.6, 2.6], "cart": [1.6, 3.6, 1.0]}
+	var cars := {"jeep": [Props.jeep(), Props.jeep_far()], "cargo": [Props.army_truck(), Props.army_truck_far()], "open": [Props.army_truck(false), Props.army_truck_far(false)], "fuel": [Props.fuel_truck(), Props.fuel_truck_far()]}
+	for key: String in cars:
+		Scenery.crowd_near_far(self, cars[key][0], cars[key][1], kinds[key], 2200.0)
+	var makes := {"cart": Props.bomb_cart(), "stand": Props.work_stand(), "power": Props.power_cart(), "drums": Props.drums(7, 5, 3), "crates": Props.crates(12)}
+	var sizes := {"jeep": [1.5, 3.3, 1.1], "cargo": [2.2, 6.9, 2.4], "open": [2.2, 6.9, 1.7], "fuel": [2.3, 12.6, 2.6], "cart": [1.6, 3.6, 1.0]}
 	for key: String in makes:
 		Scenery.crowd(self, (makes[key] as SceneryKit).mesh(), prop, kinds[key], 2200.0, 1400.0)
-		if sizes.has(key):
-			for at: Transform3D in kinds[key]:
-				_shades.append([at.origin.x, at.origin.z, sizes[key][0], sizes[key][1], sizes[key][2], at.basis.get_euler().y])
+	for key: String in sizes:
+		for at: Transform3D in kinds[key]:
+			_shades.append([at.origin.x, at.origin.z, sizes[key][0], sizes[key][1], sizes[key][2], at.basis.get_euler().y])
 
 
 func _add_poles() -> void:

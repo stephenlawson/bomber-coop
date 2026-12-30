@@ -859,7 +859,7 @@ func _dress() -> void:
 
 ## Crates, drums, timber and trucks, in rows along the walls.
 func _add_clutter(shades: Array) -> void:
-	var kinds := [["crates", 5.4, 3.0, 4.4, 3.6], ["drums", 5.0, 2.6, 5.0, 1.0], ["timber", 4.4, 3.8, 3.3, 2.0], ["pipes", 4.2, 3.8, 3.2, 1.8], ["truck", 3.6, 3.4, 2.2, 2.4]]
+	var kinds := [["crates", 5.4, 3.0, 4.4, 3.6], ["drums", 5.0, 2.6, 5.0, 1.0], ["timber", 4.4, 3.8, 3.3, 2.0], ["pipes", 4.2, 3.8, 3.2, 1.8], ["truck", 3.6, 3.4, 2.1, 1.8]]
 	var stuff: Dictionary = {}
 	for kind: Array in kinds:
 		stuff[kind[0]] = [] as Array[Transform3D]
@@ -885,14 +885,13 @@ func _add_clutter(shades: Array) -> void:
 			taken.append(Vector3(px, pz, i * 10.0))
 			var yaw := (0.0 if along == turned else PI * 0.5) + _rng.randf_range(-0.05, 0.05)
 			stuff[kind[0]].append(K.at(px, 0, pz, yaw))
-			shades.append([px, pz, kind[3], 6.6 if turned else kind[3] * 0.62, kind[4], yaw])
+			shades.append([px, pz, kind[3], 5.5 if kind[0] == "truck" else 6.6 if turned else kind[3] * 0.62, kind[4], yaw])
 	var prop := Scenery.prop()
 	Scenery.crowd(self, Props.crates(3, 1.5).mesh(), prop, stuff.crates, 6000.0)
 	Scenery.crowd(self, Props.drums(5, 6, 4).mesh(), prop, stuff.drums, 6000.0)
 	Scenery.crowd(self, Props.long_stack(2, false).mesh(), prop, stuff.timber, 6000.0)
 	Scenery.crowd(self, Props.long_stack(3, true).mesh(), prop, stuff.pipes, 6000.0)
-	Scenery.crowd(self, Props.works_truck().mesh(), prop, stuff.truck, 700.0, 100.0)
-	Scenery.crowd(self, Props.works_truck_far().mesh(), prop, stuff.truck, 6000.0, 100.0, 700.0)
+	Scenery.crowd_near_far(self, Props.works_truck(), Props.works_truck_far(), stuff.truck, 6000.0)
 
 
 ## Trains on every track, with gaps for the roads that cross them.
@@ -972,8 +971,8 @@ func _add_piers(shades: Array) -> void:
 
 ## Single things that stand where sites.gd says: what, x, z, turned by.
 func _add_things(shades: Array) -> void:
-	var makes := {"tower": Props.tower, "water": Props.water_tower, "sock": Props.windsock, "fuel": Props.fuel_truck, "truck": Props.army_truck, "tent": Props.tent.bind(3), "tank": Props.fuel_tank, "crane": Props.crane, "lamp": Props.lamp_post}
-	var sizes := {"tower": [5.0, 5.0, 10.0], "water": [5.0, 0.0, 12.0], "fuel": [2.3, 12.6, 2.6], "truck": [2.2, 6.4, 2.3], "tent": [4.6, 4.6, 2.3], "tank": [7.2, 0.0, 5.4], "crane": [6.0, 6.0, 16.0], "sock": [0.3, 0.3, 7.0], "lamp": [0.2, 0.2, 8.0]}
+	var makes := {"tower": Props.tower, "water": Props.water_tower, "sock": Props.windsock, "tent": Props.tent.bind(3), "tank": Props.fuel_tank, "crane": Props.crane, "lamp": Props.lamp_post}
+	var sizes := {"tower": [5.0, 5.0, 10.0], "water": [5.0, 0.0, 12.0], "fuel": [2.3, 12.6, 2.6], "truck": [2.1, 5.5, 1.8], "tent": [4.6, 4.6, 2.3], "tank": [7.2, 0.0, 5.4], "crane": [6.0, 6.0, 16.0], "sock": [0.3, 0.3, 7.0], "lamp": [0.2, 0.2, 8.0]}
 	var places: Dictionary = {}
 	for t: Array in site.get("things", []):
 		if not places.has(t[0]):
@@ -981,7 +980,11 @@ func _add_things(shades: Array) -> void:
 		places[t[0]].append(K.at(t[1], 0, t[2], t[3]))
 		var s: Array = sizes[t[0]]
 		shades.append([t[1], t[2], s[0], s[1], s[2], t[3]])
+	var cars := {"fuel": [Props.fuel_truck, Props.fuel_truck_far], "truck": [Props.works_truck, Props.works_truck_far]}
 	for key: String in places:
+		if cars.has(key):
+			Scenery.crowd_near_far(self, cars[key][0].call(), cars[key][1].call(), places[key], 7000.0)
+			continue
 		Scenery.crowd(self, (makes[key].call() as SceneryKit).mesh(), Scenery.prop(), places[key], 7000.0)
 
 

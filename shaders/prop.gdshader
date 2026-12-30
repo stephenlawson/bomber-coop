@@ -2,6 +2,8 @@ shader_type spatial;
 // Vehicles, tents, huts and clutter. The color is painted into the corners of
 // the mesh, and COLOR.a says what it is made of, in eighths: 0 paint, 1 metal,
 // 2 canvas, 3 wood, 4 corrugated iron, 5 glass, 6 earth, 7 rubber.
+// Jeeps and trucks also have UV (tools/build_vehicles.py): x is how little light gets to
+// a corner, y how dirty it is, or below zero how worn. It is 0, 0 on everything else.
 
 // The dust in the air inside the plane (volumetric fog) must not cover these.
 render_mode fog_disabled;
@@ -13,12 +15,14 @@ varying vec3 at;
 varying vec3 way;
 varying float dist;
 varying flat float seed;
+varying vec2 grime;
 varying vec3 view_x;
 varying vec3 view_z;
 
 void vertex() {
 	at = VERTEX;
 	way = NORMAL;
+	grime = UV;
 	view_x = normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
 	view_z = normalize((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	seed = fract(float(INSTANCE_ID) * 0.6180339);
@@ -76,7 +80,28 @@ void fragment() {
 		rough = 0.85;
 		shine = 0.15;
 	}
-	if (kind != 6 && kind != 2) {
+	if (grime.y != 0.0) {
+		float grit = texture(noise, vec2(along, across) * 2.3 + seed).r;
+		float runs = texture(noise, vec2(along * 1.7, across * 0.10) + seed * 2.0).r;
+		if (kind == 0) {
+			// Olive drab bleaches on top, and rain leaves runs down the sides.
+			color *= mix(0.90, 1.10, broad) * mix(0.93, 1.07, grit);
+			color = mix(color, vec3(dot(color, vec3(0.34))) * vec3(1.12, 1.08, 0.88), 0.22 * max(n.y, 0.0));
+			color *= 1.0 + 0.12 * max(n.y, 0.0) - 0.14 * smoothstep(0.50, 0.75, runs) * (1.0 - abs(n.y));
+			rough = mix(0.58, 0.74, fine);
+			shine = 0.30;
+		}
+		float mud = max(grime.y, 0.0);
+		float cover = clamp(mud * (0.55 + 0.35 * fine + 0.35 * grit) + 0.12 * max(n.y, 0.0) * fine, 0.0, 0.8);
+		color = mix(color, vec3(0.150, 0.128, 0.094), cover * (kind == 5 ? 0.3 : kind == 7 ? 0.5 : 0.75));
+		rough = mix(rough, 0.95, cover);
+		shine = mix(shine, 0.10, cover);
+		metal *= 1.0 - cover;
+		float bare = smoothstep(0.62, 0.70, grit * 0.55 + fine * 0.30 + max(-grime.y, 0.0) * 0.30) * step(grime.y, 0.0);
+		color = mix(color, vec3(0.085, 0.070, 0.055), bare * 0.8);
+		AO = 1.0 - grime.x;
+		AO_LIGHT_AFFECT = 0.35;
+	} else if (kind != 6 && kind != 2) {
 		// Pale coral dust, thickest low down and on top of things.
 		float low = 1.0 - smoothstep(0.1, 1.3, at.y);
 		float lies = max(n.y, 0.0) * 0.30 * (1.0 - smoothstep(2.5, 5.0, at.y));
