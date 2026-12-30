@@ -289,6 +289,7 @@ func _use_paints() -> void:
 			"green": Materials.painted(GREEN * 1.12, 0.12, 0.12, 0.55), "green_wall": Materials.painted(GREEN, 0.06, 0.12, 0.58),
 			"drab": Materials.painted(HullB17.INTERIOR_PAINT * 0.92, 0.20, 0.12, 0.60), "drab_wall": Materials.painted(HullB17.INTERIOR_PAINT, 0.18, 0.12, 0.58),
 			"metal": Materials.painted(METAL * 0.95, 0.0, 0.62, 0.38), "metal_wall": Materials.painted(METAL * 0.88, 0.0, 0.60, 0.42),
+			"edge_metal": Materials.painted(Color(0.40, 0.42, 0.36), 0.35, 0.45, 0.46),
 			"dull": Materials.painted(Color(0.36, 0.365, 0.36), 0.02, 0.45, 0.50),
 			"steel": Materials.painted(Color(0.235, 0.236, 0.245), 0.03, 0.60, 0.40), "bright": Materials.painted(Color(0.66, 0.665, 0.66), 0.0, 0.75, 0.34),
 			"black": Materials.painted(Color(0.050, 0.051, 0.052), 0.0, 0.15, 0.48), "panel": Materials.painted(Color(0.075, 0.077, 0.077), 0.02, 0.10, 0.52),

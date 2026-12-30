@@ -89,7 +89,7 @@ func _has_button(member: CrewMember) -> bool:
 
 ## This engine was just hit, and hurt this much.
 func struck(i: int, much: float) -> void:
-	if not burning.has(i) and game.combat.engines[i] < CATCHES and randf() < much * RISK * _often:
+	if not burning.has(i) and game.combat.engines[i] < CATCHES and randf() < much * RISK * _often * Difficulty.engine_fires():
 		ignite(i)
 
 

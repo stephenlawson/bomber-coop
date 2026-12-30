@@ -64,24 +64,34 @@ var _guns: AudioStreamPlayer3D
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var model := Models.make("zero")
+	var model := _make_model()
 	add_child(model)
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		part.layers = Hull.OUTSIDE_LAYER
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disc := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(3.0, 3.0)
+	var blades := _propeller()
+	quad.size = Vector2(blades.w, blades.w)
 	disc.mesh = quad
 	disc.material_override = ShaderMaterial.new()
 	(disc.material_override as ShaderMaterial).shader = preload("res://shaders/propeller.gdshader")
-	disc.position = Vector3(0, -0.11, -3.07)
+	disc.position = Vector3(blades.x, blades.y, blades.z)
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(disc)
 	var engine := _speaker(GunSound.fighter_engine(), 30.0, -2.0)
 	engine.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
 	engine.play(randf() * 1.5)
 	_guns = _speaker(GunSound.fighter_guns(), 45.0, 0.0)
+
+
+func _make_model() -> Node3D:
+	return Models.make("zero")
+
+
+## Where the propeller turns, and how wide it is.
+func _propeller() -> Vector4:
+	return Vector4(0.0, -0.11, -3.07, 3.0)
 
 
 func _speaker(stream: AudioStream, size: float, loud: float) -> AudioStreamPlayer3D:
@@ -102,7 +112,7 @@ func start(where: Vector3, first_slot: Vector3, bomber_speed: Vector3, wait: flo
 	slot = first_slot
 	clock = -wait
 	travel = course(-where, CRUISE, bomber_speed) * CRUISE
-	_patience = randi_range(3, 5)
+	_patience = randi_range(3, 5) + int(Difficulty.now().stays)
 	_turn = Quaternion(Basis.looking_at(travel, Vector3.UP))
 	_before_turn = _turn
 	shown_turn = _turn
@@ -127,11 +137,15 @@ func _begin(what: int) -> void:
 	firing = false
 
 
-func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> void:
+func _start_step(delta: float, bomber_speed: Vector3) -> void:
 	clock += delta
 	_before = at
 	_before_turn = _turn
 	_bomber_speed = bomber_speed
+
+
+func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> void:
+	_start_step(delta, bomber_speed)
 	var speed := travel - bomber_speed
 	var far := at.length()
 	closest = minf(closest, far)
@@ -189,6 +203,11 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 			want = (flat * 0.55 + Vector3.DOWN * minf(clock * 0.35, 1.0)).normalized()
 			_spin = move_toward(_spin, 3.2 * _over, delta * 1.2)
 			gone = altitude + at.y < 1250.0 or clock > 30.0
+	_steer(delta, want, pull, fast, altitude)
+
+
+## Turns towards "want" as hard as "pull" allows, in g, and moves on.
+func _steer(delta: float, want: Vector3, pull: float, fast: float, altitude: float) -> void:
 	if phase != DOWN and altitude + at.y < 250.0:
 		want.y = maxf(want.y, 0.15)
 	_speed = move_toward(_speed, fast, 9.0 * delta)
@@ -205,7 +224,7 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 		var lean := _up.signed_angle_to(push, now)
 		_up = _up.rotated(now, clampf(lean * 4.0, -ROLL_RATE, ROLL_RATE) * delta)
 	travel = now * _speed
-	at += (travel - bomber_speed) * delta
+	at += (travel - _bomber_speed) * delta
 	_roll += _spin * delta
 	_turn = Quaternion(Basis.looking_at(now, _up) * Basis(Vector3.BACK, _roll))
 

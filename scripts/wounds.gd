@@ -412,12 +412,17 @@ func can_help(helper: int, patient: int, slack := 0.0) -> bool:
 	if not game.crew.has(helper) or not people.has(patient) or not game.crew.has(patient) or down(helper) or dead(patient):
 		return false
 	var p: Dictionary = people[patient]
-	if helper != patient and (game.hull.stoop(game.crew[helper].shown_position()) > 0.0) != (game.hull.stoop(game.crew[patient].shown_position()) > 0.0):
+	if helper != patient and _level(helper) != _level(patient):
 		return false          # a wall or a floor between them
 	if helper == patient:
 		return p.bleed > 0.0
 	return not game.crew[helper].seated and (p.down or p.bleed > 0.0 or p.health < AFTER_FRIEND - 10.0) \
 		and _away(helper, patient) < REACH + slack
+
+
+func _level(id: int) -> int:
+	var member: CrewMember = game.crew[id]
+	return game.hull.level(game.hull.stations[member.station].exit if member.seated else member.shown_position())
 
 
 func _away(helper: int, patient: int) -> float:

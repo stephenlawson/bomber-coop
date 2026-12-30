@@ -273,27 +273,10 @@ func _stiffen(z: float, face: float, key: String) -> void:
 # --- floors ------------------------------------------------------------------------------
 
 func _add_floor() -> void:
-	# The steps up to the cockpit. The collision underneath is a smooth ramp.
-	const LOW := HullB17.RAMP_BACK
-	const HIGH := HullB17.RAMP_FRONT
-	for i in 4:
-		var t := (i + 1.0) / 4.0
-		var at := Vector3(0, lerpf(FLOOR, HullB17.DECK, t) - 0.016, lerpf(LOW, HIGH, (i + 0.5) / 4.0))
-		_kit.box("ply", at, Vector3(0.84, 0.028, 0.375))
-		_kit.box("rubber", at + Vector3(0, 0.0155, 0), Vector3(0.60, 0.004, 0.33))
-		_kit.box("metal", at + Vector3(0, 0.004, 0.186), Vector3(0.84, 0.040, 0.006))
-		_kit.box("drab", at - Vector3(0, 0.10, -0.170), Vector3(0.80, 0.17, 0.008))
-		for side: float in [-1.0, 1.0]:                # boards beside them, down to the skin
-			var far: float = _hull._half_width(at.y, at.z)
-			_kit.box("drab_wall", Vector3((0.42 + far) * 0.5 * side, at.y - 0.002, at.z), Vector3(far - 0.42, 0.020, 0.40))
-			_kit.box("drab", Vector3(0.43 * side, at.y - 0.05, at.z), Vector3(0.012, 0.12, 0.40))
-	_kit.box("dull", Vector3(0, HullB17.DECK - 0.02, (HIGH + HullB17.COCKPIT_FRONT - 0.4) * 0.5), Vector3(2.24, 0.04, HIGH - HullB17.COCKPIT_FRONT + 0.4))
-	_kit.box("rubber", Vector3(0, HullB17.DECK + 0.001, -7.96), Vector3(0.60, 0.004, 0.40))
-	_boards(LOW, COCKPIT, "ply")
+	_boards(HullB17.RAMP_FRONT, COCKPIT, "ply")
 	_catwalk()
 	_boards(RADIO, WAIST, "ply")
 	_boards(WAIST, BACK, "metal_wall")
-	_kit.box("rubber", Vector3(0, FLOOR + 0.002, (LOW + COCKPIT) * 0.5), Vector3(0.60, 0.004, COCKPIT - LOW))
 	for run: Array in [[RADIO + 0.05, WAIST - 0.05], [0.56, BACK - 0.02]]:
 		var z: float = run[0]
 		while z < run[1] - 0.05:                      # rubber mats, a few millimeters apart

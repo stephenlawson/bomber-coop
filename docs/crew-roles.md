@@ -25,7 +25,7 @@ What makes it a good co-op plane:
 - The side gunners work that way too, behind their glass blisters. A switch box between them says which of the two comes first on each turret they share. (Until v0.4 the game gave them a hand-held gun at an open window.)
 - The crew is split into two cabins joined by a long crawl tunnel, so helping someone at the other end takes real time.
 
-In the game so far: pilot, bombardier, navigator, engineer, top, left, right and tail gunner have seats. Radio and radar have their equipment but no seat yet. The tail guns follow the other gunners while nobody sits in the tail.
+In the game so far: pilot, bombardier, navigator, engineer, radio operator, top, left, right and tail gunner have seats. The radar has its equipment but no seat yet. The radio operator copies the enemy's orders to warn of fighters, calls our own by Morse and jams the gun radar. Bearings for the navigator were left out: the chart already shows the real position, so nobody would need them. The tail guns follow the other gunners while nobody sits in the tail.
 
 **Lancaster (British, night bombing): 7 people.** Pilot, flight engineer, navigator, bomb aimer (also front gunner), wireless operator, mid-upper gunner, rear gunner. There is no copilot; the engineer handles throttles at takeoff.
 

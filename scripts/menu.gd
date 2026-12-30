@@ -9,6 +9,12 @@ signal plane_picked(which: String)
 signal marks_picked(yes: bool)
 
 const PLANES := ["b29", "b17"]
+const NOTES := [
+	"Fewer fighters that give up sooner, and lighter damage.",
+	"Fighters soon after the coast, and now and then a fire on board.",
+	"Bigger waves, close together. Expect fires and lost engines.",
+	"They hardly ever let go. For a full crew that works together.",
+]
 
 var _name := LineEdit.new()
 var _address := LineEdit.new()
@@ -17,7 +23,7 @@ var _kind := OptionButton.new()
 var _plane := OptionButton.new()
 var _load := OptionButton.new()
 var _ai := OptionButton.new()
-var _foes := OptionButton.new()
+var _level := OptionButton.new()
 var _marks := OptionButton.new()
 var _reach := OptionButton.new()
 var _buttons: Array[Button] = []
@@ -61,11 +67,13 @@ func _ready() -> void:
 	_ai.custom_minimum_size.y = 42
 	_ai.tooltip_text = "The AI takes every seat without a player. Press E at a seat, or C anywhere, to take over from them."
 	box.add_child(_ai)
-	for text: String in ["Enemy fighters: few", "Enemy fighters: normal", "Enemy fighters: many"]:
-		_foes.add_item(text)
-	_foes.select(1)
-	_foes.custom_minimum_size.y = 42
-	box.add_child(_foes)
+	for i in Difficulty.LEVELS.size():
+		_level.add_item("Difficulty: " + Difficulty.LEVELS[i].name)
+		_level.set_item_tooltip(i, NOTES[i])
+	_level.select(Difficulty.level)
+	_level.tooltip_text = "How many fighters come, how soon, how long they stay, how much their hits break and how easily the plane burns. The host picks it."
+	_level.custom_minimum_size.y = 42
+	box.add_child(_level)
 	_marks.add_item("Mark fighters on my screen")
 	_marks.add_item("No markers, harder to spot them")
 	_marks.custom_minimum_size.y = 42
@@ -136,9 +144,8 @@ func for_internet() -> bool:
 	return _reach.selected == 0
 
 
-## How many fighters come, compared with normal.
-func fighters() -> float:
-	return [0.6, 1.0, 1.5][_foes.selected]
+func difficulty() -> int:
+	return _level.selected
 
 
 func wants_mission() -> bool:

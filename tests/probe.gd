@@ -39,6 +39,7 @@ var _last_time := 0.0
 var _hurt := 0
 var _fires := {}          # the same for what burns
 var _lit := 0
+var _radio := {}          # and for the radio
 var _pistols := {}
 var _fell := 0.0               # how far away someone else fell
 var _hop := 0.0                # and the most they moved in one frame
@@ -80,6 +81,9 @@ func _process(delta: float) -> void:
 		_pistols = {"mine": game.sidearm.fired, "used": game.sidearm._used.values(), "seen": _pistols.get("seen", false) or game.crew.values().any(func(m: CrewMember) -> bool: return not m.is_me and m.armed),
 			"watching": game.spectator.on(), "holes": _pistol_holes()}
 		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "fired": game.combat.rounds_fired - _fired_before}
+		var r: Radio = game.radio
+		_radio = {"calls": r.calls, "escort": r.escort, "code": r.code, "wave": r.wave.get("number", 0), "told": r.told, "warnings": r.warnings, "jam_seconds": r.jam_seconds,
+			"heard": _radio.get("heard", false) or r.told, "jammed": _radio.get("jammed", false) or r.jammed, "ours": game.combat.escorts.size()}
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
 			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
 			"seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
@@ -122,7 +126,7 @@ func _process(delta: float) -> void:
 		if not member.seated and game.hull.is_outside(at):
 			_outside += 1
 		if _last_pos.has(id) and not member.is_me and not member.seated:
-			var step: float = (at - _last_pos[id]).length()
+			var step := Vector2(at.x - _last_pos[id].x, at.z - _last_pos[id].z).length()      # steps go up as well
 			if step > 0.35:
 				_hops += 1   # sitting down and standing up
 			else:
@@ -193,7 +197,7 @@ func _write() -> void:
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"bay": {"open": game.bay_doors.open, "first": game.hull.first, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
-		"fires": _fires,
+		"fires": _fires, "radio": _radio,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
 	}

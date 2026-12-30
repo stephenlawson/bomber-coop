@@ -153,8 +153,10 @@ func _report() -> void:
 	add_child(report)
 	report.show_briefing(Report.BRIEFING, "Press Enter to start. Tab brings this back. L loads other bombs.")
 	await _save("report_briefing")
-	report.show_result({"title": "MISSION REPORT", "lines": [["Bombs on the works", "11 of 16"], ["Buildings destroyed", "7 of 18"], ["Fighters shot down", "3"], ["Engines lost", "1"],
-		["Crew hurt", "None"], ["Time in the air", "14 min 20 sec"], ["Landing", "On the runway, a little hard"]], "verdict": "TARGET DESTROYED", "footer": "Press Enter to fly again"})
+	# As long as it ever gets.
+	report.show_result({"title": "MISSION REPORT", "lines": [["Buildings destroyed", "3 of 18"], ["Buildings damaged", "4"], ["Bombs dropped", "40 of 40 x 500 lb"], ["Fighters shot down", "31"],
+		["Flying time", "19 min 41 s"], ["Landing", "On the runway, a little hard"], ["Damage", "1,295 hits, engines 1 and 4 lost, wings and tail badly torn, right tank dry"],
+		["Radio", "12 warnings, radar jammed 41 s, escort called twice, 5 shot down"], ["Crew", "2 killed, 14 wounds, 3 passed out"], ["Fires aboard", "6, all put out"], ["Engine fires", "2, one burned out"]], "verdict": "TARGET DESTROYED", "footer": "Press Enter to fly again"})
 	await _save("report_result")
 	report.show_result({"title": "MISSION REPORT", "lines": [["Bombs on the works", "0 of 16"], ["Landing", "The plane came down in the sea two miles short of the home field"]],
 		"verdict": "The plane was lost. The works are still running and will have to be bombed again.", "footer": "Press Enter to fly again"})

@@ -10,6 +10,7 @@ extends Node
 ## --bot=medic    goes to whoever is hurt and helps them
 ## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
 ## --bot=engineer  sits where the engines are looked after and puts out the first --engines-out=1 that burn
+## --bot=radio  works the radio set: copies messages, calls our fighters, jams the radar
 ## --bot=gunman  fires a pistol through the wall, and then at whoever flies until they are dead
 ## --bot=jumper  opens the round doors to the bomb bays, climbs in and steps off the catwalk once the belly is open
 ## --opens-belly=9   the host opens the bomb bay doors after that many seconds
@@ -57,6 +58,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_shoot(mine)
 		"jumper":
 			_jump(mine)
+		"radio":
+			_work_radio(mine, delta)
 		"engineer":
 			_tend(mine, delta)
 		"bomber":
@@ -108,6 +111,38 @@ func _tend(mine: CrewMember, delta: float) -> void:
 	if mine.seated and game.engine_fires.put_out < Args.number("engines-out", 0) and _time - _asked_at > 2.0:
 		_asked_at = _time
 		game.engine_fires.use(mine)
+
+
+## Turns the dials and taps the key like a person, only without mistakes.
+func _work_radio(mine: CrewMember, delta: float) -> void:
+	var r: Radio = game.radio
+	if mine.station != Radio.SEAT:
+		if _time - _asked_at > 1.0:
+			_asked_at = _time
+			game.ask_for_seat.rpc_id(1, Radio.SEAT)
+		return
+	if not r.listening:
+		r.set_listening(true)
+	var goal := Radio.ESCORT_AT
+	var set_ := Radio.RECEIVER
+	if not r.wave.is_empty() and not r.told:
+		goal = r.wave.at
+	elif not r.may_call() and r.radar_on():
+		set_ = Radio.JAMMER
+		goal = r.radar_at()
+	if r.which != set_:
+		r.switch_set()
+	r.turn(clampf(goal - r.dials[set_], -0.25 * delta, 0.25 * delta))
+	if r.copied >= 1.0 and not r.told and _time - _asked_at > 1.0:
+		_asked_at = _time
+		r.pass_on()
+	_dropped_at -= delta
+	if goal != Radio.ESCORT_AT or not r.on_escort_mark() or not r.may_call() or r.keyed == r.to_key():
+		r.press(false)
+	elif _dropped_at <= 0.0:
+		var next := r.to_key()[r.keyed.length()]
+		r.press(not r.key_down)
+		_dropped_at = 0.10 if not r.key_down else (0.08 if next == "." else 0.36)
 
 
 func _jump(mine: CrewMember) -> void:

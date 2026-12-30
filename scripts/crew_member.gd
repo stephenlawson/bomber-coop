@@ -96,6 +96,7 @@ func set_dead(yes: bool) -> void:
 
 
 func _fit_shape() -> void:
+	floor_max_angle = deg_to_rad(54.0)      # the steps up to the B-17's cockpit are steep
 	var tall := CRAWL_HEIGHT if crawling else HEIGHT
 	var low := hull.stoop(position)
 	if low > 0.0:
@@ -173,7 +174,7 @@ func lying_room(at: Vector3) -> Array:
 	var space := get_world_3d().direct_space_state
 	var best := [Vector3.ZERO, Basis.IDENTITY, false]
 	var least := INF
-	for turn: float in [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8]:
+	for turn: float in [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8, PI * 0.5]:
 		for z: float in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, 1.5]:
 			for x: float in [0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45]:
 				var shift := Vector3(x, 0.0, z)

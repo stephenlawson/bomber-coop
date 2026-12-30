@@ -9,6 +9,7 @@ extends B17Shapes
 const FLOOR := HullB17.NOSE_FLOOR
 const FRONT := B17Guns.NOSE_BACK    # where the glass begins
 const WALL := -9.765                # the bulkhead at the back
+const DOOR: Array[float] = [0.055, 0.600, -0.450, 0.640, 0.07]       # x and y of the doorway, and its corners
 const PLATE := 0.045                # how high the metal platform in the front is
 const DARK := Color(0.240, 0.246, 0.180)      # the paint in here is darker than in the cabin
 const RIBS: Array[float] = [-11.345, -11.145, -10.895, -10.60, -10.29, -10.02, -9.80]
@@ -57,6 +58,7 @@ func build() -> void:
 	_add_frames()
 	_add_ribs()
 	_add_wall()
+	_add_stiffeners()
 	_add_floor()
 	for side: float in [-1.0, 1.0]:
 		_add_gun(side)
@@ -311,15 +313,30 @@ func _stringer(a: float, run: PackedFloat32Array) -> void:
 
 
 ## The bulkhead at the back, with the way through to the cockpit's underside.
+## An open doorway leads to the well under the pilots, so the wall has two sides.
 func _add_wall() -> void:
-	var door := [0.055, 0.535, -0.400, 0.590, 0.07]       # x and y
-	var line := _outline([door[0], door[1], door[2], door[3], door[4]])
+	var line := _outline(DOOR)
+	for face: float in [-1.0, 1.0]:
+		_wall_sheet(line, face)
+	var frame := PackedVector3Array()
+	for p in line[0]:
+		frame.append(Vector3(p.x, p.y, WALL))
+	_kit.hose("frame", frame, 0.016, 10, true)
+	for i in range(0, line[0].size(), 3):
+		_rivet(_kit, "steel", Vector3(line[0][i].x + line[1][i].x * 0.030, line[0][i].y + line[1][i].y * 0.030, WALL - 0.001), Vector3.FORWARD, 0.006)
+	_kit.box("edge", Vector3((DOOR[0] + DOOR[1]) * 0.5, FLOOR + 0.004, WALL), Vector3(DOOR[1] - DOOR[0], 0.012, 0.060))
+
+
+## From the doorway out to the skin, and on the side of the nose down to its floor.
+func _wall_sheet(line: Array[PackedVector2Array], face: float) -> void:
+	var lowest := FLOOR if face < 0.0 else -9.0
 	var many := line[0].size()
-	var middle := Vector2(0.295, 0.095)
+	var middle := Vector2((DOOR[0] + DOOR[1]) * 0.5, (DOOR[2] + DOOR[3]) * 0.5)
+	var z := WALL + 0.004 * face
 	var rows: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 	for i in many:
 		var way := (line[0][i] - middle).normalized()
-		rows[0].append(Vector3(line[0][i].x, line[0][i].y, WALL))
+		rows[0].append(Vector3(line[0][i].x, line[0][i].y, z))
 		var far := 0.0
 		var p := middle
 		while far < 2.5:              # out to the skin or the floor
@@ -327,32 +344,25 @@ func _add_wall() -> void:
 			p = middle + way * far
 			var off := Vector2(p.x, p.y - _hull.middle(WALL))
 			var edge := _hull.skin(WALL, atan2(off.x, off.y), 0.022)
-			if off.length() > Vector2(edge.x, edge.y - _hull.middle(WALL)).length() or p.y < FLOOR:
+			if off.length() > Vector2(edge.x, edge.y - _hull.middle(WALL)).length() or p.y < lowest:
 				break
-		rows[1].append(Vector3(p.x, maxf(p.y, FLOOR), WALL))
+		rows[1].append(Vector3(p.x, maxf(p.y, lowest), z))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in many:
 		var k := (i + 1) % many
-		for p: Vector3 in [rows[0][i], rows[1][i], rows[0][k], rows[0][k], rows[1][i], rows[1][k]]:
-			st.set_normal(Vector3(0, 0, -1))
+		var points := [rows[0][i], rows[1][i], rows[0][k], rows[0][k], rows[1][i], rows[1][k]]
+		if face > 0.0:
+			points.reverse()
+		for p: Vector3 in points:
+			st.set_normal(Vector3(0, 0, face))
 			st.set_uv(Vector2(p.x, p.y + 0.35))
 			st.add_vertex(p)
 	st.index()
 	_kit.add("wall", st.commit(), Transform3D.IDENTITY)
-	# The door and its frame.
-	var frame := PackedVector3Array()
-	for i in many:
-		frame.append(Vector3(line[0][i].x, line[0][i].y, WALL - 0.008))
-	_kit.hose("frame", frame, 0.014, 10, true)
-	var half := Vector2(door[1] - door[0], door[3] - door[2]) * 0.5
-	_case("frame", Transform3D(Basis.IDENTITY, Vector3(door[0] + half.x, door[2] + half.y, WALL + 0.004)), Vector3(half.x * 2.0, half.y * 2.0, 0.018), 0.008)
-	for y: float in [-0.22, 0.095, 0.41]:
-		_case("frame", Transform3D(Basis.IDENTITY, Vector3(door[0] + half.x, y, WALL - 0.010)), Vector3(half.x * 1.75, 0.045, 0.016), 0.006)
-	_kit.tube("steel", Vector3(0.115, 0.17, WALL - 0.005), Vector3(0.115, 0.17, WALL - 0.045), 0.010, -1.0, 16)
-	_kit.pill("steel", Vector3(0.115, 0.17, WALL - 0.045), Vector3(0.185, 0.17, WALL - 0.045), 0.009)
-	for y: float in [-0.25, 0.44]:
-		_kit.tube("steel", Vector3(0.545, y - 0.04, WALL - 0.016), Vector3(0.545, y + 0.04, WALL - 0.016), 0.010, -1.0, 14)
+
+
+func _add_stiffeners() -> void:
 	# Stiffeners on the wall.
 	for x: float in [-0.20, -0.52, -0.84, 0.72, 0.96]:
 		var high := _hull.middle(WALL) + sqrt(maxf(1.15 * 1.15 - x * x, 0.0)) - 0.06

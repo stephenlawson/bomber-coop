@@ -145,8 +145,19 @@ func _ready() -> void:
 		game._show_report.call_deferred(true)
 	if Args.has("flash"):
 		_hold_flash.call_deferred()
+	if Args.has("battered"):               # damage to look at on the diagram of the plane
+		await get_tree().create_timer(Args.number("at", 5.0) - 1.0).timeout
+		var c: Combat = game.combat
+		c.engines = PackedFloat32Array([0.62, 0.0, 1.0, 0.34])
+		c.damage.torn = PackedFloat32Array([0.34, 0.72, 0.18])
+		c.damage.fuel = PackedFloat32Array([0.58, 0.31])
+		c.damage.leaks = PackedFloat32Array([0.0, 0.7])
+		game.engine_fires.ignite(3)
+		var people: Array = game.crew.keys().filter(func(id: int) -> bool: return id != game.me().id)
+		for i in mini(3, people.size()):
+			game.wounds.wound(people[i], [25.0, 70.0, 200.0][i])
 	if Args.has("snap"):
-		await get_tree().create_timer(Args.number("at", 5.0)).timeout
+		await get_tree().create_timer(Args.number("at", 5.0) if not Args.has("battered") else 1.0).timeout
 		for i in int(Args.number("count", 1)):
 			while Args.has("when-firing") and game.me() and not game.me().firing:
 				await get_tree().process_frame
@@ -237,7 +248,7 @@ func _run() -> void:
 				if (game.hull.stations[station].seat as Vector3).distance_to(spot[0]) < 0.6:
 					person.set_meta("station", station)
 		people.append(person)
-	if b17:      # one in every seat
+	if b17 and not Args.has("empty"):      # one in every seat
 		for station: String in game.hull.stations:
 			var place: Dictionary = game.hull.stations[station]
 			if place.get("hidden", false):
@@ -255,14 +266,24 @@ func _run() -> void:
 			person.low = place.get("low", false)
 			person.set_meta("pose", [place.seat, place.get("face", 0.0), "stand" if person.standing else "seat"])
 			people.append(person)
-		if game.hull._step:
-			game.hull._step.visible = only.contains("crew")
+		if game.hull._steps:
+			game.hull._steps[1].visible = only.contains("crew")
+			game.hull._steps[0].visible = not only.contains("crew")
 	if only.contains("fight"):
 		_stage()
+	if Args.has("triangles"):              # for tools/draw_plane_card.py
+		_write_triangles(Args.text("triangles"))
+		get_tree().quit()
+		return
 	if Args.has("holes"):
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
 	await _bleed()
 	var views: Array = (VIEWS_B17 if b17 else VIEWS_B29).duplicate()
+	if Args.has("escort"):                 # one of our fighters: x,y,z,turn,bank
+		var n := Args.text("escort").split_floats(",")
+		var ours := Escort.new()
+		game.add_child(ours)
+		ours.transform = Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(n[3]), deg_to_rad(n[4]))), Vector3(n[0], n[1], n[2]))
 	if Args.has("ways"):                   # the round doors to the bomb bays
 		game.bay_doors.apply([true, true])
 	if Args.has("belly"):                  # and the bomb bay doors
@@ -300,6 +321,16 @@ func _run() -> void:
 		get_viewport().get_texture().get_image().save_jpg(folder.path_join(view[0] + ".jpg"), 0.88)
 	print("fps ", Engine.get_frames_per_second())
 	get_tree().quit()
+
+
+## Everything the plane shows on the outside, in its own meters.
+func _write_triangles(to: String) -> void:
+	var out := FileAccess.open(to, FileAccess.WRITE)
+	for part: MeshInstance3D in game.hull.find_children("*", "MeshInstance3D", true, false):
+		if part.layers != Hull.OUTSIDE_LAYER or not part.is_visible_in_tree() or part.mesh == null:
+			continue
+		var place: Transform3D = game.hull.global_transform.affine_inverse() * part.global_transform
+		out.store_buffer((place * part.mesh.get_faces()).to_byte_array())
 
 
 ## One drop, all at the same moment.

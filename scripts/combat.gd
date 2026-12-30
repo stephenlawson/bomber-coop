@@ -30,9 +30,14 @@ const PISTOL_TEAR := 0.005       # and a pistol round
 const PISTOL_ENGINE := 0.03
 const WOUNDING := 2.0            # with more attackers than this, fewer of their bullets wound someone
 const MOST_HOLES := 48
+const PLAN_AFTER := 7.0          # seconds after a wave until the next one gets its orders
+const TOGETHER := 0.65           # how many of a wave attack from the side it came from
+const ESCORT := 3
+const MOST := 20                 # fighters at once, as many as fit in one parcel over the network
 
 var game: Node
 var fighters: Dictionary = {}        # number -> Fighter
+var escorts: Dictionary = {}         # the same for our own
 var engines := PackedFloat32Array([1, 1, 1, 1])   # 1 is new, 0 is dead
 var damage := Damage.new()           # wings, tail and fuel
 var own_hits := 0                    # rounds a gunner put into our own plane
@@ -52,6 +57,8 @@ var _ground := GroundHits.new()
 var _bounced: Array[Array] = []      # rounds that glanced off something hard: from, speed
 var _wait := 20.0
 var _count := 0
+var _planned: Dictionary = {}        # the next wave: many, from, and whether it was sent
+var _since := INF                    # seconds since the last one
 var _buffer := SnapshotBuffer.new()
 var _send_timer := 0.0
 var _plane := Basis.IDENTITY         # how the bomber is turned in the world
@@ -86,14 +93,17 @@ func _ready() -> void:
 	# For tests: left wing, right wing, tail, fuel left and right, leaks left and right.
 	if Args.has("damaged"):
 		damage.unpack(PackedFloat32Array(Array(Args.text("damaged").split_floats(","))))
-	_wait = Args.number("first", 20.0)
+	_wait = Args.number("first", Difficulty.now().first)
 	numbers = Args.number("foes", 1.0)
 
 
 func reset() -> void:
-	for f: Fighter in fighters.values():
+	for f: Fighter in fighters.values() + escorts.values():
 		f.queue_free()
 	fighters.clear()
+	escorts.clear()
+	_planned = {}
+	_since = INF
 	_shots.clear()
 	_smoke.clear()
 	_ground.clear()
@@ -104,7 +114,7 @@ func reset() -> void:
 	own_hits = 0
 	kills = {}
 	hits_taken = 0
-	_wait = 20.0
+	_wait = Difficulty.now().first
 	_was_dead.fill(false)
 	for hole in _holes:
 		if is_instance_valid(hole):
@@ -137,6 +147,7 @@ func _physics_process(delta: float) -> void:
 		if f.gone:
 			f.queue_free()
 			fighters.erase(number)
+	_fly_escort(delta, nose)
 	for station: String in game.seats:
 		# Whoever sits where engines get mended, unless they are busy shooting.
 		if game.hull.stations[station].get("mends", false) and not game.crew[game.seats[station]].firing:
@@ -148,32 +159,97 @@ func _physics_process(delta: float) -> void:
 	if _send_timer >= SEND_EVERY - 0.001 and Net.is_online():
 		_send_timer = 0.0
 		var data := PackedFloat32Array([engines[0], engines[1], engines[2], engines[3], hits_taken]) + damage.pack()
-		for f: Fighter in fighters.values():
+		for f: Fighter in fighters.values() + escorts.values():
 			data.append_array(PackedFloat32Array(f.pack()))
 		battle_update.rpc(data, Net.now())
 
 
 func _send_waves(delta: float) -> void:
-	if not coming or not game.mission.fighters_may_come() or _still_here() > 1 or game.hull.turrets.is_empty():
+	_since += delta
+	if not coming or not game.mission.fighters_may_come() or game.hull.turrets.is_empty():
+		if not _planned.is_empty():
+			_planned = {}
+			game.radio.wave_gone(false)
 		return
+	var clear: bool = _still_here() <= Difficulty.now().still
+	if _planned.is_empty() and (clear or _since > PLAN_AFTER):
+		_plan_wave()
+	if not clear:
+		return
+	if not _planned.sent:
+		_planned.sent = true
+		game.radio.wave_ordered(_wait)
 	_wait -= delta
 	if _wait > 0.0:
 		return
-	_wait = Args.number("pause", 14.0)
-	var gunners := 0
-	for station: String in game.seats:
-		if game.hull.stations[station].has("turrets"):
-			gunners += 1
-	# Every manned gun draws more of them. A few stragglers of the last wave may still be about.
-	var many := int(Args.number("fighters", clampi(roundi((3.0 + gunners * 1.05 + randi_range(-1, 1)) * numbers), 2, 18)))
+	_wait = Args.number("pause", Difficulty.now().pause)
+	_since = 0.0
+	var many: int = _planned.many
+	var side: Vector3 = _planned.from
+	_planned = {}
+	game.radio.wave_gone(true)
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
-	var from: Vector3 = nose * (Fighter.SLOTS.pick_random() as Vector3).normalized()
+	var from: Vector3 = nose * side.normalized()
+	var near := Fighter.SLOTS.filter(func(s: Vector3) -> bool: return s.angle_to(side) < 1.0)
 	for i in many:
 		var f := _add_fighter(_count + 1)
 		_count += 1
 		spawned += 1
 		var where: Vector3 = from * (Args.number("distance", 2700.0) + i * 120.0) + nose * Vector3(i * 90.0 - many * 45.0, i % 2 * 60.0, 0.0)
-		f.start(where, Fighter.SLOTS.pick_random(), _moving, i * 2.5)
+		f.start(where, near.pick_random() if randf() < TOGETHER else Fighter.SLOTS.pick_random(), _moving, i * 2.5)
+
+
+## The next wave gets its orders, and the radio operator may hear them.
+func _plan_wave() -> void:
+	var gunners := 0
+	for station: String in game.seats:
+		if game.hull.stations[station].has("turrets"):
+			gunners += 1
+	# Every manned gun draws more of them. A few stragglers of the last wave may still be about.
+	var many := int(Args.number("fighters", clampi(roundi((3.0 + gunners * 1.05 + randi_range(-1, 1)) * numbers * float(Difficulty.now().many)), 2, MOST)))
+	many = mini(many, maxi(MOST - _still_here(), 1))
+	_planned = {"many": many, "from": Fighter.SLOTS.pick_random(), "sent": false}
+	game.radio.wave_forms(many, _planned.from)
+
+
+# --- our own fighters ------------------------------------------------------
+
+func send_escort() -> void:
+	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
+	var side: float = [-1.0, 1.0].pick_random()
+	for i in ESCORT:
+		var f := _add_fighter(Escort.FIRST_NUMBER + i)
+		f.start(nose * Vector3(side * (900.0 + i * 70.0), 420.0 + i * 25.0, -2100.0 - i * 60.0), Vector3.ZERO, _moving, 0.0)
+
+
+func recall_escort() -> void:
+	for f: Escort in escorts.values():
+		f.leave()
+
+
+func _fly_escort(delta: float, nose: Basis) -> void:
+	var picks := {}
+	for f: Escort in escorts.values():
+		if f.prey and is_instance_valid(f.prey):
+			picks[f.prey.number] = picks.get(f.prey.number, 0) + 1
+	for number: int in escorts.keys():
+		var f: Escort = escorts[number]
+		if f.phase != Fighter.LEAVE:
+			f.choose(fighters.values(), picks)
+		f.fly(delta, _moving, nose, game.flight.shown.altitude)
+		if f.gone:
+			f.queue_free()
+			escorts.erase(number)
+		elif f.firing and f.prey:
+			f.prey.health -= Escort.BITE * delta
+			if f.prey.health <= 0.0:
+				var blew_up := randf() < 0.3
+				f.prey.shoot_down()
+				f.prey.gone = blew_up
+				game.radio.escort_kills += 1
+				shot_down.rpc(f.prey.number, 0, blew_up, kills)
+			elif randf() < Escort.FRIGHT * delta:
+				f.prey.leave()
 
 
 ## How many still attack.
@@ -207,16 +283,17 @@ func _mend(delta: float) -> void:
 
 ## They give up when the plane is nearly home.
 func send_away() -> void:
-	for f: Fighter in fighters.values():
+	for f: Fighter in fighters.values() + escorts.values():
 		if f.phase != Fighter.DOWN:
 			f.leave()
 
 
 func _add_fighter(number: int) -> Fighter:
-	var f := Fighter.new()
+	var ours := number >= Escort.FIRST_NUMBER
+	var f: Fighter = Escort.new() if ours else Fighter.new()
 	f.number = number
 	game.outside.add_child(f)
-	fighters[number] = f
+	(escorts if ours else fighters)[number] = f
 	return f
 
 
@@ -257,8 +334,8 @@ func _struck(by: int, number: int, times: int, harm := HIT_DAMAGE) -> void:
 func _take_hit(part: String, place: Vector3) -> void:
 	hits_taken += 1
 	var harm := SHELL if randf() < CANNON else 1.0
-	_hurt(part, ENGINE_DAMAGE * harm)
-	damage.tear(part, place, TEAR * harm)
+	_hurt(part, ENGINE_DAMAGE * harm * float(Difficulty.now().engines))
+	damage.tear(part, place, TEAR * harm * float(Difficulty.now().harm))
 	bomber_hit.rpc(place)
 
 
@@ -357,8 +434,8 @@ func take_splinters(hits: Array) -> void:
 	hits_taken += hits.size()
 	var places := PackedVector3Array()
 	for hit: Array in hits:
-		_hurt(hit[0], SPLINTER_DAMAGE)
-		damage.tear(hit[0], hit[1], SPLINTER_TEAR)
+		_hurt(hit[0], SPLINTER_DAMAGE * Difficulty.now().engines)
+		damage.tear(hit[0], hit[1], SPLINTER_TEAR * Difficulty.now().harm)
 		if hit[0] == "body":
 			game.fires.struck(hit[1])
 		if places.size() < 10:
@@ -402,7 +479,7 @@ func shot_down(number: int, by: int, blew_up: bool, total: Dictionary) -> void:
 	var show := func() -> void:
 		kills = total
 		if game._hud:
-			game._hud.notice("%s shot down a fighter" % ("You" if by == Net.my_id() else game.roster.get(by, "Someone")))
+			game._hud.notice("%s shot down a fighter" % ("You" if by == Net.my_id() else ("Our escort" if by == 0 else game.roster.get(by, "Someone"))))
 		if not fighters.has(number):
 			return
 		var f: Fighter = fighters[number]
@@ -549,19 +626,21 @@ func draw_from(eye: Vector3) -> void:
 
 func _show_fighters() -> void:
 	if Net.is_host():
-		for f: Fighter in fighters.values():
+		for f: Fighter in fighters.values() + escorts.values():
 			f.show_flown(Engine.get_physics_interpolation_fraction())
 	else:
 		var s := _buffer.sample(Net.frame_time)
 		if s.is_empty():
 			return
-		for number: int in fighters.keys():
-			if not s.b.has(number):
-				fighters[number].queue_free()
-				fighters.erase(number)
+		for side: Dictionary in [fighters, escorts]:
+			for number: int in side.keys():
+				if not s.b.has(number):
+					side[number].queue_free()
+					side.erase(number)
 		for number: int in s.b:
-			var is_new := not fighters.has(number)
-			var f: Fighter = _add_fighter(number) if is_new else fighters[number]
+			var side := escorts if number >= Escort.FIRST_NUMBER else fighters
+			var is_new := not side.has(number)
+			var f: Fighter = _add_fighter(number) if is_new else side[number]
 			var health := f.health
 			var b: PackedFloat32Array = s.b[number]
 			f.show_between(s.a.get(number, b), b, s.weight, s.guess)
@@ -743,7 +822,7 @@ func _play_at(stream: AudioStream, place: Vector3, loud: float, size: float) -> 
 
 
 func _fire_fighters(delta: float) -> void:
-	for f: Fighter in fighters.values():
+	for f: Fighter in fighters.values() + escorts.values():
 		if not f.firing:
 			f.gun_timer = 0.0
 			continue
@@ -754,7 +833,7 @@ func _fire_fighters(delta: float) -> void:
 			var turn := Basis(f.shown_turn)
 			var from := f.shown_at + turn * Vector3(side, -0.2 if absf(side) > 1.0 else 0.6, -2.6)
 			var way := turn * Vector3(randfn(0.0, 0.0115), randfn(0.0, 0.0115), -1.0)
-			_shots.fire(from, f.shown_speed + way * Fighter.BULLET, Shots.THEIRS, randf() < 0.5, 1.1)
+			_shots.fire(from, f.shown_speed + way * Fighter.BULLET, Shots.OURS if f is Escort else Shots.THEIRS, randf() < 0.5, 1.1)
 			_smoke.puff(Smoke.FLASH, from, f.shown_speed, 0.035, 1.3, 0.8)
 
 

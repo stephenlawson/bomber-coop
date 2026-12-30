@@ -12,6 +12,7 @@ var _table := Label.new()
 var _table_back := PanelContainer.new()
 var _notice_left := 0.0
 var _signs := Control.new()
+var card := PlaneCard.new()
 var _foes := []            # see game._foe_marks
 var _marks := []           # [where, name, whether E means this one, how bright]
 
@@ -27,6 +28,8 @@ func _ready() -> void:
 	_style(_status, 18, HORIZONTAL_ALIGNMENT_LEFT)
 	_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 28)
 	_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	card.visible = false
+	add_child(card)
 	_style(_debug, 15, HORIZONTAL_ALIGNMENT_LEFT)
 	_style(_task, 19, HORIZONTAL_ALIGNMENT_LEFT)
 	_task.position = Vector2(28, 22)
@@ -80,6 +83,14 @@ func status(text: String) -> void:
 	_status.text = text
 
 
+## The outline of the plane, above the status. Nobody: leave it out.
+func plane(game: Node, member: CrewMember, delta: float) -> void:
+	card.visible = member != null
+	if card.visible:
+		var lines := _status.get_minimum_size().y + 10.0 if _status.text != "" else 0.0
+		card.show_plane(game, member, 24.0 + lines, delta)
+
+
 func notice(text: String) -> void:
 	_notice.text = text
 	_notice_left = 5.0
@@ -107,6 +118,8 @@ func _draw_foes(font: Font) -> void:
 		var way: Vector2 = foe[2]
 		var near := clampf(1.0 - float(foe[3]) / 3000.0, 0.0, 1.0)
 		var color := Color(1.0, 0.36, 0.22, 0.60 + 0.35 * near) if foe[4] else Color(0.96, 0.84, 0.55, 0.40 + 0.35 * near)
+		if foe.size() > 7:
+			color = Color(foe[7], 0.80)
 		var shade := Color(0, 0, 0, 0.55 * color.a)
 		var under := Vector2(0, 16)
 		if way == Vector2.ZERO:
@@ -128,9 +141,9 @@ func _draw_foes(font: Font) -> void:
 			_signs.draw_polyline(shape, shade, 2.0, true)
 			under = -way * 38.0 + Vector2(0, 5)
 		# How far, for the closest few.
-		if labels < 4 or foe[4]:
+		if labels < 4 or foe[4] or foe.size() > 6:
 			labels += 1
-			var text := "%d yd" % (roundi(float(foe[3]) * 1.0936 / 50.0) * 50) + ("  x%d" % foe[5] if foe[5] > 1 else "")
+			var text: String = foe[6] if foe.size() > 6 else "%d yd" % (roundi(float(foe[3]) * 1.0936 / 50.0) * 50) + ("  x%d" % foe[5] if foe[5] > 1 else "")
 			var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			under.x -= way.x * wide * 0.4      # clear of an arrow that points sideways
 			var from := at + under - Vector2(wide * 0.5, 0)

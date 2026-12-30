@@ -110,10 +110,26 @@ func _turrets() -> void:
 	await _tap((KEY_1 + hull.stations.keys().find("top")) as Key)
 	_check(me.station == "top", "sit as top gunner")
 	var said: Array[String] = []
+	var card := PlaneCard.new()       # the outline in the corner
+	card.game = game
+	card.me = me
+	var lit: Array[String] = []
 	for i in 3:
 		said.append(game._guns(me).strip_edges())
+		var shown := card.turrets()
+		lit.append(" ".join(shown.keys().filter(func(key: String) -> bool: return shown[key] == "mine")))
 		await _tap(KEY_Q)
 	_check(me.pick == 0 and said[1].contains("rear top turret only") and said[2].contains("front top turret") and not said[2].contains("rear"), "Q goes round: %s" % " / ".join(said))
+	_check(lit[0].contains("upper_back") and lit[1] == "upper_back" and lit[2] == "upper_front", "and the outline of the plane lights up the same ones: %s" % " / ".join(lit))
+	_check(card.turrets().get("tail") == "other" and PlaneCard.state({"dead": false, "down": false, "bleed": 0.0}) == PlaneCard.GOOD and PlaneCard.state({"dead": false, "down": true, "bleed": 0.0}) == PlaneCard.DYING
+		and PlaneCard.state({"dead": true, "down": true, "bleed": 1.0}) == PlaneCard.GONE, "the tail guns are not this gunner's, and people are good, dying or dead")
+	card.free()
+	await _tap(KEY_H)
+	_check(game.shows_plane, "H, for bandages, leaves the outline alone")
+	await _tap(KEY_P)
+	_check(not game.shows_plane, "P puts it away")
+	await _tap(KEY_P)
+	_check(game.shows_plane, "and brings it back")
 	await _tap(KEY_Q)
 	me.look_yaw = PI - 0.9
 	me.look_pitch = 0.5
@@ -285,7 +301,7 @@ func _run() -> void:
 	await _wait(0.5)
 	var me: CrewMember = game.me()
 	var b17: bool = game.hull.title == "b17"
-	var front := -7.8 if b17 else -12.45
+	var front := -7.6 if b17 else -12.45
 	var floor_at: float = HullB17.DECK if b17 else HullB29.FLOOR
 	var there: bool = await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 6.0)
 	_check(there and me.shown_position().y > floor_at - 0.05, "walk forward to the pilot, reached %s" % me.shown_position())
@@ -522,15 +538,16 @@ func _all_the_guns() -> void:
 	await _until(KEY_W, func() -> bool: return me.shown_position().z < -6.9, 8.0)
 	await _work("top", me)
 	me.look_yaw = 0.0
-	await _until(KEY_W, func() -> bool: return me.shown_position().z < -7.6, 4.0)
-	_look_at(me, HullB17.HATCH)
-	await _tap(KEY_E)
-	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
+	await _until(KEY_W, func() -> bool: return me.shown_position().z < -7.55, 4.0)
+	await _climb_to_the_nose(me)
 	await _work("bombardier", me)
+	var back := TO_THE_NOSE.duplicate()
+	back.reverse()
+	var out: bool = await _walk_by(me, back)
 	me.look_yaw = PI
 	me.look_pitch = 0.0
-	var out: bool = await _until(KEY_W, func() -> bool: return not me.crawling, 6.0)
-	_check(out and me.shown_position().y > HullB17.DECK - 0.1, "and crawls back up to the cockpit, at %s" % me.shown_position())
+	out = out and await _until(KEY_W, func() -> bool: return me.shown_position().y > HullB17.DECK - 0.1, 3.0)
+	_check(out, "and climbs back up to the cockpit, at %s" % me.shown_position())
 	_look_at(me, hull.stations.pilot.seat + Vector3(0, 0.8, 0))
 	await _tap(KEY_E)
 	_check(me.station == "pilot", "the pilot's seat is still easy to take, got '%s'" % me.station)
@@ -662,12 +679,38 @@ func _click() -> void:
 	await _wait(0.3)
 
 
+const TO_THE_NOSE: Array[Vector2] = [Vector2(0.05, -8.6), Vector2(0.10, HullB17.WELL_RISE), Vector2(HullB17.DOORWAY, -9.66), Vector2(HullB17.DOORWAY, -10.05), Vector2(0.0, -10.40)]
+
+
+## Down into the well between the pilots, under their deck and through the doorway.
+func _climb_to_the_nose(me: CrewMember) -> void:
+	_look_at(me, HullB17.HATCH)
+	await _tap(KEY_E)
+	_check(me.shown_position().y < -0.6 and me.shown_position().z > -8.6, "E climbs down between the pilots, at %s" % me.shown_position())
+	var there := await _walk_by(me, TO_THE_NOSE)
+	_check(there and me.shown_position().y > HullB17.NOSE_FLOOR - 0.08, "and W walks on into the nose, at %s" % me.shown_position())
+	var high := me.eye_transform().origin.y - me.shown_position().y
+	_check(high > 1.25, "where one can stand bent, eyes %.2f m over the floor" % high)
+
+
+## Walks from place to place (x and z) with W.
+func _walk_by(me: CrewMember, places: Array[Vector2]) -> bool:
+	for place in places:
+		var gone := func() -> bool:
+			var way := place - Vector2(me.shown_position().x, me.shown_position().z)
+			me.look_yaw = atan2(-way.x, -way.y)
+			me.look_pitch = 0.0
+			return way.length() < 0.09
+		if not await _until(KEY_W, gone, 5.0):
+			print("  stuck at %s on the way to %s" % [me.shown_position(), place])
+			return false
+	return true
+
+
 ## In the B-17: through the hatch, a look at the navigator's place, then on to the
 ## bombardier's.
 func _down_to_the_nose(me: CrewMember) -> void:
-	_look_at(me, HullB17.HATCH)
-	await _tap(KEY_E)
-	_check(me.crawling and me.shown_position().z < -10.0, "E climbs down to the nose, at %s" % me.shown_position())
+	await _climb_to_the_nose(me)
 	for station: String in ["navigator", "bombardier"]:
 		_look_at(me, game.hull.stations[station].seat + Vector3(0, 0.8, 0))
 		await _tap(KEY_E)
@@ -685,7 +728,7 @@ func _mission() -> void:
 	var seen := func() -> FlightState: return game.flight.shown
 	_check(m.on and seen.call().ground == FlightState.ROLLING and seen.call().speed == 0.0, "the plane waits on the runway")
 	var b17: bool = game.hull.title == "b17"
-	var front := -7.8 if b17 else -12.45
+	var front := -7.6 if b17 else -12.45
 	await _until(KEY_W, func() -> bool: return me.shown_position().z < front, 8.0)
 	if b17:
 		_check(absf(seen.call().pitch - FlightModel.stance) < 0.01 and FlightModel.stance > 0.08, "it stands on its tail wheel, nose %.1f degrees up" % rad_to_deg(seen.call().pitch))

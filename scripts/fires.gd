@@ -10,7 +10,7 @@ extends Node
 
 const CHANCE := 0.0045         # that a bullet or splinter through the body starts one
 const APART := 80.0            # seconds without a new one after that
-const MOST := 2
+const MOST := 2                # at once, and one more from hard on
 const SMALL := 0.15            # how big a fire starts. 1 is a full blaze
 const GROWS := 46.0            # seconds from small to full
 const DAMAGES := 0.0036        # what a blaze does to the controls in a second
@@ -133,19 +133,23 @@ func sprays(id: int) -> bool:
 # --- the host's side ---------------------------------------------------------
 
 ## Something went through the body here.
+static func most() -> int:
+	return MOST + (1 if Difficulty.level >= 2 else 0)
+
+
 func struck(place: Vector3) -> void:
-	if _quiet <= 0.0 and burning.size() < MOST and randf() < CHANCE * _often:
+	if _quiet <= 0.0 and burning.size() < most() and randf() < CHANCE * _often * float(Difficulty.now().fires):
 		_begin(plan.nearest(place, burning.keys()), STARTED)
 
 
 func _begin(spot: int, how: int) -> void:
-	if spot < 0 or burning.size() >= MOST:
+	if spot < 0 or burning.size() >= most():
 		return
 	burning[spot] = SMALL
 	ages[spot] = 0.0
 	_full[spot] = 0.0
 	started += 1
-	_quiet = APART / maxf(_often, 0.01)
+	_quiet = APART / maxf(_often * float(Difficulty.now().fires), 0.01)
 	_tell(how, spot)
 
 
@@ -356,7 +360,7 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	var have: int = held.get(mine.id, -1)
 	for i in plan.tools.size():
 		var tool := plan.tools[i]
-		if tool.crawl != mine.crawling or (i != have if have >= 0 else holder(i) != 0):
+		if tool.crawl != mine.crawling or game.hull.level(tool.at) != game.hull.level(mine.shown_position()) or (i != have if have >= 0 else holder(i) != 0):
 			continue
 		var at := mine.shown_position()
 		var away := Vector2(at.x - tool.at.x, at.z - tool.at.z).length()

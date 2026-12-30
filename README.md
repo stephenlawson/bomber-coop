@@ -2,7 +2,7 @@
 
 A co-op multiplayer game where the whole team flies **one** WWII bomber, and every player has a different job. Nobody can do everything, so you have to talk to each other.
 
-**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take eight crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
+**Status:** first prototype. The host picks a B-29 or a B-17. You can host, join, fly, walk and crawl through the plane, and take nine crew seats in either plane. Japanese fighters attack in waves, the guns shoot back, and engines can be damaged or lost. The first mission works from start to finish: take off from an island, bomb an engine works 21 miles away, and land again. Anti-aircraft guns defend the works. The crew can be wounded or killed, and crewmates patch each other up. An AI crew takes every seat without a player, so you can fly it alone too.
 
 ## Download
 
@@ -74,13 +74,14 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 | Tab | Show the briefing | Same |
 | C | Crew list: who sits where. Press a number to change places with them | Same |
 | E | Take the seat, or go through the doorway, that you look at. Names appear on everything close by, and the bright one with the E is the one you get | Leave the seat |
+| P | Show or hide the outline of the plane | Same |
 | M | Mark the fighters on your screen, or stop marking them | Same |
 | F3 | Show speed and connection details | Same |
 | Esc | Free the mouse, again to quit | Same |
 
 ## The first mission
 
-The host picks the mission or free flight on the start screen. It takes about 18 minutes, alone or with friends.
+The host picks the mission or free flight, and how hard it is, on the start screen. It takes about 18 minutes, alone or with friends.
 
 1. **Take off.** Hold Shift for full power, keep straight with A and D, and pull back with S at 110 mph. Then raise the wheels with G.
 2. **Fly to the target.** Steer 025 and climb to 4,000 feet, just under the clouds. Fighters come once you leave the island.
@@ -121,6 +122,24 @@ You can also land on the belly. Hitting the ground hard, a wing first, or coming
 
 ![The open bomb bay from the catwalk](docs/images/b29_bay.jpg)
 
+### The radio operator
+
+![The radio operator's set](docs/images/radio.jpg)
+
+Sit down at the radio table, or press C and then 9. Only the operator hears any of this, so tell the others.
+
+| Control | What it does |
+|---|---|
+| Mouse, or A / D | Turns the dial |
+| Q | The other set: receiver or jammer |
+| T | Tells the crew what you copied |
+| Left button or Space | The Morse key |
+| F | Headset off to look around, and on again |
+
+- **Listen for fighters.** The enemy talks to the next wave while it forms up. Look for a voice on the receiver and stay on it until the message is written down, then press T. Everyone gets the number of fighters and the direction, an arrow points there, and the AI gunners are quicker on the trigger.
+- **Call our own fighters.** Twice per mission. Tune to the ESCORT mark and tap the three letters shown on the pad. Three P-51s come after a few seconds and stay for up to a minute. They don't follow you into the flak.
+- **Jam the gun radar.** Close to the target, switch to the jammer and hold it on the radar's frequency. It keeps moving. While you are on it, the flak aims much worse.
+
 The navigator gets a chart with the plane's real position and the heading to steer (F folds it away). Everyone else has to ask.
 
 **In a gunner's seat**
@@ -142,7 +161,14 @@ In the B-29 nobody touches a gun. Everyone looks through a sight, and the turret
 | Left and right gunner, in the blisters | Rear belly turret | Front belly turret and tail guns |
 | Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin | |
 
-**Busy** means shooting, or having a fighter in the sight. The turret then stays with whoever comes first, and passes on within a second or so once they let go. The line at the bottom left says which ones are yours.
+**Busy** means shooting, or having a fighter in the sight. The turret then stays with whoever comes first, and passes on within a second or so once they let go.
+
+**The outline of the plane** at the bottom left shows which turrets are yours: a filled mark with barrels is following you right now, a hollow one could be yours, and a name beside it says who has it instead. It works in both planes and shows more than that:
+
+- **Everyone aboard,** without names: a green dot is fine, a red cross is bleeding or passed out, a gray X is dead. The white ring is you.
+- **The plane:** how torn the wings and tail are, which engines are damaged, burning or out, and on a mission the fuel in both wings.
+
+![The outline of the plane](docs/images/plane_outline.jpg)
 
 **The switch box** stands on the floor between the blisters. Both gunners there can use the same three turrets, so each has a switch that says which blister comes first. Throw it with T from the seat, or walk up, look at the switch and press E. If an AI gunner sits opposite, they leave first call to you. The blisters' belly turrets only shoot level and downward, so leave what is above you to the top gunner.
 
@@ -156,7 +182,20 @@ Turrets stop before they point at your own plane. **The B-17's side guns do not:
 
 ![Rounds hitting a hangar at the home airfield](docs/images/impacts.jpg)
 
-In free flight, the first fighters arrive after 20 seconds. Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time. The start screen can make that fewer or more. The host can press F2 to stop or restart them.
+Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time on normal. The host can press F2 to stop or restart them.
+
+## Difficulty
+
+The host picks it on the start screen. C shows which one it is.
+
+| Level | First fighters | Then every | Number | They stay | Damage and fires |
+|---|---|---|---|---|---|
+| Easy | after 20 s | 14 s | Fewer | Shortest | Least |
+| Normal | 9 s | 11 s | About ten | Longer | A fire every few minutes of fighting |
+| Hard | 6 s | 8 s | A quarter more | Much longer | More, up to three fires at once |
+| Brutal | 4 s | 4 s | Half more | Longest | Most. Engines rarely last |
+
+The times count from when fighters can come, or from when the last wave is gone. On a mission they also start closer to home on the harder levels. Normal is a good deal tougher than it was up to v0.5.
 
 ## Damage and fuel
 
@@ -173,7 +212,7 @@ Damage adds up over the whole mission, and nothing on the wings or tail gets rep
 | Tail | The nose gets heavy and answers slower |
 | Fuel tank, in each wing | Leaks. Small holes seal themselves, big ones do not |
 
-- **The pilot's bottom line** shows engines, wings, tail and fuel. So does the engineer's, or the top gunner's in the B-17.
+- **The outline at the bottom left** shows engines, wings, tail and fuel to everyone.
 - **The engineer** (in the B-17 the top gunner, while not shooting) mends damaged engines and slows the leaks. An engine that has stopped stays stopped.
 - **An engine on fire** loses health until it stops, and then the wing behind it burns. Nobody can mend it meanwhile. X at the flight engineer's seat (the top gunner's in the B-17) puts it out. There are only three engine extinguishers for the whole flight. Without one, the fire goes out by itself after up to two minutes.
 - **Fuel:** a whole mission uses a little more than half. When one tank is dry, all engines drink from the other. When both are dry, they stop.
@@ -268,7 +307,7 @@ Bullets and flak splinters can also start a fire in the cabin. Somebody has to l
 
 ![The B-17's turrets and nose](docs/images/b17_turrets.jpg)
 
-![The B-17's nose, from the hatch](docs/images/b17_nose.jpg)
+![The B-17's nose](docs/images/b17_nose.jpg)
 
 ![B-17 cockpit](docs/images/b17_cockpit.jpg)
 
@@ -277,14 +316,17 @@ The host picks the plane on the start screen, and everyone who joins gets the sa
 | Seat | Where | Job |
 |---|---|---|
 | Pilot | Cockpit | Flies |
-| Bombardier | In the nose, through the hatch in the cockpit floor (E) | Chin turret, bomb doors, bombsight |
+| Bombardier | In the nose. Look down into the opening between the pilots' seats, press E, and walk forward along the plank and through the doorway | Chin turret, bomb doors, bombsight |
 | Navigator | In the nose | Chart |
 | Top gunner | Right behind the pilots | Top turret. Damaged engines mend while they hold their fire |
+| Radio operator | In the radio room behind the bomb bay | The [radio](#the-radio-operator) |
 | Ball turret gunner | In the floor behind the radio room | Ball turret |
 | Left and right waist gunner | At the side windows | The gun at the window |
 | Tail gunner | Crawl there from the back of the waist (E) | Tail guns |
 
-The two small guns in the nose windows are only there to be seen.
+The two small guns in the nose windows are only there to be seen. The nose is a little too low to stand upright, so you walk bent there.
+
+![The way to the nose, between the pilots' seats](docs/images/b17_passage.jpg)
 
 ## Where things stand
 

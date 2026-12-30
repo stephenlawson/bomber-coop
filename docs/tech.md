@@ -97,6 +97,17 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - They walk along `walkway` in the hull files. It has no obstacles in it, so they need no path finding.
 - `--ai` adds an AI crew to any test (`--ai=0` to `2` for skill). `--solo --ai --mission --ai-watch` flies a whole mission and reports hits, wounds and empty seats. `--ai-watch=rules --fighters=0` checks seats, first aid and cover one by one. `--ai --keys=crew` takes seats from them with real keys.
 
+## The radio
+
+- `scripts/radio.gd` is the work, `scripts/radio_set.gd` draws the set and `scripts/radio_sound.gd` makes what is heard. The host decides what is on the air and what comes of it. Tuning, copying and Morse happen on the operator's PC, so lag never costs a dash.
+- `scripts/combat.gd` gives each wave its orders as soon as the last one is dealt with, well before it comes, which gives the operator something to hear. Our own P-51s (`scripts/escort.gd`, `scripts/mustang.gd`) fly with the same code as the enemy.
+- `--keys=radio --mission --start=0,-12000,1219,0 --fighters=5` works the set with a real mouse and keys, `--bot=radio` does it over the network.
+
+## Difficulty and the outline of the plane
+
+- `scripts/difficulty.gd` holds one table with all numbers of the four levels. `--level=0` to `3` picks one in tests.
+- `scripts/plane_card.gd` draws the outline. Its four pictures come from the 3D models: `godot --path . -- --solo --shots=<folder> --triangles=<file>` writes the triangles and `tools/draw_plane_card.py` draws them.
+
 ## The mission
 
 - `scripts/mission.gd` holds the steps: take off, fly out, bomb run, fly home, land, report. The host decides them and tells everyone. Late joiners get the whole state in one message.
@@ -151,7 +162,7 @@ Releases suit players better than "clone and run", because they skip installing 
 - Godot can launch several copies of the game at once on one PC.
 - Test bots for each seat are in `scripts/bot.gd`.
 - Fake lag is built in: `--lag=100 --jitter=40 --loss=5`.
-- `python tests/net_test.py` flies fifteen sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires with a fourth player who joins late, and five are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
+- `python tests/net_test.py` flies twenty-one sessions of three players and checks that everyone sees the same. Two are fights, one tests first aid, two test fires and two the radio, with a fourth player who joins late, and five are parts of the mission. On a busy PC, run a few at a time (`net_test.py mission 1`), or they fail from the load. One has smoothing switched off on purpose and must fail, which proves the test can see jitter. `net_test.py fight 5` repeats just the fight.
 - `godot --headless --path . -- --solo --keys` presses real keys to walk, sit, fly and shoot. It also measures that no gun touches its window, points at the plane or goes through a dome. `--keys=tail` does the same for the tail: crawl there, sit, look everywhere, crawl back.
 - `godot --headless --fixed-fps 60 --path . -- --solo --bot=top --battle=400` plays a long fight in a few seconds and reports how it went.
 - `godot --headless --fixed-fps 60 --path . -- --solo --mission --bot=mission --watch` flies the whole mission in about 10 seconds. `--watch=rules` checks bad landings, dead engines and starting over. `--keys=mission` does it with real keys.
@@ -161,10 +172,11 @@ Releases suit players better than "clone and run", because they skip installing 
 - `--keys=turrets --ai` checks the B-29's turret sharing, and `--plane=b17 --keys=own` that the side guns can hit their own plane. `--bot=top --pick=2` holds one turret, and `--flak-near="x,y,z"` puts bursts in the `--shots` pictures.
 - `--solo --bot=stand --stand=x,y,z,turn,tilt --snap=file.jpg --at=3` shows what a player standing there sees, names included. `--bot=tail --face=turn,tilt` holds a gunner's view still.
 - `godot --path . -- --solo --fighters=0 --keys=inside [--plane=b17]` measures that no part of the cabin sticks out through the skin. Anything that would is pushed back in when the plane is built (`_tuck_in` in `scripts/hull.gd`).
+- `godot --path . -- --solo --fighters=0 --plane=b17 --keys=nose_sight` swings the B-17 bombardier's gunsight and its arm in 91 directions and measures that they touch nothing, above all not the bombsight.
 - `godot --path . --resolution 1920x1080 -- --solo --fighters=0 --speed [--plane=b17] [--holes=48]` measures the frame rate from three or four spots, with that many bullet holes.
 - `godot --path . -- --solo --motion=<folder> --seat=left --from=eye` takes pictures while the guns swing. `--from` can also be `top`, `left`, `right`, `rear`, `tail` or `front`.
 
-Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves). Tests run without sound. Add `--mute` to silence a normal game.
+Fights can be changed with `--fighters=6` (0 for none), `--first=20` (seconds until the first wave) and `--pause=25` (seconds between waves), which override the level. Tests run without sound. Add `--mute` to silence a normal game.
 
 ## Wounds
 

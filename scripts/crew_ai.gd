@@ -207,6 +207,8 @@ func _worth(station: String) -> float:
 			return 0.50 + 1.5 * (1.0 - _worst_engine())
 		"navigator":
 			return 0.12
+		"radio":
+			return 0.40
 		"top":
 			return 1.0
 		"tail":
@@ -286,7 +288,7 @@ func _drop_job(mind: Mind) -> void:
 
 
 func _needs_help(id: int) -> bool:
-	return game.crew.has(id) and game.wounds.people.has(id) and not game.wounds.dead(id) and game.hull.stoop(game.crew[id].shown_position()) == 0.0 and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
+	return game.crew.has(id) and game.wounds.people.has(id) and not game.wounds.dead(id) and (game.hull.title == "b17" or game.hull.level(game.crew[id].shown_position()) == 0) and (game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)
 
 
 func _able(mind: Mind) -> bool:
@@ -479,6 +481,8 @@ func _walk(mind: Mind, delta: float, close := 0.02) -> bool:
 	var last := mind.route.size() == 1
 	member.crawling = game.hull.is_crawl(member.position)
 	var speed: float = (CrewMember.CRAWL_SPEED if member.crawling else CrewMember.HURRY_SPEED * 0.85) * member.pace
+	if game.hull.stoop(member.position) > 0.0:
+		speed = CrewMember.STOOP_SPEED * member.pace
 	if way.length() <= maxf(speed * delta, close if last else 0.02):
 		if not last or close <= 0.02:
 			member.glide(next.at)

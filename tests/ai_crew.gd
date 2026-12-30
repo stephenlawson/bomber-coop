@@ -85,6 +85,7 @@ func _finish() -> void:
 	print("AI %s %4.0f s  fighters %d, shot down %d  rounds %d, hit %.1f%%  plane hit %d, %s" % [game.hull.title, _time, c.spawned, shot, rounds, 100.0 * hits / maxi(rounds, 1), c.hits_taken, c.damage_report()])
 	print("   guns: ", ", ".join(guns))
 	print("   wounds %d, passed out %d (%.0f s in all), killed %d, treated %d   seats empty: %s" % [game.wounds.hits, game.wounds.faints, _down, game.wounds.lost(), game.wounds.treated, _tidy(_empty)])
+	print("   radio %s" % game.radio.report())
 	print("   fires %s   engine fires %s, %d bottles left" % [game.fires.report(), game.engine_fires.report(), game.engine_fires.bottles])
 	if m.on:
 		print("   bombs left %d, destroyed %d (harm %.1f) of %d, passes missed %d, landing %s" % [m.bombs, m.destroyed(), Array(m.harm).reduce(func(a: float, b: float) -> float: return a + b, 0.0), m.harm.size(), game.ai._runs, m.result.lines[5][1] if m.result else "none"])

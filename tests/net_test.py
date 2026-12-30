@@ -14,6 +14,7 @@ GODOT = os.environ.get("GODOT") or shutil.which("godot") or sys.exit("Set GODOT 
 SECONDS = 30
 MISSION_SECONDS = 56
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
+FOUR = ("fires", "pistol", "bay", "radio")      # scenarios with a fourth player
 LATE = 18          # seconds until the fourth player joins, where there is one
 AT_ONCE = 4        # scenarios
 WARP = 20  # covers ground 20 times faster, handles the same
@@ -27,7 +28,7 @@ SCENARIOS = {
     "B-17, joiners set to B-29": ["--plane=b17", "--bloodied"],
     # Three gunners against a full wave.
     "a fight, bad connection": BAD + ["--scarred=40", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
-    # The same with an AI crew in the other five seats.
+    # The same with an AI crew in the other six seats.
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # One friend goes round treating the others, who are hit far more than usual.
     "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds", "--bloodied"],
@@ -41,12 +42,16 @@ SCENARIOS = {
     "pistol in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0"],
     # One friend opens the round doors and falls out of the bomb bay. A fourth joins after that.
     "bay doors, bad connection": BAD + ["--mission", "--homeward", "--fighters=0", "--start=0,-22000,2500,0", "--opens-belly=9"],
+    # One friend works the radio: warns of the wave and calls our fighters. A fourth joins
+    # while they are here.
+    "radio, bad connection": BAD + ["--mission", "--start=0,-12000,1219,0", "--fighters=3", "--first=14", "--pause=90"],
+    "radio in a B-17, bad connection": BAD + ["--plane=b17", "--mission", "--start=0,-12000,1219,0", "--fighters=3", "--first=14", "--pause=90"],
     # The mission: one friend flies and one drops the bombs.
     "mission, bomb run": BAD + ["--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     # Only the host asks for these, so the friends have to be told.
     "mission, bomb run with 2,000 lb bombs": BAD + ["--mission", "--bombs=2000", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, bomb run in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
-    # A friend flies, and the AI crew's bombardier steers and drops from the host's PC.
+    # A friend flies and one jams the radar, and the AI crew's bombardier steers and drops from the host's PC.
     "mission, bomb run with an AI crew": BAD + ["--ai=1", "--mission", "--fighters=0", "--start=12563,-26820,1219,25"],
     "mission, takeoff in a B-17": BAD + ["--plane=b17", "--mission", "--fighters=0"],
     "mission, takeoff": BAD + ["--mission", "--fighters=0"],
@@ -204,7 +209,7 @@ def fire_problems(rows):
 
 def mission_problems(title, rows):
     """Whether everyone flew the same mission."""
-    aboard = 8 if "AI crew" in title else 3
+    aboard = 9 if "AI crew" in title else 3
     out = []
     host = rows[0][1]["mission"]
     for name, r in rows:
@@ -263,6 +268,22 @@ def problems(name, r, plane):
     return out
 
 
+def radio_problems(rows):
+    """Whether everyone sees what the friend at the radio did."""
+    out = []
+    host = rows[0][1]["radio"]
+    for name, r in rows:
+        f = r["radio"]
+        for key in ("calls", "escort", "code", "wave", "told", "ours"):
+            if f[key] != host[key]:
+                out.append(f"{name}: {key} {f[key]}, the host {host[key]}")
+        if not f["heard"] and name != "late":
+            out.append(f"{name}: never got the warning")
+    if len(rows) != 4 or host["warnings"] < 1 or host["calls"] != 1 or host["escort"] != 2 or host["ours"] < 1:
+        out.append(f"not what should have happened: {host}")
+    return out
+
+
 def fly(scenarios):
     """Flies a few scenarios at once and says whether any of them failed."""
     base = Path(tempfile.mkdtemp(prefix="bomber-net-"))
@@ -278,9 +299,13 @@ def fly(scenarios):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
         extra = [x for x in extra if not x.startswith(("--plane", "--bombs"))]
+        if "radio" in title:
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=radio"]))
+            continue
         if "mission" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
-            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=left" if "AI crew" in title else "--bot=bomber" if "bomb" in title else "--bot=walker"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=radio" if "AI crew" in title else "--bot=bomber" if "bomb" in title else "--bot=walker"]))
             continue
         if "fires" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot"]))
@@ -305,10 +330,10 @@ def fly(scenarios):
             continue
         procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=walker"]))
-    if any("fires" in title or "pistol" in title or "bay" in title for title in scenarios):
+    if any(any(x in title for x in FOUR) for title in scenarios):
         time.sleep(LATE)
         for i, (title, extra) in enumerate(scenarios.items()):
-            if "fires" in title or "pistol" in title or "bay" in title:
+            if any(x in title for x in FOUR):
                 running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
@@ -319,7 +344,7 @@ def fly(scenarios):
                 p.kill()
         found, rows = [], []
         plane = "b17" if "--plane=b17" in scenarios[title] else "b29"
-        for name in ["host", "pilot", "walker"] + ["late"] * ("fires" in title or "pistol" in title or "bay" in title):
+        for name in ["host", "pilot", "walker"] + ["late"] * (any(x in title for x in FOUR)):
             path = folder / (name + ".json")
             log = (folder / (name + ".log")).read_text(errors="replace")
             for line in log.splitlines():
@@ -333,10 +358,10 @@ def fly(scenarios):
             rows.append((name, r))
             if r["let_through"] < 1:
                 found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
-            if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol", "bay")):
+            if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol", "bay", "radio")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
-            found += fight_problems(rows, 8 if "AI crew" in title else 3, extra)
+            found += fight_problems(rows, 9 if "AI crew" in title else 3, extra)
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
             found += blood_problems(rows, 63)      # 62 from before they joined
@@ -346,6 +371,11 @@ def fly(scenarios):
             found += bay_problems(rows) if rows else []
         if "joiners" in title and len(rows) == 3:
             found += blood_problems(rows, 62)
+        if "radio" in title:
+            found += radio_problems(rows) if rows else []
+        if "mission" in title and "AI crew" in title and rows:
+            if rows[0][1]["radio"]["jam_seconds"] < 3 or not all(r["radio"]["jammed"] for _, r in rows):
+                found.append(f"the radar was not jammed for all: {[r['radio'] for _, r in rows]}")
         if "fires" in title:
             found += fire_problems(rows) if rows else []
         if "mission" in title and len(rows) == 3:
@@ -370,6 +400,8 @@ def fly(scenarios):
                 print(f"           doors {r['bay']['open']}  saw a fall of {r['bay']['fell']:.0f} m, {r['bay']['hop']:.1f} m a frame at most  dead {r['wounds']['dead']}")
             if "--bloodied" in scenarios[title]:
                 print(f"           blood in {len(r['blood'])} places")
+            if "radio" in title:
+                print(f"           radio {r['radio']}")
             if "fires" in title:
                 f = r["fires"]
                 print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}  engines burning {f['engines']}  engine extinguishers {f['bottles']}")

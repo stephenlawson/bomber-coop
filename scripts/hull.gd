@@ -237,6 +237,12 @@ func stoop(_at: Vector3) -> float:
 	return 0.0
 
 
+## Two people on different levels cannot reach each other or the same things: one is
+## in the bomb bay, or in the B-17 below the pilots' deck or in the nose.
+func level(at: Vector3) -> int:
+	return 1 if stoop(at) > 0.0 else 0
+
+
 ## Where someone who stands beside a raised catwalk gets back onto it, or INF.
 func step_up(_at: Vector3, _wish: Vector3) -> Vector3:
 	return Vector3.INF

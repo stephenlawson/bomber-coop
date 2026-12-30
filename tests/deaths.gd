@@ -137,6 +137,6 @@ func _run() -> void:
 	_check(w.dead(SAM) and game.mission.step == Mission.OUTBOUND, "on a mission the dead stay dead, and it goes on")
 	w.wound(1, 200.0)
 	await _wait(0.2)
-	_check(game.mission.step == Mission.OVER and game.mission.result.lines[7][1] == "2 killed" and not game.mission.result.won, "until nobody is left: %s" % game.mission.result.get("verdict", ""))
+	_check(game.mission.step == Mission.OVER and game.mission.result.lines.any(func(line: Array) -> bool: return line[1] == "2 killed") and not game.mission.result.won, "until nobody is left: %s" % game.mission.result.get("verdict", ""))
 	print("KEYS ", "FAIL" if _bad else "PASS")
 	get_tree().quit(1 if _bad else 0)

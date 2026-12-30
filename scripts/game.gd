@@ -22,6 +22,8 @@ var fires := Fires.new()
 var engine_fires := EngineFires.new()
 var bay_doors := BayDoors.new()
 var switches := TurretSwitches.new()
+var radio := Radio.new()
+var shows_plane := true        # the outline of the plane in the corner. P
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var spectator := Spectator.new()
@@ -55,6 +57,9 @@ var _aboard := false
 
 func _ready() -> void:
 	GunSound.prepare()
+	if DisplayServer.get_name() != "headless":
+		RadioSound.prepare()
+		Mustang.prepare()
 	_load_settings()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
@@ -88,6 +93,9 @@ func _ready() -> void:
 	switches.name = "TurretSwitches"
 	switches.game = self
 	add_child(switches)
+	radio.name = "Radio"
+	radio.game = self
+	add_child(radio)
 	sidearm.name = "Sidearm"
 	sidearm.game = self
 	add_child(sidearm)
@@ -96,6 +104,7 @@ func _ready() -> void:
 	spectator.game = self
 	add_child(spectator)
 	add_child(_papers)
+	Difficulty.pick(int(Args.number("level", 1.0)))
 	combat.name = "Combat"
 	combat.game = self
 	combat.coming = Args.number("fighters", 1.0) > 0.0
@@ -152,7 +161,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -220,7 +229,8 @@ func _read_menu() -> void:
 	_wants_mission = _menu.wants_mission()
 	ai.on = _menu.ai_skill() >= 0
 	ai.skill = maxi(_menu.ai_skill(), 0)
-	combat.numbers = _menu.fighters()
+	Difficulty.pick(_menu.difficulty())
+	combat.reset()
 	mission.use_load(_menu.bombs())
 
 
@@ -258,7 +268,9 @@ func _board() -> void:
 		_chart.visible = false
 		_report = Report.new()
 		_report.visible = false
-		for sheet: Control in [_chart, _report]:
+		radio.view = RadioSet.new()
+		radio.view.visible = false
+		for sheet: Control in [radio.view, _chart, _report]:
 			sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 			_papers.add_child(sheet)
 		if mission.on and (not _under_test() or Args.has("briefing")):
@@ -297,6 +309,7 @@ func _on_ended(reason: String) -> void:
 	for sheet in _papers.get_children():
 		sheet.queue_free()
 	_chart = null
+	radio.view = null
 	_report = null
 	_report_open = false
 	_list_open = false
@@ -329,13 +342,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack(), radio.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array, first: Dictionary) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array, first: Dictionary, air: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -348,6 +361,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		engine_fires.apply(engines_ablaze)
 		bay_doors.apply(ways)
 		switches.apply(first)
+		radio.apply(air)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -596,6 +610,7 @@ func _process(delta: float) -> void:
 	fires.update(delta)
 	engine_fires.update(delta)
 	bay_doors.update(delta)
+	radio.update(delta)
 	spectator.update(delta)
 	sidearm.update(delta)
 	flight.engines = combat.running()
@@ -615,6 +630,8 @@ func _process(delta: float) -> void:
 		sight.look_through(_camera, delta)
 		_update_hud(mine)
 	elif mine:
+		if radio.open():
+			_look_at_set(mine, delta)
 		_camera.transform = mine.eye_transform()
 		bay_doors.bend(_camera)
 		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
@@ -628,6 +645,12 @@ func _process(delta: float) -> void:
 		var at := Vector3(sin(angle) * far, far * 0.15, cos(angle) * far)
 		_camera.transform = Transform3D(Basis.IDENTITY, at).looking_at(Vector3(2.0, 0.5, 1.0))
 	combat.draw_from(_camera.position)
+
+
+## While the radio operator works, the eyes stay on the set.
+func _look_at_set(mine: CrewMember, delta: float) -> void:
+	mine.look_yaw = lerp_angle(mine.look_yaw, hull.stations[mine.station].get("face", 0.0), 1.0 - exp(-delta * 8.0))
+	mine.look_pitch = lerpf(mine.look_pitch, -0.20, 1.0 - exp(-delta * 8.0))
 
 
 ## Engine vibration, too small to see but easy to feel, and everything that hits us.
@@ -696,6 +719,8 @@ func _read_controls(mine: CrewMember) -> void:
 		mine.wish = Vector2.ZERO
 	elif sight.open:
 		sight.steer = right
+	elif radio.open():
+		radio.turn(right * 0.10 * get_physics_process_delta_time())
 	elif not mine.seated:
 		mine.wish = Vector2(right, ahead)
 		mine.hurrying = active and _key(KEY_SHIFT) > 0.0
@@ -709,15 +734,12 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	if mine.seated or mine.falling:
 		return out
 	var at := mine.shown_position()
+	var level := hull.level(at)
 	out.append_array(bay_doors.choices(mine))
-	if hull.stoop(at) > 0.0:
-		for choice in out:
-			choice.off = _off_center(mine, choice.spot)
-		return out
 	for station: String in hull.stations:
 		var place: Dictionary = hull.stations[station]
 		var seat: Vector3 = place.seat
-		if mine.crawling != hull.is_crawl(seat):
+		if mine.crawling != hull.is_crawl(seat) or level != hull.level(seat):
 			continue      # on the other side of a wall
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
 		var name_: String = (place.label as String).capitalize()
@@ -726,13 +748,16 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 		var label: String = "Take the controls" if station == "pilot" else "Sit as %s" % place.label if not place.get("stand", false) else "Take the %s's place" % place.label
 		if seats.has(station) and CrewAI.is_ai(seats[station]):
 			label = "Take over as %s from %s" % [place.label, roster.get(seats[station], "the AI")]
-		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < SEAT_REACH, "label": label})
+		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < place.get("reach", SEAT_REACH), "label": label})
 	if not mine.crawling:
 		for passage in hull.passages:
+			if level != hull.level(passage.near):
+				continue
 			var away := Vector2(at.x - passage.near.x, at.z - passage.near.z).length()
 			out.append({"passage": passage, "spot": passage.get("spot", passage.near), "name": passage.get("name", passage.label), "away": away, "near": away < PASSAGE_REACH, "label": passage.label})
 	out.append_array(fires.choices(mine))
-	out.append_array(switches.choices(mine))
+	if level == 0:
+		out.append_array(switches.choices(mine))
 	for choice in out:
 		choice.off = _off_center(mine, choice.spot)
 		# An extinguisher or a bomb bay door next to another door or a seat only counts when you look at it.
@@ -748,7 +773,7 @@ func _who(id: int) -> String:
 
 ## Who is where, with the key that swaps you in.
 func _crew_table() -> String:
-	var out := "CREW\n"
+	var out: String = "CREW" + ("" if not mission.on else "     difficulty: " + Difficulty.now().name) + "\n"
 	var number := 0
 	for station: String in hull.stations:
 		number += 1
@@ -793,8 +818,10 @@ func _off_center(mine: CrewMember, spot: Vector3) -> float:
 func near_passage(mine: CrewMember) -> Dictionary:
 	var best := {}
 	var least := PASSAGE_REACH
-	if not mine.crawling and not mine.seated and hull.stoop(mine.shown_position()) == 0.0:
+	if not mine.crawling and not mine.seated:
 		for passage in hull.passages:
+			if hull.level(mine.shown_position()) != hull.level(passage.near):
+				continue
 			var away := Vector2(mine.shown_position().x - passage.near.x, mine.shown_position().z - passage.near.z).length()
 			if away < least:
 				least = away
@@ -839,8 +866,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	elif wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C]):
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
+	if radio.key_down and (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT or event is InputEventKey and event.physical_keycode == KEY_SPACE) and not event.pressed:
+		radio.press(false)
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sight.open:
 		sight.move(event.screen_relative)
+	elif event is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Args.has("keys")) and radio.open():
+		radio.turn(event.screen_relative.x / RadioSet.SPREAD)
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var slow := 0.0022 * _camera.fov / 74.0
 		mine.look_yaw -= event.screen_relative.x * slow
@@ -854,6 +885,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		sidearm.pull(mine)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and sight.open:
 		_drop()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and radio.open():
+		radio.press(true)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if _list_open and event.physical_keycode >= KEY_0 and event.physical_keycode <= KEY_9:
 			var at: int = posmod(event.physical_keycode - KEY_1, 10)
@@ -862,9 +895,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match event.physical_keycode:
 			KEY_Q:
-				_next_turret(mine)
+				if radio.open():
+					radio.switch_set()
+				else:
+					_next_turret(mine)
+			KEY_SPACE:
+				if radio.open():
+					radio.press(true)
 			KEY_T:
-				switches.throw(switches.mine_to_throw(mine))
+				if radio.mine():
+					radio.pass_on()
+				else:
+					switches.throw(switches.mine_to_throw(mine))
 			KEY_C:
 				_list_open = not _list_open
 			KEY_E:
@@ -892,6 +934,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				if mine.station == "bombardier":
 					sight.set_open(not sight.open)
+				elif mine.station == "radio":
+					radio.set_listening(not radio.listening)
 				elif mine.station == "navigator":
 					_chart.visible = not _chart.visible
 			KEY_B:
@@ -915,6 +959,8 @@ func _unhandled_input(event: InputEvent) -> void:
 						_hud.notice(HOW_TO_MOVE)
 				elif mission.on and mission.step == Mission.OVER and Net.is_host():
 					mission.again.rpc(flight.epoch + 1)
+			KEY_P:
+				shows_plane = not shows_plane
 			KEY_M:
 				marks_fighters = not marks_fighters
 				_hud.notice("Fighters are marked" if marks_fighters else "Fighters are not marked. Keep your eyes open")
@@ -1047,7 +1093,15 @@ func _update_hud(mine: CrewMember) -> void:
 		if _chart.visible:
 			_chart.show_state(s, mission.step >= Mission.HOMEWARD)
 	var chart_open := _chart != null and _chart.visible
-	_hud.corner("F fold the chart away\nE leave seat" if chart_open and not _report_open else "")
+	var covered: bool = _report_open or chart_open or sight.open or radio.open() or not shows_plane
+	_hud.plane(self, null if covered else mine, get_process_delta_time())
+	var at_set: bool = radio.open()
+	var keys_ := ""
+	if chart_open:
+		keys_ = "F fold the chart away\nE leave seat"
+	elif at_set:
+		keys_ = "Mouse or A/D tune\nClick or Space Morse key\nQ receiver or jammer\nT tell the crew\nF headset off, look around\nE leave seat"
+	_hud.corner(keys_ if not _report_open else "")
 	_hud.crew(engine_fires.alarm(mine) + fires.alarm(mine) + wounds.crew_list())
 	_hud.table(_crew_table() if _list_open and not _report_open else "")
 	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
@@ -1084,7 +1138,10 @@ func _update_hud(mine: CrewMember) -> void:
 		else:
 			_hud.prompt((fires.prompt(mine) + ("\nE   " + what.label if not what.is_empty() else "")).strip_edges())
 	_hud.marks(_marks(mine))
-	_hud.foes(_foe_marks(mine))
+	_hud.foes(_foe_marks(mine) if not at_set else [])
+	if at_set:
+		_hud.status("")
+		return
 	if mine.station == "pilot":
 		var wheels := ""
 		var keys := "W/S pitch   A/D bank   Shift/Ctrl throttle   E leave seat"
@@ -1093,7 +1150,7 @@ func _update_hud(mine: CrewMember) -> void:
 			keys = "W/S pitch   A/D %s   Shift/Ctrl throttle   G wheels   Space brakes   E leave seat" % ("bank" if s.ground == FlightState.FLYING else "steer")
 		_hud.status("%d mph    %s ft    heading %03d    throttle %d%%" % [
 			roundi(s.speed * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
-			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + wheels + _engine_report() + "\n" + keys)
+			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0)] + wheels + ("" if shows_plane else _engine_report()) + "\n" + keys)
 	elif sight.open:
 		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %d bombs   F back to the guns" % Mission.stick)
 	elif mine.seated:
@@ -1113,14 +1170,16 @@ func _update_hud(mine: CrewMember) -> void:
 				help = help.replace("Right click", "Q pick a turret   " + (switches.help(mine)) + "Right click")
 		elif mine.station == "navigator":
 			help = "F fold the chart away or open it   E leave seat"
+		elif mine.station == "radio":
+			help = radio.help()
 		elif mends:
 			help = "Your work mends damaged engines and leaking tanks   E leave seat"
-		var report := _engine_report() if mends else ""
+		var report := _engine_report() if mends and not shows_plane else ""
 		if mends and engine_fires.started > 0 and engine_fires.burning.is_empty():
 			report += "    " + engine_fires._left().to_lower()
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
-		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), _guns(mine) + report, help])
+		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), ("" if shows_plane else _guns(mine)) + report, help])
 	else:
 		_hud.status(sidearm.status())
 	if mine.seated and sidearm.drawn:
@@ -1173,7 +1232,33 @@ func _foe_marks(mine: CrewMember) -> Array:
 			same[0][4] = same[0][4] or attacks
 		elif arrows.size() < 6:
 			arrows.append([middle + way * ring, 0.0, way, away, attacks, 1])
-	return out + arrows
+	return out + arrows + _friend_marks(size)
+
+
+## Our own fighters, and where the radio operator says the next wave comes from.
+## They carry their words with them: [..., text, color].
+func _friend_marks(size: Vector2) -> Array:
+	const OURS := Color(0.55, 0.85, 1.0)
+	var out := []
+	for f: Fighter in combat.escorts.values():
+		var seen := _camera.global_transform.affine_inverse() * f.global_position
+		if seen.z < -1.0 and seen.length() < 3000.0:
+			var spot := _camera.unproject_position(f.global_position)
+			if Rect2(Vector2.ZERO, size).grow(-24.0).has_point(spot):
+				out.append([spot, Combat.WINGS / -seen.z * size.y * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, seen.length(), false, 1, "escort", OURS])
+	var there := radio.expected()
+	if there != Vector3.ZERO and hull.stations[me().station].has("turrets"):
+		var color := Color(1.0, 0.72, 0.35)
+		var text := "%d expected" % radio.wave.many + ("  %d s" % ceili(radio.due) if radio.due > 0.0 else "")
+		var seen := _camera.basis.inverse() * there.normalized()
+		var spot := _camera.unproject_position(_camera.position + there.normalized() * 900.0) if seen.z < -0.05 else Vector2(-1, -1)
+		if Rect2(Vector2.ZERO, size).grow(-60.0).has_point(spot):
+			out.append([spot, 34.0, Vector2.ZERO, 0.0, false, 1, text, color])
+		else:
+			var way := Vector2(seen.x, -seen.y)
+			way = way.normalized() if way.length() > 0.01 else Vector2.DOWN
+			out.append([size * 0.5 + way * size * Vector2(0.30, 0.28), 0.0, way, 0.0, false, 1, text, color])
+	return out
 
 
 ## Several stations in the B-29 can work more than one turret. Goes from all of

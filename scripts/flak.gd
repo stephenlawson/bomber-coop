@@ -14,6 +14,7 @@ const LOWEST := 250.0           # the big guns cannot follow anything lower
 const MUZZLE := 720.0           # meters per second
 const WILD := 190.0             # how far off the first salvos are, in meters
 const SETTLED := 52.0           # and after a long steady run
+const JAMMED := 1.6             # with their radar jammed they lose us again
 const SPREAD := 24.0            # between the shells of one salvo
 const HARMFUL := 65.0           # splinters reach this far
 const SPLINTERS := 17.0
@@ -87,7 +88,7 @@ func _physics_process(delta: float) -> void:
 	if not in_reach(s) or game.mission.step == Mission.OVER:
 		aim = move_toward(aim, 0.0, delta / 15.0)
 		return
-	aim = clampf(aim + delta * (1.0 / 30.0 - swerve * 0.03), 0.0, 1.0)
+	aim = clampf(aim + delta * ((1.0 - JAMMED * game.radio.jamming()) / 30.0 - swerve * 0.03), 0.0, 1.0)
 	for i in _timers.size():
 		_timers[i] -= delta
 		if _timers[i] > 0.0:

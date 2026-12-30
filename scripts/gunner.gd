@@ -12,6 +12,8 @@ const BEHIND := Vector2(0.17, 0.045)       # and how far a crossing fighter drag
 const GUESS := Vector2(0.38, 0.09)         # how wrong the first guess of the range is
 const NOTICES := Vector2(1.7, 0.45)        # seconds
 
+const WARNED := 0.5                        # as quick again after a call from the radio operator
+
 var game: Node
 var member: CrewMember
 var skill := 0.6
@@ -169,7 +171,7 @@ func _choose(busy: Dictionary) -> void:
 			best = f.number
 	if best != target:
 		target = best
-		_react = lerpf(NOTICES.x, NOTICES.y, skill) * randf_range(0.7, 1.4)
+		_react = lerpf(NOTICES.x, NOTICES.y, skill) * randf_range(0.7, 1.4) * (WARNED if game.radio.alert > 0.0 else 1.0)
 		_settle = 1.0
 		_guess = randfn(0.0, lerpf(GUESS.x, GUESS.y, skill))
 		_was = Vector3.ZERO
@@ -188,6 +190,12 @@ func _look_about(delta: float) -> void:
 		var below := seat.has("turrets") and not _would_have(game, member, Vector2(way, -0.3)).is_empty()
 		_scan = Vector2(way + randf_range(-0.8, 0.8) * turns,
 			randf_range(0.7 * maxf(seat.get("down", -0.5), -0.6) if below or not above else 0.02, 0.6 * minf(seat.get("up", 0.6), 0.8) if above or not below else -0.02))
+		# Where the radio operator says they will come from.
+		var there: Vector3 = game.radio.expected()
+		var aside := angle_difference(way, atan2(-there.x, -there.z))
+		if there != Vector3.ZERO and absf(aside) < turns:
+			_scan_for = 1.2
+			_scan = Vector2(way + aside + randf_range(-0.15, 0.15), atan2(there.y, Vector2(there.x, there.z).length()) + randf_range(-0.08, 0.08))
 	member.look_yaw = rotate_toward(member.look_yaw, _scan.x, 0.55 * delta)
 	member.look_pitch = move_toward(member.look_pitch, _scan.y, 0.35 * delta)
 	member.limit_look()

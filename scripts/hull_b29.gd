@@ -95,6 +95,7 @@ func _init() -> void:
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
 			"face": -PI * 0.5, "turns": 1.20, "up": 0.95, "down": -1.10, "round": true, "tucked": true, "turrets": ["lower_back", "lower_front", "tail"],
 			"around": SIDE_HINGE, "behind": Vector3(0, SightingStation.RISE * SIDE_SIGHT, 0.31)},
+		"radio": {"label": "radio operator", "seat": Vector3(0.92, FLOOR, -10.05), "exit": Vector3(0.05, FLOOR + 0.03, -9.95), "face": PI, "turns": 1.9},
 	}
 	# Who gets each turret follows the diagram in the plane's maintenance manual. The
 	# bombardier comes first on both front ones, with the top gunner next on the upper
@@ -137,7 +138,7 @@ func _init() -> void:
 		doorways.append({"near": front if which == 0 else back, "inside": Vector3(0.0, WALK + 0.02, wall + 0.42 * into), "window": door,
 			"edge": door + Vector3(0.34 * into, 0.0, 0.0), "aside": door + Vector3(-0.52 * into, 0.10, -0.55 * into),
 			"eye": door + Vector3(0.0, 0.0, -0.150 * into), "face": PI if which == 0 else 0.0, "room": "Front cabin" if which == 0 else "Gunners' cabin"})
-	crew_seats = ["pilot", "top", "bombardier", "tail", "left", "right", "engineer", "navigator"]
+	crew_seats = ["pilot", "top", "bombardier", "tail", "left", "right", "engineer", "radio", "navigator"]
 	var up := Vector3(0, 0.02, 0)
 	walkway = [
 		{"at": Vector3(0.0, FLOOR + 0.03, -13.05)}, {"at": front}, {"at": Vector3(0.0, TUNNEL_FLOOR, FRONT_WALL + 0.30) + up, "climb": true},

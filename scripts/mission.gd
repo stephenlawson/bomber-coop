@@ -98,6 +98,7 @@ func begin(mission: bool) -> void:
 	game.engine_fires.clear()
 	game.bay_doors.clear()
 	game.sidearm.clear()
+	game.radio.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
 	_show()
@@ -136,10 +137,11 @@ func ask_load(what: int) -> void:
 
 
 func pack() -> Array:
-	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind]
+	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind, Difficulty.level]
 
 
 func apply(data: Array) -> void:
+	Difficulty.pick(data[10])
 	if data[0] != on or (step == OVER and data[1] != OVER):
 		begin(data[0])
 	var before := step
@@ -233,7 +235,7 @@ func _next_step(s: FlightState) -> int:
 
 ## Fighters stay away from the airfield.
 func fighters_may_come() -> bool:
-	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > 8000.0 \
+	return not on or step in [OUTBOUND, BOMB_RUN, HOMEWARD] and Land.home_distance(game.flight.shown) > Difficulty.now().from \
 		and not game.flak.in_reach(game.flight.shown)      # they keep clear of their own guns
 
 
@@ -302,7 +304,7 @@ func _result(s: FlightState) -> Dictionary:
 			["Bombs dropped", "%d of %d x %s" % [load_size - bombs, load_size, Bombs.title(kind)]], ["Fighters shot down", str(shot)],
 			["Flying time", "%d min %02d s" % [int(seconds) / 60, int(seconds) % 60]], ["Landing", landing],
 			["Damage", game.combat.damage_report()],
-			["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()], ["Engine fires", game.engine_fires.report()],
+			["Radio", game.radio.report()], ["Crew", game.wounds.report()], ["Fires aboard", game.fires.report()], ["Engine fires", game.engine_fires.report()],
 		],
 		"verdict": bombing + " " + ending,
 		"won": not lost and at_home and harmed >= 1.7,
@@ -528,6 +530,7 @@ func briefing() -> Array:
 		"Bombardier: Open the doors, line up, drop.",
 		"Navigator: Tell the pilot what to steer.",
 		"Engineer: Keep the engines running." if game.hull.stations.has("engineer") else "Top gunner: Mend the engines between attacks.",
+		"Radio operator: Listen in on their fighters, call ours, jam the radar.",
 		"Gunners: Expect fighters once we leave the island.",
 		"",
 		"Flak: Four batteries around the works. Weave on the way in, then hold steady to bomb.",

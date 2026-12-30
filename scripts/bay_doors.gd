@@ -42,7 +42,7 @@ func clear() -> void:
 	var mine: CrewMember = game.me()
 	if mine and mine.falling:
 		mine.back_aboard()
-	elif mine and game.hull.stoop(mine.position) > 0.0:
+	elif mine and game.hull.level(mine.position) == 1 and not game.hull.doorways.is_empty():
 		mine.climb_to(_closest(mine.position).near)
 
 
@@ -60,7 +60,7 @@ func loaded() -> bool:
 func choices(mine: CrewMember) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var at := mine.shown_position()
-	var within: bool = game.hull.stoop(at) > 0.0
+	var within: bool = game.hull.level(at) == 1
 	if mine.crawling or mine.falling:
 		return out
 	for i in game.hull.doorways.size():
@@ -92,7 +92,7 @@ func use(mine: CrewMember, what: Dictionary) -> void:
 			mine.look_yaw = way.face
 			mine.look_pitch = -0.12
 		"go":
-			var within: bool = game.hull.stoop(mine.shown_position()) > 0.0
+			var within: bool = game.hull.level(mine.shown_position()) == 1
 			mine.climb_to(way.near if within else way.inside)
 			mine.look_yaw = wrapf(way.face + (PI if within else 0.0), -PI, PI)
 			mine.look_pitch = 0.0 if within else -0.25

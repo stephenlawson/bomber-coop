@@ -27,7 +27,7 @@ Everyone needs the same version. Yours is at the top of this file.
 
 KEYS
   Mouse look, W A S D walk or fly, E take or leave a seat, Tab briefing,
-  C crew list, M fighter markers, Esc twice to quit.
+  C crew list, P outline of the plane, M fighter markers, Esc twice to quit.
   The bottom of the screen shows the keys for your seat.
 
   1 draws your pistol, left click fires, right click aims, R reloads.
@@ -39,6 +39,15 @@ KEYS
   which says who of the two comes first.
   B-29: E at the round door under the tunnel looks into the bomb bay. With the
   bombs gone it opens. Stay on the catwalk while the bay is open!
+  Radio operator (C, then 9): turn the dial with the mouse until you hear a
+  voice, stay until the message is copied, T tells the crew. Q switches to the
+  jammer for the flak radar. At the ESCORT mark, tap the letters in Morse with
+  the left button to call our own fighters, twice per mission.
+  B-17: the way to the nose is the opening between the pilots' seats. Look down
+  into it and press E, then walk forward.
+  Outline at the bottom left: your turrets, the crew (green fine, red cross
+  hurt, gray X dead), engines, wings, tail and fuel.
+  The host picks easy, normal, hard or brutal on the start screen.
   Before take-off, L loads other bombs (the host, or whoever sits as bombardier).
 
 NEEDS

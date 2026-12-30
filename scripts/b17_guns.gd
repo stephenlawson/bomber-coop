@@ -185,21 +185,23 @@ func _add_top() -> void:
 	pivot.barrels.append(_moving_model(pivot.guns, "b17_top_guns", low, 1.0, {}))
 	_hull._add_sight("top", 0.80, 0.44)
 	_build_on(pivot.guns, HullB17.TOP_GUNS, _add_top_fittings)
-	# Two foot plates that hang from the ring while someone stands in the turret.
-	var step := Node3D.new()
-	_hull.add_child(step)
-	_hull._step = step
-	step.visible = false
-	var kit := MeshKit.new()
-	for key in _looks:
-		kit.material(key, _outer.look(key))
-	var feet: float = _hull.stations.top.seat.y
-	for side: float in [-1.0, 1.0]:
-		var plate := Vector3(0.15 * side, feet - 0.015, TOP.z)
-		kit.box("alloy", plate, Vector3(0.15, 0.02, 0.32))
-		for z: float in [-0.14, 0.14]:
-			kit.tube("steel", plate + Vector3(0.08 * side, 0, z), Vector3(0.44 * side, TOP.y - 0.02, TOP.z + z * 1.6), 0.012)
-	kit.finish(step)
+	# The round plate they stand on turns with the turret. It hangs just above the
+	# floor until someone climbs in.
+	for up: bool in [false, true]:
+		var step := Node3D.new()
+		pivot.base.add_child(step)
+		_hull._steps.append(step)
+		step.visible = not up
+		var kit := MeshKit.new()
+		for key in _looks:
+			kit.material(key, _outer.look(key))
+		var paints := B17Shapes.new(_hull)
+		paints._use_paints()
+		for key: String in ["steel", "drab", "bright"]:
+			kit.material(key, paints._kit.look(key))
+		var feet: float = _hull.stations.top.seat.y - 0.01 if up else HullB17.DECK + 0.115
+		B17Passage.plate(kit, feet - HullB17.TOP_GUNS.y, TOP - HullB17.TOP_GUNS)
+		kit.finish(step)
 	# The inside of the ring, seen from the cockpit.
 	var edge := PackedVector3Array()
 	for i in 72:
@@ -411,7 +413,7 @@ func _rivets(key: String, line: PackedVector3Array, apart: float, out: Vector3, 
 func _add_chin() -> void:
 	_build_on(_hull._pivot("chin").base, HullB17.CHIN_GUNS, _add_chin_shell)
 	_add_barrels("chin", _chin_front(CHIN_GUNS, HullB17.CHIN_GUNS.y, 0.0).distance_to(HullB17.CHIN_GUNS + Vector3(CHIN_GUNS, 0, 0)) - 0.03)
-	_hull._add_sight("bombardier", 1.0, 0.50)
+	_hull._add_sight("bombardier", HullB17.NOSE_SIGHT, HullB17.NOSE_REACH)
 	_add_nose_sight()
 	# A rubber boot where each barrel comes out.
 	var reach := _chin_front(CHIN_GUNS, HullB17.CHIN_GUNS.y, 0.0).distance_to(HullB17.CHIN_GUNS + Vector3(CHIN_GUNS, 0, 0))
@@ -446,7 +448,7 @@ func _add_nose_sight() -> void:
 		kit.material(key, _outer.look(key))
 	kit.material("black", Materials.painted(Color(0.035, 0.035, 0.036), 0.10, 0.20, 0.55))
 	var glass: MeshInstance3D = _hull._sights.bombardier.glass
-	var half: Vector2 = (glass.mesh as QuadMesh).size * 0.5
+	var half: Vector2 = (glass.mesh as QuadMesh).size * 0.5 / HullB17.NOSE_SIGHT
 	var low := -half.y
 	for x: float in [-1.0, 1.0]:
 		# Side plates that hold the glass, wide at the foot.
@@ -467,8 +469,11 @@ func _add_nose_sight() -> void:
 		for y: float in [-0.010, -0.038]:
 			kit.tube("steel", Vector3(x * half.x * 0.88, low + y, 0.050), Vector3(x * half.x * 0.88, low + y, 0.053), 0.0038, -1.0, 6)
 	kit.ball("steel", Vector3(0, low - 0.108, 0.014), Vector3.ONE * 0.036)
-	kit.finish(_hull._sights.bombardier.node)
-	_hull._sights.bombardier.foot = Vector3(0, low - 0.108, 0.014)
+	var body := Node3D.new()
+	body.scale = Vector3.ONE * HullB17.NOSE_SIGHT
+	_hull._sights.bombardier.node.add_child(body)
+	kit.finish(body)
+	_hull._sights.bombardier.foot = Vector3(0, low - 0.108, 0.014) * HullB17.NOSE_SIGHT
 	# The arm: two tubes with a joint, from a socket on the floor.
 	var socket := HullB17.SIGHT_SOCKET
 	_inner.tube("olive", socket - Vector3(0, 0.06, 0), socket - Vector3(0, 0.045, 0), 0.055, 0.050, 28)
@@ -480,10 +485,10 @@ func _add_nose_sight() -> void:
 	for long: float in HullB17.SIGHT_ARM:
 		var arm := Node3D.new()
 		_hull.add_child(arm)
-		kit.tube("olive", Vector3(0, 0.012, 0), Vector3(0, long - 0.012, 0), 0.0125, 0.0115, 18)
-		kit.tube("steel", Vector3(0, long * 0.5 - 0.02, 0), Vector3(0, long * 0.5 + 0.02, 0), 0.0155, -1.0, 18)
-		kit.tube("steel", Vector3(-0.017, long, 0), Vector3(0.017, long, 0), 0.019, -1.0, 20)
-		kit.tube("rubber", Vector3(0.017, long, 0), Vector3(0.026, long, 0), 0.013, 0.012, 12)
+		kit.tube("olive", Vector3(0, 0.012, 0), Vector3(0, long - 0.012, 0), 0.0095, 0.0085, 18)
+		kit.tube("steel", Vector3(0, long * 0.5 - 0.02, 0), Vector3(0, long * 0.5 + 0.02, 0), 0.0120, -1.0, 18)
+		kit.tube("steel", Vector3(-0.012, long, 0), Vector3(0.012, long, 0), 0.0135, -1.0, 20)
+		kit.tube("rubber", Vector3(0.012, long, 0), Vector3(0.019, long, 0), 0.0095, 0.0085, 12)
 		kit.finish(arm)
 		arms.append(arm)
 	_hull._sights.bombardier.arms = arms
