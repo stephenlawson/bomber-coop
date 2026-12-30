@@ -206,6 +206,7 @@ func _burst(shell: Dictionary) -> void:
 ## Splinters fly towards the plane, and some of them hit something.
 func _tear(from: Vector3, near: float) -> void:
 	var hits: Array = []
+	var marks: Array = []
 	for i in int(SPLINTERS * near * near * randf_range(0.5, 1.2)):
 		var to := from + (Vector3(randf_range(-22.0, 22.0), randf_range(-1.5, 1.5), randf_range(-14.6, 15.0)) - from) * 1.3
 		var first := INF
@@ -215,9 +216,14 @@ func _tear(from: Vector3, near: float) -> void:
 			if where != null and from.distance_to(where) < first:
 				first = from.distance_to(where)
 				hit = [box.part, where]
+		var glass: Dictionary = game.hull.glass.strike(from, to)
+		if not glass.is_empty() and from.distance_to(glass.at) < first + GlassDamage.THROUGH:
+			marks.append_array(glass.marks)
+			if hit.is_empty():
+				game.wounds.pierce(glass.at, to - from, randf_range(18.0, 60.0))
 		if not hit.is_empty():
 			hits.append(hit)
 			if hit[0] == "body":
 				game.wounds.pierce(hit[1], to - from, randf_range(18.0, 60.0))
-	if not hits.is_empty():
-		game.combat.take_splinters(hits)
+	if not hits.is_empty() or not marks.is_empty():
+		game.combat.take_splinters(hits, marks)

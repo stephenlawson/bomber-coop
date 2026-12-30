@@ -63,6 +63,10 @@ func _process(delta: float) -> void:
 	_last_time = Net.frame_time
 	if Args.has("scarred") and Net.is_host() and _settled < 2.0 and game.combat.struck().is_empty():
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("scarred")))      # before the friends join
+		for spot: Array in game.hull.gun_spots:
+			for i in 4:
+				var to: Vector3 = spot[0] + Vector3(randf_range(-0.2, 0.2), 0.1 * i, randf_range(-0.2, 0.2))
+				game.hull.glass.add(game.hull.glass.strike(to + spot[1] * 9.0, to - spot[1]).get("marks", []))
 	if Args.has("bloodied") and Net.is_host() and _settled < 2.0 and game.wounds.blood.stains.is_empty():
 		_bleed()
 	if _settled < 2.0:
@@ -80,7 +84,7 @@ func _process(delta: float) -> void:
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed"), "dead": _by_name("dead")}
 		_pistols = {"mine": game.sidearm.fired, "used": game.sidearm._used.values(), "seen": _pistols.get("seen", false) or game.crew.values().any(func(m: CrewMember) -> bool: return not m.is_me and m.armed),
 			"watching": game.spectator.on(), "holes": _pistol_holes()}
-		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "fired": game.combat.rounds_fired - _fired_before}
+		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "glass": game.hull.glass.marks.size(), "glass_seed": game.hull.glass.marks.slice(0, 6).map(func(m: Array) -> Array: return [m[0], snappedf(m[1].x, 0.001), snappedf(m[1].y, 0.001), snappedf(m[1].z, 0.001), m[3]]), "fired": game.combat.rounds_fired - _fired_before}
 		var r: Radio = game.radio
 		_radio = {"calls": r.calls, "escort": r.escort, "code": r.code, "wave": r.wave.get("number", 0), "told": r.told, "warnings": r.warnings, "jam_seconds": r.jam_seconds,
 			"heard": _radio.get("heard", false) or r.told, "jammed": _radio.get("jammed", false) or r.jammed, "ours": game.combat.escorts.size()}
@@ -200,7 +204,7 @@ func _write() -> void:
 		"bay": {"open": game.bay_doors.open, "first": game.hull.first, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"fires": _fires, "radio": _radio,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
-		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
+		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "glass": _together.get("glass", 0), "first_glass": _together.get("glass_seed", []), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
 	}
 	var file := FileAccess.open(Args.text("report"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "  "))

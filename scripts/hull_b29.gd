@@ -113,6 +113,7 @@ func _init() -> void:
 	}
 	first = {"lower_front": "right", "lower_back": "left", "tail": "left"}
 	keep_off = [AABB(Vector3(-0.44, 1.0, DOME - 0.44), Vector3(0.88, 0.63, 0.88)), AABB(Vector3(-0.22, 1.0, -8.92), Vector3(0.44, 0.42, 0.44))]
+	gun_spots = [[Vector3(0, 1.25, DOME), Vector3.UP], [BLISTER, Vector3.RIGHT], [BLISTER * Vector3(-1, 1, 1), Vector3.LEFT], [Vector3(0, 0.75, 14.2), Vector3.BACK]]
 	hit_boxes = [
 		{"part": "body", "box": AABB(Vector3(-1.2, -1.45, -14.6), Vector3(2.4, 2.55, 20.6))},
 		{"part": "body", "box": AABB(Vector3(-0.85, -0.45, 6.0), Vector3(1.7, 1.7, 9.0))},
@@ -156,9 +157,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	_add_solids()
-	if DisplayServer.get_name() == "headless":
-		return
 	_setup_materials()
+	if DisplayServer.get_name() == "headless":        # nothing to see, but the turrets can still be hit
+		_add_airframe()
+		for side: float in [-1.0, 1.0]:
+			_add_blister(side)
+		return
 	(_kit.look("frame") as ShaderMaterial).set_shader_parameter("metal_outside", true)
 	_kit.material("leather", Materials.painted(Color(0.21, 0.165, 0.125), 0.0, 0.0, 0.66))
 	_kit.material("quilt", Materials.painted(Color(0.40, 0.43, 0.31), 0.0, 0.0, 0.95))
@@ -617,7 +621,7 @@ func eye(station: String, look: Vector2) -> Vector3:
 
 func update_stations(looks: Dictionary, points: Dictionary, aims: Dictionary, my_station: String, delta: float) -> void:
 	super(looks, points, aims, my_station, delta)
-	if _pivots.is_empty():
+	if _chair == null:
 		return
 	var facing: float = looks.top.x if looks.has("top") else stations.top.face
 	_chair.rotation.y = rotate_toward(_chair.rotation.y, facing + PI, 4.0 * delta)

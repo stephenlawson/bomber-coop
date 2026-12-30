@@ -101,6 +101,7 @@ func _init() -> void:
 		turrets[station + "_gun"] = {"at": WAIST_GUN * Vector3(side, 1, 1), "rest": -PI * 0.5 * side, "up": true, "long": 1.02, "apart": 0.0,
 			"turns": 1.2, "tilts": 1.0, "hand": true, "loose": true}
 	stations["radio"] = {"label": "radio operator", "seat": B17RadioRoom.CHAIR, "exit": Vector3(0.0, FLOOR + 0.03, -1.90), "turns": 1.9}
+	gun_spots = [[TOP_GUNS, Vector3.UP], [B17Guns.BALL, Vector3.DOWN], [Vector3(0, 0.1, 10.4), Vector3.BACK]]
 	hit_boxes = [
 		{"part": "body", "box": AABB(Vector3(-0.70, -0.30, -12.1), Vector3(1.40, 1.15, 0.7))},          # glass nose
 		{"part": "body", "box": AABB(Vector3(-1.05, -0.25, -11.4), Vector3(2.10, 1.50, 1.5))},
@@ -196,9 +197,12 @@ func crawl_end(at: Vector3) -> Vector3:
 
 func _ready() -> void:
 	_add_solids()
-	if DisplayServer.get_name() == "headless":
-		return
 	_setup_materials()
+	if DisplayServer.get_name() == "headless":        # nothing to see, but the turrets can still be hit
+		var targets := B17Guns.new(self)
+		add_child(targets)
+		targets.build()
+		return
 	_add_airframe()
 	_add_cockpit()
 	_add_bomb_bay()
@@ -225,6 +229,11 @@ func is_door(at: Vector3) -> bool:
 
 
 # --- the model --------------------------------------------------------------
+
+## The guns stick out of the waist windows.
+func is_open_window(at: Vector3) -> bool:
+	return at.z > 1.0 and at.z < 2.6
+
 
 func _add_airframe() -> void:
 	var plane := Models.make("b17")

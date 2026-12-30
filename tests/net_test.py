@@ -109,6 +109,7 @@ def fight_problems(rows, aboard=3, extra=()):
         need(abs(r["kills"] - host["kills"]) <= 1, f"counts {r['kills']} shot down, the host {host['kills']}")
         need(abs(r["bomber_hits"] - host["bomber_hits"]) <= 12, f"counts {r['bomber_hits']} hits on the bomber, the host {host['bomber_hits']}")
         need(abs(r["holes"] - host["holes"]) <= 12 and (r["holes"] >= 40 or "--scarred=40" not in extra), f"sees {r['holes']} holes in the plane, the host {host['holes']}")
+        need(abs(r["glass"] - host["glass"]) <= 6 and r["first_glass"] == host["first_glass"] and (r["glass"] >= 12 or "--scarred=40" not in extra), f"sees {r['glass']} marks on glass and turrets, the host {host['glass']}")
         need(r["fighter_slip_p99"] < 0.6, f"fighters slip, 99th percentile {r['fighter_slip_p99']:.2f} m")
         need(r["fighter_slip_max"] < 4.0, f"worst fighter slip {r['fighter_slip_max']:.2f} m")
         need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")

@@ -11,6 +11,7 @@ const CATCH_UP := 172.0
 const BULLET := 750.0
 const FIRE_FROM := 560.0
 const GRAVITY := 9.81
+const AT_GUNNERS := 0.45             # how often an attack goes for a gunner
 const ROLL_RATE := 2.4               # radians per second
 ## Where attacks start from, as seen by the pilot: x right, y up, -z ahead.
 const SLOTS := [
@@ -51,6 +52,8 @@ var _up := Vector3.UP
 var _roll := 0.0
 var _spin := 0.0
 var _aim_off := Vector3.ZERO
+var gun_spots: Array = []            # where the bomber's gunners sit, see Hull
+var spread := 1.0                    # how far its rounds scatter. Less when it goes for one gunner
 var _over := 1.0
 var _patience := 4
 var _before := Vector3.ZERO
@@ -163,7 +166,7 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 				want = course(at + Vector3.UP * 60.0 * _over, _speed, bomber_speed)
 			if clock > 0.0 and (goal - at).length() < 380.0 or clock > 13.0 and far > 850.0:
 				_begin(RUN)
-				_aim_off = nose * Vector3([-7.0, -3.0, 0.0, 0.0, 3.0, 7.0].pick_random(), randf_range(-1.5, 1.5), randf_range(-7.0, 1.0))
+				_aim_off = nose * _pick_aim(nose.inverse() * at)
 			elif clock > 13.0:
 				slot = nose.inverse() * at   # too close to turn in, so keep going out
 				clock = 6.0
@@ -205,6 +208,16 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 			_spin = move_toward(_spin, 3.2 * _over, delta * 1.2)
 			gone = altitude + at.y < 1250.0 or clock > 30.0
 	_steer(delta, want, pull, fast, altitude)
+
+
+## Engines, wings and the cabin, and often one of the gunners it can see from here.
+func _pick_aim(from: Vector3) -> Vector3:
+	var seen := gun_spots.filter(func(spot: Array) -> bool: return from.normalized().dot(spot[1]) > -0.12)
+	spread = 1.0
+	if not seen.is_empty() and randf() < AT_GUNNERS:
+		spread = 0.45
+		return (seen.pick_random()[0] as Vector3) + Vector3(randfn(0.0, 0.5), randfn(0.0, 0.3), randfn(0.0, 0.5))
+	return Vector3([-7.0, -3.0, 0.0, 0.0, 3.0, 7.0].pick_random(), randf_range(-1.5, 1.5), randf_range(-7.0, 1.0))
 
 
 ## Turns towards "want" as hard as "pull" allows, in g, and moves on.

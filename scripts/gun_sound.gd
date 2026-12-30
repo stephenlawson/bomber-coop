@@ -22,8 +22,10 @@ static func prepare() -> void:
 	pistol()
 	for i in 3:
 		click(i)
+		glass(i)
 	for i in 4:
 		strike(i)
+	wind()
 
 
 ## Two heavy machine guns heard through the skin of the plane.
@@ -53,6 +55,30 @@ static func strike(which: int) -> AudioStreamWAV:
 			var v := white * exp(-t * 160.0) * 0.8 + low * exp(-t * 30.0) * 0.9 + sin(TAU * 74.0 * t) * exp(-t * 22.0) * 0.6
 			for k in tones.size():
 				v += sin(TAU * tones[k] * t) * exp(-t * (14.0 + k * 9.0)) * 0.13
+			out.append(v)
+		return _wav(out, false))
+
+
+## A round through glass: a sharp crack, then bits of it falling.
+static func glass(which: int) -> AudioStreamWAV:
+	return _once("glass%d" % which, func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 70 + which
+		var bits: Array = []           # when, how high, how loud, how long
+		for k in 26:
+			var late := pow(random.randf(), 1.7) * 0.42
+			bits.append([late, random.randf_range(2300.0, 7800.0), random.randf_range(0.04, 0.16) * (1.0 - late), random.randf_range(45.0, 130.0)])
+		var out := PackedFloat32Array()
+		var last := 0.0
+		for i in int(RATE * 0.62):
+			var t := float(i) / RATE
+			var white := random.randf_range(-1.0, 1.0)
+			var v := (white - last * 0.6) * (exp(-t * 95.0) * 0.8 + exp(-t * 19.0) * 0.07)
+			last = white
+			for bit: Array in bits:
+				var past: float = t - bit[0]
+				if past > 0.0:
+					v += sin(TAU * bit[1] * past) * exp(-past * bit[3]) * bit[2]
 			out.append(v)
 		return _wav(out, false))
 
@@ -194,6 +220,29 @@ static func fighter_engine() -> AudioStreamWAV:
 				v += sin(phase * k + k * k * 0.7) / (0.6 + k * 0.55)
 			v *= 0.8 + 0.2 * sin(phase * 0.5)
 			out.append(v * 0.42)
+		return _wav(out, true))
+
+
+## Wind rushing through broken glass.
+static func wind() -> AudioStreamWAV:
+	return _once("wind", func() -> AudioStreamWAV:
+		var random := RandomNumberGenerator.new()
+		random.seed = 21
+		var count := RATE * 3
+		var fade := RATE / 2
+		var raw := PackedFloat32Array()
+		var low := 0.0
+		var lower := 0.0
+		for i in count + fade:
+			var white := random.randf_range(-1.0, 1.0)
+			var gust := 0.75 + 0.25 * sin(TAU * i / count * 4.0) * sin(TAU * i / count * 7.0 + 1.0)
+			low += (white - low) * (0.10 + 0.10 * gust)
+			lower += (low - lower) * 0.03
+			raw.append((low - lower) * gust * 1.5)
+		var out := PackedFloat32Array()
+		for i in count:                # the end runs over into the start, so it loops cleanly
+			var w := minf(float(i) / fade, 1.0)
+			out.append(raw[i] if w >= 1.0 else raw[i] * sqrt(w) + raw[count + i] * sqrt(1.0 - w))
 		return _wav(out, true))
 
 

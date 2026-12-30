@@ -163,7 +163,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -375,13 +375,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack(), radio.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), hull.glass.marks, fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack(), radio.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array, first: Dictionary, air: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, broken: Array, ablaze: Array, engines_ablaze: Array, ways: Array, first: Dictionary, air: Array) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -390,6 +390,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		mission.apply(mission_state)
 		wounds.apply(hurt)
 		combat.show_struck(struck)
+		hull.glass.add(broken)
 		fires.apply(ablaze)
 		engine_fires.apply(engines_ablaze)
 		bay_doors.apply(ways)
@@ -533,6 +534,7 @@ func _use_plane(which: String) -> void:
 		hull.queue_free()
 	hull = Hull.make(which)
 	add_child(hull)
+	hull.glass = GlassDamage.new(hull)
 	FlightModel.measure(hull)
 	mission.use_load(Mission.kind)
 	if _menu:

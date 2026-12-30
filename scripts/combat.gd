@@ -29,6 +29,8 @@ const OWN_TEAR := 0.02           # what one of our own heavy rounds does to a wi
 const PISTOL_TEAR := 0.005       # and a pistol round
 const PISTOL_ENGINE := 0.03
 const WOUNDING := 2.0            # with more attackers than this, fewer of their bullets wound someone
+const TURRET_WOUNDING := 3.5     # the same for a round into a turret, which is hard to hit and full of gunner
+const THROUGH_METAL := 0.6        # how many rounds into a turret's metal get to the gunner, compared with its glass
 const MOST_HOLES := 48
 const PLAN_AFTER := 7.0          # seconds after a wave until the next one gets its orders
 const TOGETHER := 0.65           # how many of a wave attack from the side it came from
@@ -84,6 +86,10 @@ var _scars := PackedVector3Array()   # where the bomber was hit, for people who 
 var _told: Dictionary = {}           # news already passed on
 var _scold := 0.0                    # no new warning about shooting ourselves for this long
 var _was_dead := [false, false, false, false]
+
+
+var _wind: AudioStreamPlayer
+var _windy := 0.0
 
 
 func _ready() -> void:
@@ -316,6 +322,7 @@ func _clear_holes() -> void:
 	_scars.clear()
 	if game.hull.holes:
 		game.hull.holes.clear()
+	game.hull.glass.clear()
 
 
 ## They give up when the plane is nearly home.
@@ -329,6 +336,7 @@ func _add_fighter(number: int) -> Fighter:
 	var ours := number >= Escort.FIRST_NUMBER
 	var f: Fighter = Escort.new() if ours else Fighter.new()
 	f.number = number
+	f.gun_spots = game.hull.gun_spots
 	game.outside.add_child(f)
 	(escorts if ours else fighters)[number] = f
 	return f
@@ -374,6 +382,15 @@ func _take_hit(part: String, place: Vector3) -> void:
 	_hurt(part, ENGINE_DAMAGE * harm * float(Difficulty.now().engines))
 	damage.tear(part, place, TEAR * harm * float(Difficulty.now().harm))
 	bomber_hit.rpc(place)
+
+
+## A round into a turret, or into glass that stands out from the plane.
+func _hit_turret(hit: Dictionary, way: Vector3) -> void:
+	hits_taken += 1
+	turret_hit.rpc(hit.at)
+	break_glass.rpc(hit.marks)
+	if randf() < minf(0.7, TURRET_WOUNDING / maxf(_still_here(), 1.0)) * (THROUGH_METAL if hit.metal else 1.0):
+		game.wounds.pierce(hit.at, way, randf_range(20.0, 52.0))
 
 
 func _hurt(part: String, much: float) -> void:
@@ -442,6 +459,10 @@ func shot_from_inside(by: int, part: String, place: Vector3) -> void:
 		damage.tear("tail", place, PISTOL_TEAR)
 	if part == "body":
 		game.fires.struck(place)
+		var out := Vector3(place.x, place.y - game.hull.middle(place.z), 0.0).normalized() * 0.25
+		var glass: Dictionary = game.hull.glass.strike(place + out, place - out)
+		if not glass.is_empty():
+			break_glass.rpc([glass.marks[0]])
 	_mark_self(by, part, place)
 
 
@@ -466,9 +487,11 @@ func warn_self(by: int, part: String) -> void:
 		Net.receive(true, show)
 
 
-## Splinters of one flak burst: [part, place] for each.
-func take_splinters(hits: Array) -> void:
+## Splinters of one flak burst: [part, place] for each, and the marks on the glass.
+func take_splinters(hits: Array, marks: Array) -> void:
 	hits_taken += hits.size()
+	if not marks.is_empty():
+		break_glass.rpc(marks)
 	var places := PackedVector3Array()
 	for hit: Array in hits:
 		_hurt(hit[0], SPLINTER_DAMAGE * Difficulty.now().engines)
@@ -529,20 +552,51 @@ func shot_down(number: int, by: int, blew_up: bool, total: Dictionary) -> void:
 		Net.receive(true, show)
 
 
+## Marks on the glass and the turrets, see glass_damage.gd.
+@rpc("authority", "call_local", "reliable")
+func break_glass(marks: Array) -> void:
+	var show := func() -> void:
+		game.hull.glass.add(marks)
+		for mark: Array in marks:
+			if mark[3] == GlassDamage.GLASS:
+				var frame: Node3D = game.hull.glass._frames[mark[0]]
+				var at: Vector3 = game.hull.global_transform.affine_inverse() * (frame.global_transform * (mark[1] as Vector3))
+				_play_at(GunSound.glass(randi() % 3), at, 2.0, 3.0)
+				for i in 6:
+					_smoke.puff(Smoke.SPARK, _plane * at, -_moving * 0.05 + _scatter(2.5), randf_range(0.12, 0.3), 0.05, 0.02)
+				return
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
+## Like bomber_hit, but the hole is one of the marks above.
+@rpc("authority", "call_local", "reliable")
+func turret_hit(place: Vector3) -> void:
+	if Net.is_host():
+		_feel_hit(place, _plane * place)
+	else:
+		Net.receive(true, func() -> void: _feel_hit(place, _plane * place))
+
+
+func _feel_hit(place: Vector3, at: Vector3) -> void:
+	var mine: CrewMember = game.me()
+	var near := 1.0
+	if mine:
+		near = clampf(1.3 - mine.shown_position().distance_to(place) / 14.0, 0.15, 1.0)
+	shake = minf(shake + 0.35 * near, 1.0)
+	for i in 5:
+		_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
+	_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
+	_play_at(GunSound.strike(randi() % 4), place, -3.0, 5.0)
+
+
 @rpc("authority", "call_local", "reliable")
 func bomber_hit(place: Vector3) -> void:
 	var show := func() -> void:
-		var mine: CrewMember = game.me()
-		var near := 1.0
-		if mine:
-			near = clampf(1.3 - mine.shown_position().distance_to(place) / 14.0, 0.15, 1.0)
-		shake = minf(shake + 0.35 * near, 1.0)
 		_add_hole(place)
-		var at := _plane * _on_skin(place, 0.05)
-		for i in 5:
-			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(9.0), randf_range(0.08, 0.2), 0.35, 0.1)
-		_smoke.puff(Smoke.GRAY, at, -_moving * 0.8, 0.5, 0.3, 1.6)
-		_play_at(GunSound.strike(randi() % 4), place, -3.0, 5.0)
+		_feel_hit(place, _plane * _on_skin(place, 0.05))
 	if Net.is_host():
 		show.call()
 	else:
@@ -602,6 +656,7 @@ func update(delta: float) -> void:
 	blocked = _stuck_for > 0.7
 	var eyes: CrewMember = game.spectator.who() if game.spectator.on() else mine
 	game.hull.update_stations(looks, points, aims, eyes.station if eyes else "", delta)
+	_hear_wind(eyes, delta)
 	_fire_turrets(shooting, delta)
 	_fire_fighters(delta)
 	_shots.step(delta, _stopped)
@@ -848,6 +903,27 @@ func _speak(turret: String, on: bool) -> void:
 		player.stop()
 
 
+## The wind through whatever glass is broken near these eyes.
+func _hear_wind(who: CrewMember, delta: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var open := 0.0
+	if who and game.flight.shown.ground == FlightState.FLYING:
+		open = game.hull.glass.open_at([who.station, who.station + " guns", "hull"] if who.seated else ["hull"], who.eye_transform().origin, 1.1)
+	if _wind == null:
+		if open <= 0.0:
+			return
+		_wind = AudioStreamPlayer.new()
+		_wind.stream = GunSound.wind()
+		_wind.bus = "Engines"
+		_wind.volume_db = -60.0
+		add_child(_wind)
+		_wind.play()
+	_windy = move_toward(_windy, open, delta * 1.5)
+	_wind.volume_db = linear_to_db(maxf(sqrt(_windy) * 0.55, 0.001))
+	_wind.stream_paused = _windy <= 0.0
+
+
 func _play_at(stream: AudioStream, place: Vector3, loud: float, size: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -874,7 +950,7 @@ func _fire_fighters(delta: float) -> void:
 			var side: float = [-2.3, 2.3, -0.25, 0.25].pick_random()
 			var turn := Basis(f.shown_turn)
 			var from := f.shown_at + turn * Vector3(side, -0.2 if absf(side) > 1.0 else 0.6, -2.6)
-			var way := turn * Vector3(randfn(0.0, 0.0115), randfn(0.0, 0.0115), -1.0)
+			var way := turn * Vector3(randfn(0.0, 0.0115 * f.spread), randfn(0.0, 0.0115 * f.spread), -1.0)
 			_shots.fire(from, f.shown_speed + way * Fighter.BULLET, Shots.OURS if f is Escort else Shots.THEIRS, randf() < 0.5, 1.1)
 			_smoke.puff(Smoke.FLASH, from, f.shown_speed, 0.035, 1.3, 0.8)
 
@@ -886,10 +962,15 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 		var back := _plane.inverse()
 		var a := back * from
 		var b := back * to
+		var glass: Dictionary = game.hull.glass.strike(a, b)
 		for box: Dictionary in game.hull.hit_boxes:
 			var where: Variant = (box.box as AABB).intersects_segment(a, b)
 			if where != null:
+				if not glass.is_empty() and a.distance_to(glass.at) < a.distance_to(where) + 0.05:
+					break
 				if Net.is_host():
+					if box.part == "body" and not glass.is_empty() and glass.at.distance_to(where) < GlassDamage.THROUGH:
+						break_glass.rpc(glass.marks)
 					_take_hit(box.part, where)
 					if box.part == "body":
 						game.fires.struck(where)
@@ -897,6 +978,10 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 					if box.part == "body" and randf() * _still_here() < WOUNDING:
 						game.wounds.pierce(where, b - a, randf_range(20.0, 52.0))
 				return true
+		if not glass.is_empty():
+			if Net.is_host():
+				_hit_turret(glass, b - a)
+			return true
 		return _hits_ground(from, to, kind)
 	for number: int in fighters:
 		var f: Fighter = fighters[number]

@@ -79,6 +79,11 @@ var _own_shape: Array[Dictionary] = []
 var keep_off: Array[AABB] = []
 
 var holes: BulletHoles         # not on a PC without a screen
+var glass: GlassDamage
+
+## Where fighters like to aim besides the middle of the plane: at the gunners. A place
+## on the plane, and the side it can be hit from.
+var gun_spots: Array = []
 
 var _clear: Dictionary = {}    # turret -> its keep-out outline
 var _pivots: Dictionary = {}   # turret -> {base, guns}
@@ -111,6 +116,11 @@ func _enter_tree() -> void:
 
 static func make(which: String) -> Hull:
 	return HullB17.new() if which == "b17" else HullB29.new()
+
+
+## A window with nothing in it.
+func is_open_window(_at: Vector3) -> bool:
+	return false
 
 
 ## Cut away while the bomb bay is open.

@@ -447,6 +447,19 @@ Bullets and flak splinters that come through the cabin can hit the crew. A wound
 - **Losing too much blood** means passing out. You slump in your chair, or fall if you were standing. Somebody now has 60 to 80 seconds to reach you, or you bleed to death. If you only have burns, you come to by yourself after 75 seconds.
 - **An unconscious pilot:** the plane holds its course. Bring them round with H, or press E to move them aside and take the controls. That works for every seat.
 
+### Broken turrets
+
+| ![The tail gunner's window after a few hits](docs/images/broken_tail.jpg) | ![A B-29's side window with a piece shot out](docs/images/broken_blister.jpg) |
+|---|---|
+| The tail gunner's window after a few hits | A B-29's side window with a piece shot out |
+
+Nearly half of the attacks go for a gunner: the ball, top and tail turrets of the B-17, or the B-29's dome, side windows and tail.
+
+- **Glass:** the first round leaves a hole with cracks round it. More rounds near the same place knock out whole pieces, and you hear the wind.
+- **Bulletproof glass:** the pane in front of the B-17's tail gunner only cracks.
+- **Metal:** a turret's shell gets holes that let daylight in.
+- **Repairs:** new glass is waiting when you land to reload.
+
 ### Dying
 
 You can die from too many hits (four or five), from staying in a fire, from bleeding with nobody to help, or from falling out of an open bomb bay. Then you watch the others:

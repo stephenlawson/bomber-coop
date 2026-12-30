@@ -165,6 +165,14 @@ Keep it simple: heavy, slow to respond, affected by dead engines, damage, bomb w
 - `--keys=settings --mission` tests all of it, `--out=folder` saves a picture of every tab, and `--prefs=quality:low,fov:90` tries values in any other test.
 - On a B-29 with 48 bullet holes at 1920x1080, Low takes 1.2 to 1.5 ms on the graphics card, Medium 1.8 to 2.4, High 2.5 to 3.8 and Very high 2.6 to 4.4.
 
+## Broken glass and turrets
+
+- `scripts/glass_damage.gd` finds every pane and turret shell once the plane is built, by its shader or name. `strike(a, b)` looks up what a round hits first, on the real shapes and with the turrets where they point now. Only the host decides. It sends the marks in the turret's own space, in order, so every PC and everyone who joins later gets the same holes.
+- `shaders/cracks.gdshaderinc` draws them for all five glass shaders, at most 16 holes for each pane. Holes near each other grow until pieces are gone.
+- `Hull.gun_spots` says where the gunners are. `Fighter.AT_GUNNERS` is how often an attack goes for one of them, and then its rounds scatter less.
+- Without a screen the plane is not built, except for these parts.
+- `--keys=glass [--plane=b17]` tests it. `--ai --keys=gunners --minutes=2` counts who gets hit where, with nobody shooting back. `--rounds=6` in pictures puts that many rounds into each gunner's place.
+
 ## How people get the game
 
 The goal is a free download from the Git repo. There are two audiences:

@@ -10,6 +10,7 @@ extends Node
 ##   --snap=file#.jpg --count=8 --every=0.5 --when-firing   a series
 ##   --people="x,y,z,yaw,walk|seat|crawl|down|downcrawl[,dressed] ..."   airmen to look at instead of the usual ones
 ##   --layers=2               only the outside of the plane, to find what pokes through it
+##   --rounds=6               that many rounds into each gunner's place
 ##   --holes=48               that many bullet holes in the body
 ##   --hurt=health,bleeding,passed out   me, and --friend=... for a crewmate standing by
 ##   --bleed="x,y,z x,y,z ..."   someone badly wounded walks that way first and stops at the end, or with --bleed-down passes out there
@@ -175,6 +176,9 @@ func _ready() -> void:
 			game.mission.burst.begin(Land.target.x, Land.target.y, what.burst, what.kilotons, maxf(Args.number("burst") - Args.number("at", 5.0), 0.0))
 			game.mission.burst.felt = 2
 		await get_tree().create_timer(Args.number("at", 5.0) if not Args.has("battered") else 1.0).timeout
+		if Args.has("rounds"):
+			_shoot_glass(int(Args.number("rounds")))
+			await get_tree().create_timer(0.3).timeout
 		for i in int(Args.number("count", 1)):
 			while Args.has("when-firing") and game.me() and not game.me().firing:
 				await get_tree().process_frame
@@ -292,6 +296,8 @@ func _run() -> void:
 		_write_triangles(Args.text("triangles"))
 		get_tree().quit()
 		return
+	if Args.has("rounds"):
+		_shoot_glass(int(Args.number("rounds")))
 	if Args.has("holes"):
 		load("res://tests/speed.gd").shoot_up(game, int(Args.number("holes")))
 	await _bleed()
@@ -689,3 +695,26 @@ func _stage() -> void:
 	for i in 14:
 		var place := Vector3(randf_range(-1.0, 1.0), 0.6, randf_range(-1.0, 4.0)) if i < 9 else Vector3(randf_range(-9.0, -4.0), 0.4, randf_range(-5.0, -2.0))
 		c._add_hole(place)
+
+
+## The same rounds every time, at every place where a gunner sits. A turret takes them
+## from where it points, like in a fight.
+func _shoot_glass(many: int) -> void:
+	seed(44)
+	var glass: GlassDamage = game.hull.glass
+	for spot: Array in game.hull.gun_spots:
+		var ahead: Vector3 = spot[1]
+		for frame: String in ["ball guns", "top"]:
+			if glass._frames.has(frame) and glass._frames[frame].global_position.distance_to(spot[0]) < 0.5:
+				ahead = -(glass._frames[frame] as Node3D).global_basis.z * 1.6 + spot[1] * (0.0 if frame == "ball guns" else 0.7)
+		var left := many
+		for i in 400:
+			var way := (ahead + Vector3(randfn(0.0, 0.35), randfn(0.0, 0.2), randfn(0.0, 0.35))).normalized()
+			var to: Vector3 = spot[0] + Vector3(0, 0.45 if spot[1] == Vector3.BACK and game.hull.title == "b17" else 0.0, 0) + Vector3(randfn(0.0, 0.20), randfn(0.0, 0.17), randfn(0.0, 0.20))
+			var hit := glass.strike(to + way * 20.0, to - way * 2.0)
+			if hit.is_empty():
+				continue
+			glass.add(hit.marks)
+			left -= 1
+			if left <= 0:
+				break
