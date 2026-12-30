@@ -16,7 +16,7 @@ A co-op multiplayer game where the whole team flies **one** WWII bomber, and eve
 2. Open the folder and double-click **Bomber Co-op.exe**. Nothing needs to be installed.
 3. If Windows shows a blue warning, pick **More info**, then **Run anyway**.
 
-To play together, see [how to host and join](https://github.com/stephenlawson/bomber-coop/releases/latest). Do not use the green **Code** button for playing, it does not contain the exe.
+To play together, see [Play with friends](#play-with-friends). Do not use the green **Code** button for playing, it does not contain the exe.
 
 ![A Zero goes down in flames under the bomber](docs/images/shot_down.jpg)
 
@@ -60,17 +60,88 @@ All pictures and the trailer were taken in the game.
 
 The bomber, cockpit, airmen and bombs are free models by other artists, listed in [CREDITS](CREDITS.md). Much of the equipment was made with ChatGPT, and the rest of the interior is built in code to fit the hull.
 
-## Play it
+## Play with friends
+
+One person hosts, and up to five others join. Only the host has something to set up, and only once. Friends install nothing except the game.
+
+### If you are joining
+
+1. [Download the game](#download) and extract it. Everyone needs the same version. Yours is at the top of `How to play.txt`.
+2. Start **Bomber Co-op.exe** and type your name.
+3. Type the address the host sent you under **Host's address**.
+4. Pick **Join a flight**. That's all.
+
+### If you are hosting: the first time
+
+First see if your router does the work for you:
+
+1. Turn off any VPN.
+2. Start the game, leave **Friends join over the internet** selected and pick **Host a flight**. If Windows asks about network access, allow it.
+3. Wait a few seconds in the plane, then press **C**.
+   - If it shows an address after **Over the internet**, you are done. Send friends that address.
+   - If it says **Not over the internet yet**, open the way in yourself, as below. You do this once.
+
+**Forward the port in your router.** Find "port forwarding" in your router's app or settings page and add a rule:
+
+| Setting | Value |
+|---|---|
+| Device | The PC that hosts |
+| Port, inside and outside | 24545 |
+| Protocol | UDP. If there is only TCP/UDP, that works too |
+
+If the router asks for the PC's address, it is the one after **On your network** when you press C.
+
+**With an Xfinity gateway,** do it in the Xfinity app on your phone ([Xfinity's own guide](https://www.xfinity.com/support/articles/xfi-port-forwarding)):
+
+1. Open **WiFi**, then **View WiFi equipment**.
+2. Open **Advanced Settings**, then **Port forwarding**.
+3. Pick **Add Port Forward**, then **Continue**.
+4. Choose the PC that hosts.
+5. Pick **Manual Setup**, enter port **24545** and protocol **UDP**, and save.
+
+### If you are hosting: every time
+
+1. Turn off any VPN, such as ProtonVPN.
+2. Start the game and pick **Host a flight**. Friends can join from the start and during the flight.
+3. Find the address to send:
+   - Press **C**. If there is an address after **Over the internet**, use that one.
+   - If you forwarded the port yourself, open [whatismyip.com](https://www.whatismyip.com) on the PC that hosts, and use the **IPv4** address, the one with three dots. It can change now and then, so look before each session.
+4. Send friends the address, without the port.
+5. Keep the game open. When the host quits, the flight ends for everyone.
+
+Friends in the same house use the address after **On your network** instead.
+
+**Try it out:** ask a friend to join from their own home. Joining your own internet address from inside your home often fails even when everything is right, so that is no test.
+
+### If a friend cannot get in
+
+| Check | Why |
+|---|---|
+| Is the host's VPN off? | Friends cannot get in through it |
+| Did you send the internet address? | One that starts with 10. or 192.168. only works in your own house |
+| Is the address still the same? | Your provider can change it |
+| Does everyone have the same version? | Different versions do not work together, and the game does not say so |
+| Does Windows let the game in? | Search Windows for "Allow an app through Windows Firewall" and tick both boxes for Bomber Co-op |
+| Does the rule still point to the right PC? | With some routers it breaks when the PC gets a new address at home. Delete the rule and add it again |
+| Does the Xfinity app say it blocked something? | Its Advanced Security can block a forwarded port. Allow access for that friend there |
+| Does your router's page show another internet address than whatismyip.com? | Then your provider shares one address among many homes, and forwarding cannot work. Use Tailscale |
+
+**The way without your router:** [Tailscale](https://tailscale.com/download) is free, but every friend has to install it too. [Share the host's PC](https://tailscale.com/docs/features/sharing) with them. They join at its Tailscale address, which C shows as well.
+
+**Good to know:** the game has no password. Anyone who has your address can join while you host, so send it only to friends. You can delete the rule in the router whenever you like.
+
+## Play it from this repo
 
 To play from this repo instead of the [download](#download), you need [Godot 4.8](https://godotengine.org/download) (the standard version, not .NET) and [Git LFS](https://git-lfs.com/).
 
 1. Clone this repo.
 2. On Windows, double-click `play.cmd`. The first start can take a minute, later ones a few seconds. Or open the folder in Godot and press F5.
-3. One person picks **Host a flight** and presses C in the plane for the address. The others type it and pick **Join a flight**.
 
 **Alone:** pick **Fly without other players**. The AI crew takes the other seats, see below.
 
-**Playing over the internet:** the game asks the host's router to let friends in (UPnP, UDP port 24545) and closes it again when the host quits. In the plane, C shows the address to send. If the router does not play along, C says why, and the [release page](https://github.com/stephenlawson/bomber-coop/releases/latest) lists three ways around it. A VPN on the host's PC gets in the way.
+**With friends:** see [Play with friends](#play-with-friends).
+
+## Keys
 
 | Key | Walking | Flying |
 |---|---|---|
