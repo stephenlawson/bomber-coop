@@ -7,6 +7,7 @@ extends RefCounted
 const OPEN_FIRE := Vector2(760.0, 640.0)   # meters. Green gunners shoot too soon
 const SWING := Vector2(0.80, 1.70)         # radians per second
 const SHAKY := Vector2(2.1, 0.45)          # degrees off, once settled on a target
+const PEDESTAL := 0.70                      # a sight on a pedestal is steadier than a gun in your hands
 const BEHIND := Vector2(0.17, 0.045)       # and how far a crossing fighter drags the aim, in seconds
 const GUESS := Vector2(0.38, 0.09)         # how wrong the first guess of the range is
 const NOTICES := Vector2(1.7, 0.45)        # seconds
@@ -35,15 +36,34 @@ func _init(which: Node, who: CrewMember, how_good: float) -> void:
 	skill = how_good
 
 
-## Which way this seat's guns can shoot, as [up, down].
-static func _covers(world: Node, who: CrewMember) -> Array[bool]:
-	var out: Array[bool] = [false, false]
-	var aims: Dictionary = world.hull.who_aims(world.seats.keys(), [], world.combat.picks())
+## The turrets this seat would have with a fighter in the sight there, high or low.
+## One that someone else is busy with does not count, nor one that a person needs who
+## would have no other.
+static func _would_have(world: Node, who: CrewMember, look: Vector2) -> Array[String]:
+	var firing: Array[String] = []
+	var tracking: Array = world.combat.tracking()
+	var looks := {who.station: look}
+	var people: Array[String] = []
+	for other: CrewMember in world.crew.values():
+		if other != who and other.seated and not other.down:
+			looks[other.station] = Vector2(other.look_yaw, other.look_pitch)
+			if other.firing:
+				firing.append(other.station)
+			if other.id > 0 and other.station in tracking:
+				people.append(other.station)
+	if not who.station in tracking:
+		tracking.append(who.station)
+	var picks: Dictionary = world.combat.picks()
+	var aims: Dictionary = world.hull.who_aims(world.seats.keys(), firing, picks, tracking, looks)
+	for station in people:
+		if not station in aims.values():
+			for turret: String in world.hull.who_aims([station], [], picks):
+				if world.hull.bears(turret, looks[station]):
+					aims.erase(turret)
+	var out: Array[String] = []
 	for turret: String in aims:
-		if aims[turret] == who.station:
-			var both: bool = who.hull.turrets[turret].has("turns")
-			out[0] = out[0] or both or who.hull.turrets[turret].up
-			out[1] = out[1] or both or not who.hull.turrets[turret].up
+		if aims[turret] == who.station and world.hull.bears(turret, look):
+			out.append(turret)
 	return out
 
 
@@ -53,7 +73,7 @@ static func in_reach(world: Node, who: CrewMember) -> Array[Array]:
 	if world.combat.fighters.is_empty() or not who.seated:
 		return out
 	var seat: Dictionary = who.hull.stations[who.station]
-	var covers := _covers(world, who)
+	var known := {}               # a rough direction -> whether there are guns for it
 	var back: Basis = world.flight.shown.basis().inverse()
 	for f: Fighter in world.combat.fighters.values():
 		if f.phase == Fighter.DOWN:
@@ -61,8 +81,14 @@ static func in_reach(world: Node, who: CrewMember) -> Array[Array]:
 		var way: Vector3 = back * f.shown_at
 		var turn := absf(angle_difference(seat.get("face", 0.0), atan2(-way.x, -way.z)))
 		var tilt := atan2(way.y, Vector2(way.x, way.z).length())
-		var high: float = seat.get("up", 1.45) if covers[0] else -0.02
-		var low: float = seat.get("down", -1.45) if covers[1] else 0.02
+		var look := Vector2(atan2(-way.x, -way.z), tilt)
+		var about := Vector2i(roundi(look.x * 5.0), -1 if tilt < -0.02 else (1 if tilt > 0.02 else 0))
+		if not known.has(about):
+			known[about] = not _would_have(world, who, look).is_empty()
+		if not known[about]:
+			continue
+		var high: float = seat.get("up", 1.45)
+		var low: float = seat.get("down", -1.45)
 		var turns: float = seat.get("turns", 2.3)
 		if seat.get("round", false) and Vector2(turn / turns, tilt / (high if tilt > 0.0 else low)).length() > 0.93:
 			continue
@@ -100,6 +126,8 @@ func drive(delta: float, busy: Dictionary) -> void:
 	# Nobody holds still: worse on a new or fast target, when hurt, and in a shaking plane.
 	var weak: float = 1.0 - game.wounds.strength(member.id)
 	var off: float = deg_to_rad(lerpf(SHAKY.x, SHAKY.y, skill)) * (1.0 + 1.6 * _settle + 1.5 * weak + 1.2 * game.combat.shake) + _rate * lerpf(BEHIND.x, BEHIND.y, skill)
+	if member.hull.stations[member.station].has("around") and not member.hull.by_eye(member.station):
+		off *= PEDESTAL
 	var yaw: float = atan2(-way.x, -way.z) + off * (sin(_clock * 1.7) + 0.6 * sin(_clock * 3.9 + 1.3)) * 0.9
 	var pitch: float = atan2(way.y, Vector2(way.x, way.z).length()) + off * (sin(_clock * 2.1 + 0.7) + 0.6 * sin(_clock * 4.6)) * 0.6
 	var swing := lerpf(SWING.x, SWING.y, skill) * (1.0 - 0.5 * weak)
@@ -155,9 +183,11 @@ func _look_about(delta: float) -> void:
 	if _scan_for <= 0.0:
 		_scan_for = randf_range(1.6, 4.5)
 		var turns: float = minf(seat.get("turns", 2.3), 2.6)
-		var covers := _covers(game, member)
-		_scan = Vector2(seat.get("face", 0.0) + randf_range(-0.8, 0.8) * turns,
-			randf_range(0.7 * maxf(seat.get("down", -0.5), -0.6) if covers[1] else 0.02, 0.6 * minf(seat.get("up", 0.6), 0.8) if covers[0] else -0.02))
+		var way: float = seat.get("face", 0.0)
+		var above := seat.has("turrets") and not _would_have(game, member, Vector2(way, 0.3)).is_empty()
+		var below := seat.has("turrets") and not _would_have(game, member, Vector2(way, -0.3)).is_empty()
+		_scan = Vector2(way + randf_range(-0.8, 0.8) * turns,
+			randf_range(0.7 * maxf(seat.get("down", -0.5), -0.6) if below or not above else 0.02, 0.6 * minf(seat.get("up", 0.6), 0.8) if above or not below else -0.02))
 	member.look_yaw = rotate_toward(member.look_yaw, _scan.x, 0.55 * delta)
 	member.look_pitch = move_toward(member.look_pitch, _scan.y, 0.35 * delta)
 	member.limit_look()

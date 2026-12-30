@@ -30,7 +30,7 @@ To play together, see [how to host and join](https://github.com/stephenlawson/bo
 
 ![Fighters attacking](docs/images/fight.jpg)
 
-![A side gunner firing](docs/images/side_gun.jpg)
+![The right blister, with the sight that steers the turrets](docs/images/blister.jpg)
 
 ![The tail gunner's view](docs/images/tail_gunner.jpg)
 
@@ -38,7 +38,7 @@ To play together, see [how to host and join](https://github.com/stephenlawson/bo
 
 ![The tail from outside](docs/images/tail.jpg)
 
-![Gunners' cabin](docs/images/gunners.jpg)
+![Gunners' cabin, with the switch box between the blisters](docs/images/gunners.jpg)
 
 ![Cockpit](docs/images/cockpit.jpg)
 
@@ -131,15 +131,24 @@ The navigator gets a chart with the plane's real position and the heading to ste
 | Left button | Fire |
 | Right button | Look closer |
 | Q | In the B-29: aim just one of your turrets, then the next, then all of them again |
+| T | In the B-29's blisters: throw the switch for the turret you picked, or else for the rear belly turret |
 
-| B-29 seat | First call on | Also gets, when nobody with first call shoots them |
+In the B-29 nobody touches a gun. Everyone looks through a sight, and the turrets follow. Who gets which one is taken from the diagram in the plane's maintenance manual:
+
+| B-29 seat | First call on (primary control) | Also gets, while those before them are not busy (secondary control) |
 |---|---|---|
 | Bombardier | Both front turrets | |
 | Top gunner | Rear top turret | Front top turret |
-| Left and right gunner | The gun at the window, and the rear belly turret | Front belly turret, and the tail guns if nobody sits there |
+| Left and right gunner, in the blisters | Rear belly turret | Front belly turret and tail guns |
 | Tail gunner | The tail guns. Crawl there through the round door at the back of the gunners' cabin | |
 
-The real B-29 shared its turrets out much like this. When two gunners could use the same one, it goes to whoever is shooting, and the line at the bottom left says which ones are yours. Turrets stop before they point at your own plane. **The B-17's side guns do not:** nothing but your own care keeps them off your wings, engines and tail, and a few seconds of fire can cost you an engine.
+**Busy** means shooting, or having a fighter in the sight. The turret then stays with whoever comes first, and passes on within a second or so once they let go. The line at the bottom left says which ones are yours.
+
+**The switch box** stands on the floor between the blisters. Both gunners there can use the same three turrets, so each has a switch that says which blister comes first. Throw it with T from the seat, or walk up, look at the switch and press E. If an AI gunner sits opposite, they leave first call to you. The blisters' belly turrets only shoot level and downward, so leave what is above you to the top gunner.
+
+![The switch box between the blisters](docs/images/switch_box.jpg)
+
+Turrets stop before they point at your own plane. **The B-17's side guns do not:** nothing but your own care keeps them off your wings, engines and tail, and a few seconds of fire can cost you an engine.
 
 **Finding fighters:** a frame marks each one in view, and an arrow points to the others, with the distance. Red ones are attacking. M, or the start screen, turns the marks off for a harder game. It only changes your own screen.
 

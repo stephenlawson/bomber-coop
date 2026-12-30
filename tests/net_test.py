@@ -15,6 +15,7 @@ SECONDS = 30
 MISSION_SECONDS = 56
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
 LATE = 18          # seconds until the fourth player joins, where there is one
+AT_ONCE = 4        # scenarios
 WARP = 20  # covers ground 20 times faster, handles the same
 
 BAD = ["--lag=100", "--jitter=40", "--loss=5"]
@@ -163,6 +164,8 @@ def bay_problems(rows):
     for name, r in rows:
         if r["bay"]["open"] != [True, True]:
             out.append(f"{name}: doors {r['bay']['open']}")
+        if r["bay"]["first"] != {"lower_front": "right", "lower_back": "right", "tail": "right"}:
+            out.append(f"{name}: turret switches {r['bay']['first']}")
         if r["wounds"]["dead"] != host["wounds"]["dead"]:
             out.append(f"{name}: dead {r['wounds']['dead']}, the host {host['wounds']['dead']}")
         if name in ("host", "pilot") and not 30.0 < r["bay"]["fell"] < 1200.0:
@@ -260,17 +263,18 @@ def problems(name, r, plane):
     return out
 
 
-def main():
+def fly(scenarios):
+    """Flies a few scenarios at once and says whether any of them failed."""
     base = Path(tempfile.mkdtemp(prefix="bomber-net-"))
     running = {}
-    for i, (title, extra) in enumerate(SCENARIOS.items()):
+    for i, (title, extra) in enumerate(scenarios.items()):
         folder = base / str(i)
         folder.mkdir()
         port = PORT + i
         running[title] = (folder, [
             start("host", port, folder, extra, ["--host", "--bot=left" if "fight" in title or "medic" in title or "fires" in title else "--bot=walker"])])
     time.sleep(1.5)
-    for i, (title, extra) in enumerate(SCENARIOS.items()):
+    for i, (title, extra) in enumerate(scenarios.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
         extra = [x for x in extra if not x.startswith(("--plane", "--bombs"))]
@@ -301,9 +305,9 @@ def main():
             continue
         procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=pilot", "--from=2", "--until=11", "--again=17"]))
         procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=walker"]))
-    if any("fires" in title or "pistol" in title or "bay" in title for title in SCENARIOS):
+    if any("fires" in title or "pistol" in title or "bay" in title for title in scenarios):
         time.sleep(LATE)
-        for i, (title, extra) in enumerate(SCENARIOS.items()):
+        for i, (title, extra) in enumerate(scenarios.items()):
             if "fires" in title or "pistol" in title or "bay" in title:
                 running[title][1].append(start("late", PORT + i, running[title][0], [x for x in extra if not x.startswith("--plane")], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
@@ -314,7 +318,7 @@ def main():
             except subprocess.TimeoutExpired:
                 p.kill()
         found, rows = [], []
-        plane = "b17" if "--plane=b17" in SCENARIOS[title] else "b29"
+        plane = "b17" if "--plane=b17" in scenarios[title] else "b29"
         for name in ["host", "pilot", "walker"] + ["late"] * ("fires" in title or "pistol" in title or "bay" in title):
             path = folder / (name + ".json")
             log = (folder / (name + ".log")).read_text(errors="replace")
@@ -364,14 +368,25 @@ def main():
                 print(f"           rounds fired {r['pistols']['mine']}  holes {len(r['pistols']['holes'])}  dead {r['wounds']['dead']}")
             if "bay" in title:
                 print(f"           doors {r['bay']['open']}  saw a fall of {r['bay']['fell']:.0f} m, {r['bay']['hop']:.1f} m a frame at most  dead {r['wounds']['dead']}")
-            if "--bloodied" in SCENARIOS[title]:
+            if "--bloodied" in scenarios[title]:
                 print(f"           blood in {len(r['blood'])} places")
             if "fires" in title:
                 f = r["fires"]
                 print(f"           fires {f['started']}  put out {f['put_out']}  burning {f['burning']}  held {f['held']}  engines burning {f['engines']}  engine extinguishers {f['bottles']}")
         for line in list(dict.fromkeys(found))[:9]:
             print(f"   {'(expected) ' if must_fail else ''}{line}")
-    print("\nReports:", base)
+    print("\nReports:", base, flush=True)
+    return failed
+
+
+def main():
+    # Each scenario is three or four copies of the game. More of them at once overload
+    # the PC, and then copies lag or never get to report. The long ones go together.
+    left = sorted(SCENARIOS.items(), key=lambda one: "--mission" in one[1])
+    failed = False
+    while left:
+        failed = fly(dict(left[:AT_ONCE])) or failed
+        left = left[AT_ONCE:]
     sys.exit(1 if failed else 0)
 
 

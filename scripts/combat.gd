@@ -58,6 +58,8 @@ var _plane := Basis.IDENTITY         # how the bomber is turned in the world
 var _moving := Vector3.ZERO          # how fast it flies
 var _gun_timers: Dictionary = {}
 var _bursts: Dictionary = {}         # turret -> rounds since the trigger went down
+var _clock := 0.0
+var _tracked: Dictionary = {}       # station -> when it last had a fighter in the sight
 var _framed := 0.0                   # how wide the fighter in my sight looks
 var _speakers: Dictionary = {}       # turret -> AudioStreamPlayer3D
 var tally: Dictionary = {}           # id -> [rounds, hits], for the tests
@@ -452,6 +454,7 @@ func splinters(places: PackedVector3Array) -> void:
 # --- every frame, on every PC -----------------------------------------------
 
 func update(delta: float) -> void:
+	_clock += delta
 	_reads_bomber()
 	if game.hull.holes:
 		game.hull.holes.show_sun(game.outside.way_to_sun())
@@ -473,7 +476,7 @@ func update(delta: float) -> void:
 	var mine: CrewMember = game.me()
 	var shooting: Dictionary = {}     # turret -> whose rounds count on this PC, or 0
 	var stuck := mine != null and mine.firing
-	aims = game.hull.who_aims(points.keys(), triggers.keys().filter(func(s: String) -> bool: return triggers[s].firing), picks())
+	aims = game.hull.who_aims(points.keys(), triggers.keys().filter(func(s: String) -> bool: return triggers[s].firing), picks(), tracking(), looks)
 	for turret: String in aims:
 		var member: CrewMember = triggers[aims[turret]]
 		if member.firing:
@@ -601,6 +604,11 @@ func picks() -> Dictionary:
 	return out
 
 
+## Stations with a fighter in the sight, or that had one a moment ago.
+func tracking() -> Array:
+	return _tracked.keys().filter(func(station: String) -> bool: return _clock - _tracked[station] < 1.2)
+
+
 ## What the turrets should point at, measured inside the plane. The real B-29
 ## had a computer that aimed ahead of whatever the gunner kept in the sight, so
 ## this one does too. Holding the fighter in the middle is still your job.
@@ -617,6 +625,8 @@ func aim_point(member: CrewMember) -> Vector3:
 		if f.phase != Fighter.DOWN and way.length() < 1300.0 and look.angle_to(way) < least:
 			least = look.angle_to(way)
 			best = f
+	if best:
+		_tracked[member.station] = _clock
 	if member.is_me or member.watched:
 		_framed = atan(WINGS / best.shown_at.distance_to(eye)) if best else 0.0
 	if best == null:

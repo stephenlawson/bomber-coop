@@ -2,13 +2,15 @@
 
 **[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 270 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
-## New in v0.4
+## New in v0.5
 
-- **Six bomb sizes,** from 100 to 2,000 lb. Small ones come in large numbers and only pock the roofs of big halls, a 2,000 lb bomb flattens one and hurts its neighbors, and the armor piercing one hits hard but not wide. The host picks the load in the menu, or with L before take-off.
-- **The rest of the B-17 looks like the nose now:** the radio room, the waist, the bomb bay and the back of the cockpit are new, built after photographs.
-- **Calmer flak.** The flashes no longer blind the ball gunner.
+- **The B-29's side windows are real blisters now,** with the pedestal sight of the real plane instead of a hand-held gun. Through the sight you see a ring of 12 dots and the wingspan dial.
+- **Turrets are shared like in the real B-29,** with primary and secondary control as in its maintenance manual. A switch box between the blisters says which of those two gunners comes first. It works with T from the seat, or with E on foot.
+- **A new B-29 interior:** cockpit, radio and navigator's places, gunners' cabin, back room and tail, after a walk-through of a real one.
+- **Open the bomb bay doors.** The round doors have a window to look at the bombs. Once the bombs are gone you can climb in, and fall out if the belly is open.
+- **Real B-29 bomb loads,** with incendiary clusters, the 4,000 lb bomb and one Pumpkin.
 
-It does not work together with v0.3, so everyone needs the new download.
+It does not work together with v0.4, so everyone needs the new download.
 
 ## Start
 

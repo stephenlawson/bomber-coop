@@ -9,17 +9,21 @@ const MID := HullB29.AFT_WALL
 const BACK := HullB29.BACK_WALL
 const DOME := HullB29.DOME
 
+var levers: Dictionary = {}        # turret -> its switch on the box between the blisters
+
 
 ## Gives back the part of the top gunner's seat that turns.
 func build() -> Node3D:
 	_use_paints()
 	_add_pedestal()
 	for side: float in [-1.0, 1.0]:
+		_add_window_frame(side)
 		_add_window_seat(side)
 		_add_control_box(side)
 		_add_computers(side)
 	_add_radar()
 	_add_shelf()
+	_add_switch_box()
 	_finish("gunners_cabin", 12.0)
 	return _turning_seat()
 
@@ -123,6 +127,51 @@ func _add_window_seat(side: float) -> void:
 			_kit.bar("strap", place * (strap[i] - along * 0.002), place * (strap[i + 1] + along * 0.002), 0.042, 0.004, place.basis * (Vector3(s, 0.3, 0) if i < 3 else Vector3.UP))
 
 
+## The deep frame round the blister, and the bracket on its sill that carries the sight.
+func _add_window_frame(side: float) -> void:
+	const AT := HullB29.BLISTER
+	var into := Vector3(-side, 0, 0)
+	var rows: Array[PackedVector3Array] = []
+	for step: Array in [[0.386, 0.004], [0.390, 0.022], [0.402, 0.048], [0.424, 0.064], [0.436, 0.066], [0.478, 0.066], [0.488, 0.062], [0.492, 0.050], [0.492, 0.0]]:
+		var row := PackedVector3Array()
+		for i in 96:
+			var a := i * TAU / 96.0
+			row.append(_hull._beside(side, AT.y + sin(a) * step[0], AT.z + cos(a) * step[0], -step[1]))
+		rows.append(row)
+	_folded_soft(_kit, "deep", rows, into)
+	for i in 52:
+		var a := i * TAU / 52.0
+		_rivet(_kit, "zinc" if i % 13 == 6 else "rivets_deep", _hull._beside(side, AT.y + sin(a) * 0.458, AT.z + cos(a) * 0.458, -0.066), into, 0.0075 if i % 13 == 6 else 0.0052)
+	# A sheet of metal, bent down over the sill.
+	const WIDE := 0.200
+	var hinge := HullB29.SIDE_HINGE * Vector3(side, 1, 1)
+	var top := hinge + Vector3(0, SightingStation.BASE * HullB29.SIDE_SIGHT, 0)
+	var wall := _hull._beside(side, top.y - 0.03, AT.z, -0.050)
+	var foot := _hull._beside(side, top.y - 0.200, AT.z, -0.040)
+	var near := Vector3(hinge.x - 0.078 * side, top.y, AT.z)
+	_kit.bar("deep", near - Vector3(0, 0.005, 0), Vector3(wall.x, top.y - 0.005, AT.z), WIDE, 0.010, Vector3.UP)
+	_kit.bar("deep", near - Vector3(0, 0.003, 0), near + Vector3(0, -0.052, 0), WIDE, 0.008, into)
+	_kit.bar("deep", near + Vector3(0, -0.049, 0), foot, WIDE, 0.008, into)
+	for z: float in [-0.5, 0.5]:
+		var sheet := SurfaceTool.new()
+		sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var off := Vector3(0, 0, WIDE * z)
+		var corner := Vector3(wall.x, top.y - 0.005, AT.z) + off
+		for n: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			SightingStation._tri(sheet, near + off, near + off + Vector3(0, -0.050, 0), foot + off, n, n, n)
+			SightingStation._tri(sheet, near + off, foot + off, corner, n, n, n)
+		_kit.add("deep", sheet.commit(), Transform3D.IDENTITY)
+	for z: float in [-0.075, 0.0, 0.075]:
+		_screw("zinc", near + Vector3(-0.004 * side, -0.028, z), into, 0.0070)
+		var slope := (foot - near - Vector3(0, -0.049, 0)).cross(Vector3.BACK).normalized()
+		slope *= signf(slope.dot(into))
+		_screw("zinc", foot.lerp(near + Vector3(0, -0.049, 0), 0.22) + slope * 0.004 + Vector3(0, 0, z), slope, 0.0070)
+	# White cables from the sight to the control box and down behind the seat.
+	var low := top + Vector3(-0.055 * side, 0.030, 0.0)
+	_loom([low + Vector3(0, 0, 0.075), top + Vector3(-0.12 * side, -0.05, 0.15), _hull._beside(side, top.y - 0.16, AT.z + 0.34, -0.060), _hull._beside(side, -0.20, AT.z + 0.58, -0.055), _hull._beside(side, -0.12, AT.z + 0.64, -0.055)], 4, 0.0050)
+	_loom([low + Vector3(0, 0, -0.075), top + Vector3(-0.11 * side, -0.08, -0.13), _hull._beside(side, top.y - 0.25, AT.z - 0.17, -0.060), _hull._beside(side, HullB29.AFT + 0.34, AT.z - 0.24, -0.050), _hull._beside(side, HullB29.AFT + 0.12, AT.z - 0.26, -0.060)], 3, 0.0050)
+
+
 ## The box beside each window that says which turrets the gunner has.
 func _add_control_box(side: float) -> void:
 	var box := _hung(side, 0.02, HullB29.BLISTER.z + 0.66, 0.050)
@@ -138,6 +187,53 @@ func _add_control_box(side: float) -> void:
 	_dial(air, Vector3(-0.0, 0.040, 0.030), 0.024, 0.65)
 	_knob(air, Vector3(0.0, -0.035, 0.030), 0.014, 0.5)
 	_hose_run("rubber", [air * Vector3(0, -0.08, 0.01), air * Vector3(0.01, -0.22, 0.02), air * Vector3(0.03 * side, -0.36, 0.05), air * Vector3(0.09 * side, -0.30, 0.07), air * Vector3(0.10 * side, -0.16, 0.05)], 0.0110, 30)
+
+
+## The black box on the floor between the two blisters. Its three switches say which
+## of them comes first on the front belly turret, the rear one and the tail guns.
+func _add_switch_box() -> void:
+	const WHITE := Color(0.74, 0.73, 0.68)
+	const HALF := 0.130
+	var face := HullB29.SWITCH_BOX
+	var side := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3.ZERO)
+	var line := PackedVector2Array([Vector2(1.990, AFT), Vector2(2.258, AFT), Vector2(2.258, -0.614), Vector2(2.131, -0.364), Vector2(1.990, -0.364)])
+	SightingStation._slab(_kit, "panel", line, -HALF, HALF, 0.006, side)
+	for x: float in [-1.0, 1.0]:              # hinges and screws on its sides
+		_kit.box("brass", Vector3((HALF + 0.002) * x, -0.50, 2.090), Vector3(0.004, 0.085, 0.014))
+		for y: float in [-0.94, -0.70, -0.535, -0.465]:
+			for z: float in [2.030, 2.215] if y < -0.6 else [2.074, 2.106]:
+				_screw("zinc", Vector3((HALF + 0.001) * x, y, z), Vector3(x, 0, 0), 0.0065)
+	# The plate, with a white line round it.
+	_kit.box("black", face * Vector3(0, 0, 0.0035), Vector3(0.156, 0.226, 0.003), face.basis)
+	for x: float in [-1.0, 1.0]:
+		_kit.box("white", face * Vector3(0.0755 * x, 0, 0.0052), Vector3(0.0028, 0.222, 0.0006), face.basis)
+		_kit.box("white", face * Vector3(0, 0.1105 * x, 0.0052), Vector3(0.1535, 0.0028, 0.0006), face.basis)
+		for y: float in [-0.098, 0.098]:
+			_screw("zinc", face * Vector3(0.064 * x, y, 0.005), face.basis.z, 0.0055)
+		var upright := face * Transform3D(Basis(Vector3.BACK, PI * 0.5 * -x), Vector3(0.066 * x, 0.012, 0.0056))
+		_words("LEFT BLISTER" if x < 0.0 else "RIGHT BLISTER", upright, 0.0100, WHITE)
+	_words("PRIMARY CONTROL", face * Transform3D(Basis.IDENTITY, Vector3(0, -0.094, 0.0056)), 0.0105, WHITE)
+	var names := {"lower_front": "FORWARD TURRET", "lower_back": "REAR TURRET", "tail": "TAIL MOUNT"}
+	for turret: String in names:
+		var at: Vector3 = face.affine_inverse() * _hull.switch_at(turret)
+		_words(names[turret], face * Transform3D(Basis.IDENTITY, at + Vector3(0, 0.0235, 0.0056)), 0.0098, WHITE)
+		_kit.tube("zinc", face * (at + Vector3(0, 0, 0.005)), face * (at + Vector3(0, 0, 0.0085)), 0.0100, -1.0, 6)
+		_kit.tube("zinc", face * (at + Vector3(0, 0, 0.0085)), face * (at + Vector3(0, 0, 0.0145)), 0.0064, -1.0, 16)
+		for x: float in [-0.037, 0.037]:
+			_screw("zinc", face * (at + Vector3(x, 0, 0.005)), face.basis.z, 0.0042)
+		var mount := Node3D.new()
+		mount.transform = face * Transform3D(Basis.IDENTITY, at + Vector3(0, 0, 0.012))
+		_hull.add_child(mount)
+		var lever := Node3D.new()
+		mount.add_child(lever)
+		var kit := MeshKit.new()
+		kit.material("zinc", _paints.zinc)
+		kit.tube("zinc", Vector3.ZERO, Vector3(0, 0, 0.022), 0.0030, 0.0050, 14)
+		kit.ball("zinc", Vector3(0, 0, 0.0225), Vector3.ONE * 0.0108)
+		kit.finish(lever)
+		levers[turret] = lever
+	# A thick cable into the floor.
+	_hose_run("rubber", [Vector3(-HALF, -0.86, 2.08), Vector3(-HALF - 0.05, -0.87, 2.08), Vector3(-HALF - 0.085, -0.93, 2.09), Vector3(-HALF - 0.09, AFT, 2.09)], 0.0130, 20)
 
 
 # --- the computers ------------------------------------------------------------------------------

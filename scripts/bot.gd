@@ -116,6 +116,7 @@ func _jump(mine: CrewMember) -> void:
 	if _goal < 2 and _time > 3.0 + _goal:
 		mine.climb_to(game.hull.doorways[_goal].near)
 		doors.ask_door.rpc_id(1, _goal, true)
+		game.switches.throw("tail" if _goal == 0 else "lower_back")
 		_goal += 1
 	elif _goal == 2 and _time > 6.0 and doors.open[1]:
 		doors.use(mine, {"way": 1, "do": "go"})

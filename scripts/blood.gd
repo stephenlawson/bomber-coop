@@ -359,7 +359,7 @@ func _stays(node: MeshInstance3D) -> bool:
 	var look := node.get_active_material(0)
 	if look is ShaderMaterial:
 		var kind := (look as ShaderMaterial).shader.resource_path.get_file()
-		return not (kind.contains("glass") or kind in ["gauge.gdshader", "reticle.gdshader", "dot_ring.gdshader", "dome.gdshader"])
+		return not (kind.contains("glass") or kind in ["gauge.gdshader", "reticle.gdshader", "dot_ring.gdshader", "dome.gdshader", "blister.gdshader"])
 	return not (look is BaseMaterial3D and (look as BaseMaterial3D).emission_enabled)
 
 

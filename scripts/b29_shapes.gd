@@ -12,6 +12,7 @@ func _use_paints() -> void:
 	if not _paints.has("leaf"):
 		_paints.merge({
 			"leaf": Materials.painted(Color(0.375, 0.415, 0.275), 0.10, 0.10, 0.58), "leaf_wall": Materials.painted(Color(0.36, 0.40, 0.265), 0.08, 0.10, 0.60, true),
+			"deep": Materials.painted(Color(0.105, 0.190, 0.165), 0.025, 0.12, 0.48),
 			"primer": Materials.painted(Color(0.42, 0.435, 0.235), 0.10, 0.10, 0.55), "armor": Materials.painted(Color(0.29, 0.295, 0.195), 0.06, 0.12, 0.62),
 			"cloth_wall": _quilt(Color(0.345, 0.385, 0.275)), "tape": Materials.painted(Color(0.245, 0.275, 0.19), 0.0, 0.0, 0.92),
 			"khaki": Materials.painted(Color(0.40, 0.385, 0.275), 0.0, 0.0, 0.90), "wire": Materials.painted(Color(0.70, 0.69, 0.62), 0.0, 0.0, 0.62),
@@ -22,7 +23,7 @@ func _use_paints() -> void:
 		})
 	for key: String in _paints:
 		_kit.material(key, _paints[key])
-	for key: String in ["leaf", "drum", "zinc"]:
+	for key: String in ["leaf", "drum", "zinc", "deep"]:
 		_rivets["rivets_" + key] = []
 
 

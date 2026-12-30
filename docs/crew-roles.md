@@ -22,7 +22,7 @@ What makes it a good co-op plane:
 
 - The flight engineer has a full station with the engine gauges and throttles, so the pilot depends on them.
 - The top gunner and bombardier do not touch their guns. They aim sights, and turrets elsewhere on the plane follow. One gunner can control several turrets.
-- The real side gunners worked that way too. **The game changes this:** they hold a real gun at an open window, because that is clearer and more fun.
+- The side gunners work that way too, behind their glass blisters. A switch box between them says which of the two comes first on each turret they share. (Until v0.4 the game gave them a hand-held gun at an open window.)
 - The crew is split into two cabins joined by a long crawl tunnel, so helping someone at the other end takes real time.
 
 In the game so far: pilot, bombardier, navigator, engineer, top, left, right and tail gunner have seats. Radio and radar have their equipment but no seat yet. The tail guns follow the other gunners while nobody sits in the tail.

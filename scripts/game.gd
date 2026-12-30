@@ -21,6 +21,7 @@ var wounds := Wounds.new()
 var fires := Fires.new()
 var engine_fires := EngineFires.new()
 var bay_doors := BayDoors.new()
+var switches := TurretSwitches.new()
 var sight := BombSight.new()
 var ai := CrewAI.new()
 var spectator := Spectator.new()
@@ -84,6 +85,9 @@ func _ready() -> void:
 	bay_doors.name = "BayDoors"
 	bay_doors.game = self
 	add_child(bay_doors)
+	switches.name = "TurretSwitches"
+	switches.game = self
+	add_child(switches)
 	sidearm.name = "Sidearm"
 	sidearm.game = self
 	add_child(sidearm)
@@ -325,13 +329,13 @@ func hello(player: String) -> void:
 		if not Net.is_host() or not sender in multiplayer.get_peers():
 			return
 		roster[sender] = player.strip_edges().left(16)
-		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack())
+		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
 
 @rpc("authority", "reliable")
-func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array) -> void:
+func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: String, kills: Dictionary, mission_state: Array, hurt: Array, struck: PackedVector3Array, ablaze: Array, engines_ablaze: Array, ways: Array, first: Dictionary) -> void:
 	Net.receive(true, func() -> void:
 		if plane != hull.title:
 			_use_plane(plane)
@@ -343,6 +347,7 @@ func welcome(state: PackedFloat64Array, taken: Dictionary, epoch: int, plane: St
 		fires.apply(ablaze)
 		engine_fires.apply(engines_ablaze)
 		bay_doors.apply(ways)
+		switches.apply(first)
 		_board()
 		_apply_seats(taken, epoch))
 
@@ -435,6 +440,7 @@ func _give_seat(id: int, station: String) -> void:
 	if station != "":
 		now[station] = id
 	set_seats(now)
+	switches.sat_down(id, station)
 
 
 func leave_seat(id: int) -> void:
@@ -664,7 +670,7 @@ func _spectate(event: InputEvent) -> bool:
 		if event.pressed and not event.echo and spectator.on():
 			spectator.watch(0) if spectator.watching != 0 else spectator.next(1)
 		return true
-	return event is InputEventKey and (event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C, KEY_X, KEY_Q] or event.physical_keycode >= KEY_0 and event.physical_keycode <= KEY_9)
+	return event is InputEventKey and (event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C, KEY_X, KEY_Q, KEY_T] or event.physical_keycode >= KEY_0 and event.physical_keycode <= KEY_9)
 
 
 ## Gunners can lean in for a closer look.
@@ -726,10 +732,11 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 			var away := Vector2(at.x - passage.near.x, at.z - passage.near.z).length()
 			out.append({"passage": passage, "spot": passage.get("spot", passage.near), "name": passage.get("name", passage.label), "away": away, "near": away < PASSAGE_REACH, "label": passage.label})
 	out.append_array(fires.choices(mine))
+	out.append_array(switches.choices(mine))
 	for choice in out:
 		choice.off = _off_center(mine, choice.spot)
 		# An extinguisher or a bomb bay door next to another door or a seat only counts when you look at it.
-		if (choice.has("tool") or choice.has("way")) and choice.off > 0.6:
+		if (choice.has("tool") or choice.has("way")) and choice.off > 0.6 or choice.has("switch") and choice.off > 0.35:
 			choice.off += TAU
 	return out
 
@@ -856,6 +863,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_Q:
 				_next_turret(mine)
+			KEY_T:
+				switches.throw(switches.mine_to_throw(mine))
 			KEY_C:
 				_list_open = not _list_open
 			KEY_E:
@@ -868,6 +877,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					bay_doors.use(mine, what)
 				elif what.has("seat"):
 					ask_for_seat.rpc_id(1, what.seat)
+				elif what.has("switch"):
+					switches.throw(what.switch)
 				elif what.has("tool"):
 					fires.use(mine, what.tool)
 				elif what.has("passage"):
@@ -1099,7 +1110,7 @@ func _update_hud(mine: CrewMember) -> void:
 			if mends:
 				help = "Left click fire   Right click look closer   Damaged engines and leaks mend while you hold your fire   E leave seat"
 			if (hull.stations[mine.station].turrets as Array).size() > 1:
-				help = help.replace("Right click", "Q pick a turret   Right click")
+				help = help.replace("Right click", "Q pick a turret   " + (switches.help(mine)) + "Right click")
 		elif mine.station == "navigator":
 			help = "F fold the chart away or open it   E leave seat"
 		elif mends:
@@ -1187,13 +1198,17 @@ func _guns(mine: CrewMember) -> String:
 		if who == mine.station:
 			have.append(hull.turrets[key].name)
 		elif who != "":
-			others.append("%s has the %s" % [hull.stations[who].label, hull.turrets[key].name])
+			others.append("%s (%s)" % [(hull.turrets[key].name as String).trim_suffix(" turret"), hull.stations[who].label])
 	var out := "    guns: " + (", ".join(have) if have else "none")
-	return out + (" only" if mine.pick > 0 and have else "") + ("    (" + ", ".join(others) + ")" if others else "")
+	out += (" only" if mine.pick > 0 and have else "") + ("    taken: " + ", ".join(others) if others else "")
+	return out
 
 
 func _why_blocked(mine: CrewMember) -> String:
-	return "Your guns cannot point there" if mine.station in combat.aims.values() else "Someone else has that turret. Q picks another"
+	if mine.look_pitch > -0.02 and combat.aims.values().has(mine.station) and combat.aims.keys().all(func(key: String) -> bool:
+			return combat.aims[key] != mine.station or not hull.turrets[key].up):
+		return "Your turret is under the plane and only shoots downward"
+	return "Your guns cannot point there" if mine.station in combat.aims.values() else "Someone else is using that turret"
 
 
 func _score() -> String:

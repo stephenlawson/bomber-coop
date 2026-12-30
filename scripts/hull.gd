@@ -83,6 +83,7 @@ var holes: BulletHoles         # not on a PC without a screen
 var _clear: Dictionary = {}    # turret -> its keep-out outline
 var _pivots: Dictionary = {}   # turret -> {base, guns}
 var _grips: Dictionary = {}    # station -> where its hands go
+var first: Dictionary = {}     # turret -> which blister gunner comes before the other
 var _sights: Dictionary = {}   # station -> {node, arm, foot}
 var _aim: Dictionary = {}      # turret -> Vector2
 var _on_target: Dictionary = {}
@@ -321,12 +322,15 @@ func _pointing(key: String) -> Basis:
 	return Basis.from_euler(Vector3(_aimed(key).y, _aimed(key).x, 0))
 
 
-## Which station has each turret. Where two could use one, it goes to whoever is
-## shooting. If both are, or neither, a gunner who picked just that turret goes
-## before one who has all of theirs, and then its "order" decides. The names settle
-## a draw, so that every PC gets the same answer. picks: station -> which of its
-## turrets the gunner chose, counting from 1, or 0 for all of them.
-func who_aims(manned: Array, shooting: Array = [], picks: Dictionary = {}) -> Dictionary:
+## Which station has each turret, by the rules of the real B-29. Each turret has a
+## list of who may use it, the first in line first ("order"). Whoever is first and
+## has a fighter in the sight or the trigger down has it, and once they let go it
+## passes to the next one who does. With nobody busy it follows the first in line,
+## except that a gunner who picked just that turret goes first.
+## picks: station -> which of its turrets the gunner chose, counting from 1, or 0 for
+## all of them. tracking: who has a fighter in the sight. looks: which way they look,
+## since a turret on the roof is no use to someone who looks down.
+func who_aims(manned: Array, shooting: Array = [], picks: Dictionary = {}, tracking: Array = [], looks: Dictionary = {}) -> Dictionary:
 	var out := {}
 	var rank := {}
 	var sorted := manned.duplicate()
@@ -338,14 +342,32 @@ func who_aims(manned: Array, shooting: Array = [], picks: Dictionary = {}) -> Di
 			if pick > 0 and i != pick - 1:
 				continue
 			var order: Array = turrets[guns[i]].get("order", [])
-			var place := order.find(station) if station in order else i
-			place -= (10 if station in shooting else 0) + (5 if pick > 0 else 0)
-			if stations[station].get("own", false):
-				place -= 100      # nobody else gets these guns while someone sits here
+			var place := (order.find(station) if station in order else i) * 2
+			if first.has(guns[i]) and first[guns[i]] != station and station in first.values() + ["left", "right"]:
+				place += 5            # the switch is on the other blister
+			var busy := (station in shooting or station in tracking) and (not looks.has(station) or bears(guns[i], looks[station]))
+			place -= 1000 if busy else (100 if pick > 0 else 0)
 			if not out.has(guns[i]) or place < rank[guns[i]]:
 				out[guns[i]] = station
 				rank[guns[i]] = place
 	return out
+
+
+## Whether a turret can point about this way.
+func bears(key: String, look: Vector2) -> bool:
+	var turret: Dictionary = turrets[key]
+	if turret.has("turns"):
+		return absf(angle_difference(turret.rest, look.x)) < turret.turns + 0.05 and absf(look.y) < turret.tilts + 0.05
+	return look.y > -0.05 if turret.up else look.y < 0.05
+
+
+## Where the switch for a turret is, and showing how the switches stand.
+func switch_at(_turret: String) -> Vector3:
+	return Vector3.ZERO
+
+
+func throw_switches(_at_once := false) -> void:
+	pass
 
 
 ## How far each turret must keep its guns above (or below) level so they never
@@ -827,7 +849,7 @@ func _add_station(station: String, size: float) -> Node3D:
 	# A knob on either side, which the hands lie over.
 	var knobs: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
-		knobs.append(Transform3D(Basis(Vector3.BACK, PI * 0.5 * side), Vector3((0.128 * size + 0.026) * side, -SightingStation.RISE * size, 0)))
+		knobs.append(Transform3D(Basis(Vector3.BACK, PI * 0.5 * side), Vector3((SightingStation.WHEEL * size + 0.012) * side, -SightingStation.RISE * size, 0)))
 	_grips[station] = {"node": node, "at": knobs, "post": "grip_thick" if size > 0.85 else "grip"}
 	_sights[station] = {"node": node, "yoke": yoke, "glass": glass, "reach": behind.z, "size": size, "dots": dots, "ring": 0.035}
 	return yoke

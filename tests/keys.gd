@@ -64,15 +64,46 @@ func _turrets() -> void:
 	var me: CrewMember = game.me()
 	var hull: Hull = game.hull
 	var all := ["bombardier", "top", "left", "right", "tail"]
-	_check(hull.who_aims(all) == {"lower_front": "bombardier", "upper_front": "bombardier", "left_gun": "left", "lower_back": "left", "right_gun": "right", "tail": "tail", "upper_back": "top"},
-		"with nobody shooting, everyone has their own: %s" % hull.who_aims(all))
-	_check(hull.who_aims(all, ["top"]).upper_front == "top", "the top gunner gets the front top turret while the bombardier does not shoot")
+	# As in the diagram in the maintenance manual.
+	_check(hull.who_aims(all) == {"lower_front": "bombardier", "upper_front": "bombardier", "lower_back": "left", "tail": "tail", "upper_back": "top"},
+		"with nobody busy, everyone has their own: %s" % hull.who_aims(all))
+	_check(hull.who_aims(all, ["top"]).upper_front == "top", "the top gunner gets the front top turret while the bombardier is not busy")
 	_check(hull.who_aims(all, ["top", "bombardier"]).upper_front == "bombardier", "the bombardier has first call on it")
-	_check(hull.who_aims(all, ["top", "bombardier"], {"top": 2}).upper_front == "top", "unless the top gunner picked just that one")
-	_check(hull.who_aims(all, ["top", "bombardier"], {"top": 2, "bombardier": 2}).upper_front == "bombardier", "and the bombardier did not")
-	_check(hull.who_aims(all, ["right", "left"], {"right": 2}).lower_back == "right", "a side gunner who picks the rear belly turret gets it")
-	_check(hull.who_aims(["top", "left", "right"]).lower_front == "left" and hull.who_aims(["top", "left", "right"]).tail == "left", "the side gunners cover for an empty nose and tail")
+	_check(hull.who_aims(all, ["top"], {}, ["bombardier"]).upper_front == "bombardier", "even with only a fighter in the sight")
+	_check(hull.who_aims(all, ["top"], {}, ["bombardier"], {"bombardier": Vector2(0, -0.4), "top": Vector2(PI, 0.4)}).upper_front == "top", "but not while looking down, where it cannot shoot")
+	_check(hull.who_aims(all, [], {"top": 2}).upper_front == "top", "with nobody busy, a gunner who picked just that one has it")
+	_check(hull.who_aims(all, ["left"]).tail == "left" and hull.who_aims(all, ["left", "tail"]).tail == "tail", "a blister gets the tail guns while the tail gunner is not busy")
+	_check(hull.who_aims(all, ["left"]).lower_front == "left" and hull.who_aims(all, ["left", "bombardier"]).lower_front == "bombardier", "and the front belly turret after the bombardier")
+	_check(hull.who_aims(all, ["left", "right"]).lower_back == "left" and hull.who_aims(all, ["left", "right"]).lower_front == "right", "between the blisters the switches decide")
+	_check(hull.who_aims(all, ["right"]).lower_back == "right", "the other blister gets it while the first is not busy")
+	_check(hull.who_aims(["top", "left", "right"]).lower_front == "right" and hull.who_aims(["top", "left", "right"]).tail == "left", "the blisters cover for an empty nose and tail")
 	_check(not hull.who_aims(["top"]).has("tail") and not hull.who_aims(["bombardier", "left"]).has("upper_back"), "nobody else can use the tail guns or the rear top turret")
+	# The switch box, from the seat and on foot.
+	await _tap(KEY_T)
+	_check(hull.first.lower_back == "left", "T does nothing on your feet")
+	game.ask_for_seat.rpc_id(1, "right")
+	await _wait(0.5)
+	_check(hull.first.values() == ["right", "right", "right"], "an AI gunner leaves first call to a person at the other blister")
+	hull.first = {"lower_front": "right", "lower_back": "left", "tail": "left"}
+	_check(game.switches.help(me).contains("take first call on the rear belly turret"), "the keys say so: %s" % game.switches.help(me))
+	await _tap(KEY_T)
+	_check(hull.first.lower_back == "right" and hull.who_aims(all, ["left", "right"]).lower_back == "right", "T in the right blister takes the rear belly turret")
+	_check(game.switches.help(me).contains("give up first call on the rear"), "and it says so: %s" % game._guns(me).strip_edges())
+	me.pick = 3
+	await _tap(KEY_T)
+	_check(hull.first.tail == "right" and hull.first.lower_back == "right", "with the tail guns picked, T throws their switch")
+	me.pick = 0
+	await _tap(KEY_E)
+	me.climb_to(Vector3(0.0, HullB29.AFT + 0.03, 2.75))
+	await _wait(0.4)
+	for turret: String in hull.first.keys():
+		var was: String = hull.first[turret]
+		var way: Vector3 = hull.switch_at(turret) - me.eye_transform().origin
+		me.look_yaw = atan2(-way.x, -way.z)
+		me.look_pitch = atan2(way.y, Vector2(way.x, way.z).length())
+		await _tap(KEY_E)
+		_check(hull.first[turret] != was, "looking at the switch for the %s and E throws it" % hull.turrets[turret].name)
+	hull.first = {"lower_front": "right", "lower_back": "left", "tail": "left"}
 	await _tap(KEY_Q)
 	_check(me.pick == 0, "Q does nothing on your feet")
 	await _tap(KEY_C)
@@ -326,7 +357,7 @@ func _through_the_tunnel(me: CrewMember) -> void:
 		game.ask_for_seat.rpc_id(1, side)
 		await _wait(0.4)
 		_check(me.station == side, "sits at the %s window, got '%s'" % [side, me.station])
-		_window_gun(me)
+		_window_sight(me)
 		game.ask_for_seat.rpc_id(1, "")
 		await _wait(0.4)
 
@@ -375,13 +406,49 @@ func _to_the_tail(me: CrewMember) -> void:
 				where.append("%.2f %.2f" % [angle_difference(PI, me.look_yaw), me.look_pitch])
 	_check(stuck == 0, "the tail gunner's head stays clear of the roof, %d of %d too close" % [stuck, looks])
 	_check(blind == 0, "the tail gunner always looks out through glass, %d of %d looks meet a frame %s" % [blind, looks, where.slice(0, 12)])
-	_check(hull.who_aims(["tail", "top", "left"], ["top", "left"]).tail == "tail", "the tail guns belong to the tail gunner")
+	_check(hull.who_aims(["tail", "top", "left"], ["top", "left", "tail"]).tail == "tail", "the tail gunner has first call on the tail guns")
 	await _tap(KEY_E)
 	_check(not me.seated and me.crawling and not hull.is_outside(me.shown_position()), "E gets up again, at %s" % me.shown_position())
 	me.look_yaw = 0.0
 	there = await _until(KEY_W, func() -> bool: return not me.crawling, 14.0)
 	_check(there and me.shown_position().z < HullB29.BACK_WALL and me.shown_position().y < HullB29.AFT + 0.1, "crawl back out, reached %s" % me.shown_position())
 	_check(me.fell_count == 0, "never fell out of the tail")
+
+
+## Swings a blister gunner's sight as far as it goes in every direction, and checks
+## that neither it nor the gunner's head touches the glass, the frame or the wall.
+func _window_sight(me: CrewMember) -> void:
+	var hull: HullB29 = game.hull
+	var side := -1.0 if me.station == "left" else 1.0
+	const SIZE := HullB29.SIDE_SIGHT
+	var closest := 1.0
+	var where := Vector2.ZERO
+	var head := 1.0
+	for i in 24:
+		me.look_yaw = hull.stations[me.station].face + sin(i * TAU / 24.0) * 3.0
+		me.look_pitch = cos(i * TAU / 24.0) * 3.0
+		me.limit_look()
+		var turn := Basis.from_euler(Vector3(me.look_pitch, me.look_yaw, 0))
+		var eye := me.eye_transform().origin
+		head = minf(head, absf(hull._beside(side, eye.y, eye.z).x) - absf(eye.x))
+		var parts: Array[Array] = []        # from the hinge: where, and how thick
+		for x: float in [-1.0, 1.0]:
+			parts.append([Vector3(0.196 * x, 0, 0), 0.028, turn])
+			parts.append([Vector3(0.168 * x, 0, 0), 0.042, turn])
+			parts.append([Vector3(0.064 * x, SightingStation.RISE + 0.06, -0.03), 0.010, turn])
+			parts.append([Vector3(0.110 * x, -0.08, -0.080), 0.030, Basis(Vector3.UP, me.look_yaw)])
+			parts.append([Vector3(0.140 * x, -0.17, -0.050), 0.010, Basis(Vector3.UP, me.look_yaw)])
+		parts.append([Vector3(0, SightingStation.RISE + 0.100, -0.090), 0.030, turn])
+		for part in parts:
+			var p: Vector3 = hull.stations[me.station].around + (part[2] as Basis) * (part[0] as Vector3) * SIZE
+			var off := Vector2(p.z - HullB29.BLISTER.z, p.y - HullB29.BLISTER.y) / HullB29.BLISTER_WIDE
+			var wall := absf(hull.on_blister(side, off).x if off.length() < 0.97 else hull._beside(side, p.y, p.z, -0.066).x)
+			var gap: float = wall - absf(p.x) - part[1] * SIZE
+			if gap < closest:
+				closest = gap
+				where = Vector2(me.look_yaw, me.look_pitch)
+	_check(closest > 0.0, "the %s sight never touches its blister, %.0f mm to spare at %.2f, %.2f" % [me.station, closest * 1000.0, where.x, where.y])
+	_check(head > 0.12, "the gunner's head stays clear of the wall, %.0f mm" % (head * 1000.0))
 
 
 ## Swings a window gun as far as it goes in every direction, and measures every
@@ -427,8 +494,6 @@ func _window_gun(me: CrewMember) -> void:
 
 ## How far a point is from the frame of its side window. Below 0 it is in the frame.
 func _to_the_edge(p: Vector3) -> float:
-	if game.hull is HullB29:
-		return 0.387 - Vector2(p.z - HullB29.BLISTER.z, p.y - HullB29.BLISTER.y).length()
 	var window := HullB17.WINDOW
 	var off := Vector2(absf(p.z - window.x), absf(p.y - window.y))
 	var half := Vector2(window.z, window.w) * 0.5
@@ -692,7 +757,8 @@ func _tracers() -> void:
 		# A turret that turns all the way round starts beside its own fin, not behind it.
 		var face: float = seat.get("face", 0.0) + (0.6 if seat.turns == INF else 0.0)
 		me.look_yaw = face
-		me.look_pitch = -0.3 if seat.get("up", 0.0) <= 0.0 else 0.15
+		# The blisters have the belly turret, which only points down.
+		me.look_pitch = -0.3 if seat.get("up", 0.0) <= 0.0 or hull is HullB29 and station in ["left", "right"] else 0.15
 		await _wait(1.2)
 		shots.clear()
 		var reach := minf(seat.turns, 0.45)

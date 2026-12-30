@@ -1,9 +1,9 @@
 class_name HullB29
 extends Hull
 ## The B-29. Two cabins, joined by a crawl tunnel over the bomb bays, and the
-## tail gunner's place at the end of a crawlway through the empty rear body. The side
-## gunners hold a gun at an open window. The top gunner and bombardier look
-## through a sight, and the turrets outside turn to follow them.
+## tail gunner's place at the end of a crawlway through the empty rear body. Nobody
+## holds a gun: every gunner looks through a sight, the side gunners out of a clear
+## blister, and the turrets outside turn to follow them.
 ##
 ## The nose is a downloaded cockpit, fitted by tools/prepare_b29.py. Everything
 ## behind the pilots is built here.
@@ -24,7 +24,12 @@ const HOOPS := 0.47
 const TUNNEL_LAMPS := [-7.0, -4.3, -1.6]
 const DOME := 1.47             # the top gunner's place along the plane
 const BLISTER := Vector3(1.40, 0.11, 1.75)
-const GUN := Vector3(1.28, 0.11, 1.75)    # where the right window's gun turns
+const BLISTER_WIDE := 0.392    # from its middle to its edge
+const BLISTER_DEEP := 0.265    # how far it bulges out of the skin
+const SIDE_SIGHT := 0.86       # how big the sight in it is
+const SIDE_HINGE := Vector3(1.265, BLISTER.y - SightingStation.RISE * SIDE_SIGHT, BLISTER.z)
+## The face of the switch box between the blisters, which looks back and up.
+const SWITCH_BOX := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0.8910065, -0.4539905), Vector3(0, 0.4539905, 0.8910065)), Vector3(0.0, -0.480, 2.190))
 const TAIL_WALL := 12.35       # the tail gunner's room is behind this
 const TAIL_END := 13.32        # as far back as you can crawl
 const TAIL_FLOOR := -0.12
@@ -57,6 +62,7 @@ var _held := true
 var _front_walk: StaticBody3D  # the catwalk and racks in the front bay
 var _front_racks: Node3D
 var _hook: Node3D              # holds a Pumpkin instead
+var _levers: Dictionary = {}   # turret -> its switch on the box between the blisters
 var _chair: Node3D             # the top gunner's seat, which turns with them
 
 
@@ -77,20 +83,24 @@ func _init() -> void:
 		"navigator": {"label": "navigator", "seat": Vector3(-0.78, FLOOR, -10.75), "exit": Vector3(0.0, FLOOR + 0.03, -10.60), "turns": 1.9},
 		"engineer": {"mends": true, "label": "flight engineer", "seat": Vector3(0.80, FLOOR - 0.05, -11.72), "exit": Vector3(0.10, FLOOR + 0.03, -11.60),
 			"face": PI, "turns": 1.9},
-		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "spot": Vector3(0.0, 0.42, DOME), "exit": Vector3(0.46, AFT + 0.03, DOME - 0.35),
+		"top": {"label": "top gunner", "seat": Vector3(0.0, -0.13, DOME), "spot": Vector3(0.0, 0.42, DOME), "exit": Vector3(0.40, AFT + 0.03, DOME - 0.35),
 			"face": PI, "turns": INF, "up": 1.35, "down": -0.02, "swivel": true, "turrets": ["upper_back", "upper_front"],
 			"around": Vector3(0.0, 1.29, DOME), "out": Vector3(0, -SightingStation.RISE * 0.66, -0.25), "behind": Vector3(0, SightingStation.RISE * 0.66, 0.25)},
 		"tail": {"label": "tail gunner", "seat": Vector3(0.0, TAIL_SIGHT.y - EYE_SEATED, 14.05), "exit": Vector3(0.0, _crawlway(13.0) + 0.03, 13.0),
-			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "own": true, "cramped": true, "turrets": ["tail"],
+			"face": PI, "turns": 0.70, "up": 0.42, "down": -0.42, "round": true, "cramped": true, "turrets": ["tail"],
 			"around": TAIL_SIGHT - Vector3(0, SightingStation.RISE * 0.80, 0), "behind": Vector3(0, SightingStation.RISE * 0.80, 0.28)},
 		"left": {"label": "left gunner", "seat": Vector3(-0.84, -1.12, BLISTER.z), "exit": Vector3(-0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "tucked": true, "turrets": ["left_gun", "lower_back", "lower_front", "tail"]},
+			"face": PI * 0.5, "turns": 1.20, "up": 0.95, "down": -1.10, "round": true, "tucked": true, "turrets": ["lower_back", "lower_front", "tail"],
+			"around": SIDE_HINGE * Vector3(-1, 1, 1), "behind": Vector3(0, SightingStation.RISE * SIDE_SIGHT, 0.31)},
 		"right": {"label": "right gunner", "seat": Vector3(0.84, -1.12, BLISTER.z), "exit": Vector3(0.40, AFT + 0.03, BLISTER.z + 0.34),
-			"face": -PI * 0.5, "turns": 0.92, "up": 0.60, "down": -0.72, "round": true, "tucked": true, "turrets": ["right_gun", "lower_back", "lower_front", "tail"]},
+			"face": -PI * 0.5, "turns": 1.20, "up": 0.95, "down": -1.10, "round": true, "tucked": true, "turrets": ["lower_back", "lower_front", "tail"],
+			"around": SIDE_HINGE, "behind": Vector3(0, SightingStation.RISE * SIDE_SIGHT, 0.31)},
 	}
-	# Who gets each turret follows the real plane. The nose gunner had first call on
-	# the two front ones, the side gunners on the rear belly, and only the top
-	# gunner could use the rear top one.
+	# Who gets each turret follows the diagram in the plane's maintenance manual. The
+	# bombardier comes first on both front ones, with the top gunner next on the upper
+	# and the blister gunners on the lower. The blisters come first on the rear belly
+	# and after the tail gunner on the tail. Only the top gunner has the rear top one.
+	# Between the blisters a switch box decides, see TurretSwitches.
 	# dome is how tall each one is, wide is half its width, and low is where its
 	# edge is, measured outward from the point the guns turn around.
 	turrets = {
@@ -99,9 +109,8 @@ func _init() -> void:
 		"upper_back": {"name": "rear top turret", "at": Vector3(0, 1.35, 3.17), "rest": PI, "up": true, "long": 1.32, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.095},
 		"lower_back": {"name": "rear belly turret", "order": ["left", "right"], "at": Vector3(0, -0.755, 8.90), "rest": PI, "up": false, "long": 1.28, "apart": 0.24, "dome": 0.30, "wide": 0.60, "low": -0.100},
 		"tail": {"name": "tail guns", "order": ["tail", "left", "right"], "at": Vector3(0, 0.47, 14.80), "rest": PI, "up": true, "long": 1.10, "apart": 0.22, "turns": 0.70, "tilts": 0.50, "dome": 0.145, "wide": 0.24, "low": 0.0},
-		"left_gun": {"name": "window gun", "at": Vector3(-GUN.x, GUN.y, GUN.z), "rest": PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
-		"right_gun": {"name": "window gun", "at": GUN, "rest": -PI * 0.5, "up": true, "long": 1.02, "apart": 0.0, "turns": 1.2, "tilts": 1.0, "hand": true},
 	}
+	first = {"lower_front": "right", "lower_back": "left", "tail": "left"}
 	keep_off = [AABB(Vector3(-0.44, 1.0, DOME - 0.44), Vector3(0.88, 0.63, 0.88)), AABB(Vector3(-0.22, 1.0, -8.92), Vector3(0.44, 0.42, 0.44))]
 	hit_boxes = [
 		{"part": "body", "box": AABB(Vector3(-1.2, -1.45, -14.6), Vector3(2.4, 2.55, 20.6))},
@@ -160,7 +169,10 @@ func _ready() -> void:
 	_front_racks = B29Bays.new(self).build_front()
 	_hook = B29Bays.new(self).build_hook()
 	_clear_front_bay()
-	_chair = B29Gunners.new(self).build()
+	var cabin := B29Gunners.new(self)
+	_chair = cabin.build()
+	_levers = cabin.levers
+	throw_switches(true)
 	B29Rear.new(self).build()
 	_add_tail()
 	_add_tunnel()
@@ -172,6 +184,21 @@ func _ready() -> void:
 	_add_lights()
 	_tuck_in(["prop_crew_bunk", "olive", "wood", "alloy", "b29_cockpit", "gunners_cabin", "front_cabin"])
 	_open_to_the_sun()
+
+
+func switch_at(turret: String) -> Vector3:
+	return SWITCH_BOX * Vector3(0, 0.072 - first.keys().find(turret) * 0.062, 0.0)
+
+
+## To the left blister or to the right one.
+func throw_switches(at_once := false) -> void:
+	for turret: String in _levers:
+		var lever: Node3D = _levers[turret]
+		var turn := -0.42 if first[turret] == "left" else 0.42
+		if at_once:
+			lever.rotation.y = turn
+		else:
+			create_tween().tween_property(lever, "rotation:y", turn, 0.07)
 
 
 ## A Pumpkin takes up the front bay, so its racks and catwalk are out.
@@ -816,12 +843,7 @@ func _add_gunners() -> void:
 	_add_top_sight()
 	for side: float in [-1.0, 1.0]:
 		var station := "left" if side < 0.0 else "right"
-		# The rim of the window, and the riveted ring around it outside.
-		var points := PackedVector3Array()
-		for i in 72:
-			var a := i * TAU / 72.0
-			points.append(_beside(side, BLISTER.y + sin(a) * 0.415, BLISTER.z + cos(a) * 0.415, -0.030))
-		_kit.hose("frame", points, 0.026, 14, true)
+		# The riveted ring that holds the blister, outside.
 		var ring: Array[PackedVector3Array] = []
 		for step: Array in [[0.390, -0.020], [0.391, 0.006], [0.396, 0.010], [0.462, 0.008], [0.466, 0.001]]:
 			var line := PackedVector3Array()
@@ -830,8 +852,44 @@ func _add_gunners() -> void:
 				line.append(_beside(side, BLISTER.y + sin(a) * step[0], BLISTER.z + cos(a) * step[0], step[1]))
 			ring.append(line)
 		_add_collar(ring, _turret_metal({}))
-		_add_window_gun(station + "_gun", Vector3(1.06 * side, AFT, GUN.z))
+		_add_blister(side)
+		_add_station(station, SIDE_SIGHT)
+		var base := SightingStation.base(self, SIDE_SIGHT)
+		base.position = stations[station].around
+		base.rotation.y = stations[station].face
+		add_child(base)
 
+
+## Where a side window bulges to. off: across from its middle, as a share of its edge.
+func on_blister(side: float, off: Vector2, inset := 0.0) -> Vector3:
+	var past := minf(off.length(), 1.0)
+	return _beside(side, BLISTER.y + off.y * BLISTER_WIDE, BLISTER.z + off.x * BLISTER_WIDE, BLISTER_DEEP * pow(1.0 - pow(past, 2.3), 0.62) - inset)
+
+
+## The clear blister that a side gunner's sight looks out of.
+func _add_blister(side: float) -> void:
+	const RINGS := 16
+	const AROUND := 72
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in RINGS + 1:
+		# Closer together near the edge, where it curves most.
+		var r := sin(i / float(RINGS) * PI * 0.5)
+		for k in AROUND + 1:
+			st.set_uv(Vector2(float(k) / AROUND, r))
+			st.add_vertex(on_blister(side, Vector2.from_angle(k * TAU / AROUND) * r))
+	for i in RINGS:
+		for k in AROUND:
+			var p := i * (AROUND + 1) + k
+			var corners := [p, p + AROUND + 1, p + 1, p + 1, p + AROUND + 1, p + AROUND + 2]
+			if side < 0.0:
+				corners.reverse()
+			for v: int in corners:
+				st.add_index(v)
+	st.generate_normals()
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://shaders/blister.gdshader")
+	_commit(st, "blister", glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## The bombardier's sight hangs on two hinged arms from the side of the nose, so
 ## that it can be pushed away for the bomb run.
@@ -994,6 +1052,7 @@ func _add_solids() -> void:
 		_solid(body, Vector3(0.82 * side, 0.1, -13.60), Vector3(0.98, 2.6, 0.90))
 		_solid(body, Vector3(0.68 * side, TUNNEL, (FRONT_WALL + AFT_WALL) * 0.5), Vector3(0.6, 0.9, AFT_WALL - FRONT_WALL))
 		_solid(body, Vector3(0.86 * side, AFT + 0.5, BLISTER.z), Vector3(0.40, 1.0, 0.44))  # side gunners' seats
+	_solid(body, Vector3(0, AFT + 0.3, 2.10), Vector3(0.28, 0.6, 0.24))       # the switch box
 	_solid(body, Vector3(0, 0.1, NOSE - 0.25), Vector3(3.0, 2.6, 0.5))
 	# The pressure walls, closed below the tunnel.
 	_solid(body, Vector3(0, -0.65, FRONT_WALL + 0.08), Vector3(3.0, 2.0, 0.16))
