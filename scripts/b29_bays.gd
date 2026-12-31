@@ -18,8 +18,7 @@ func build() -> void:
 		_add_frames(bay)
 		_door_works(bay)
 		_add_light(bay)
-	_add_racks(HullB29.BAYS[1])
-	_add_keel(HullB29.WING[0], MID - 0.02)
+	_add_keel(HullB29.WING[0], HullB29.WING[1])
 	_add_wing_box()
 	_add_tunnel()
 	_add_cables()
@@ -34,6 +33,14 @@ func build_front() -> Node3D:
 	_add_keel(FRONT + 0.02, HullB29.WING[0])
 	_add_air(0)
 	return _finish("front_racks", 0.0)
+
+
+## What has to come out of the rear bay for a Goblin.
+func build_back() -> Node3D:
+	_use_paints()
+	_add_racks(HullB29.BAYS[1])
+	_add_keel(HullB29.WING[1], MID - 0.02)
+	return _finish("back_racks", 0.0)
 
 
 ## The single great hook, and the arms that steady the bomb.

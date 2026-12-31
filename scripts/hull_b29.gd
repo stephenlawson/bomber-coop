@@ -60,7 +60,11 @@ var ways: Array[Node3D] = []   # the round doors to the bomb bays, front and bac
 var _bay_floor: StaticBody3D   # the closed bomb bay doors, as far as feet are concerned
 var _held := true
 var _front_walk: StaticBody3D  # the catwalk and racks in the front bay
+var carrying := false          # a Goblin in the rear bay
 var _front_racks: Node3D
+var _back_racks: Node3D
+var _back_walk: StaticBody3D
+var _barrier: StaticBody3D     # keeps people from crawling onto the Goblin
 var _hook: Node3D              # holds a Pumpkin instead
 var _levers: Dictionary = {}   # turret -> its switch on the box between the blisters
 var _chair: Node3D             # the top gunner's seat, which turns with them
@@ -172,6 +176,7 @@ func _ready() -> void:
 	B29Front.new(self).build()
 	B29Bays.new(self).build()
 	_front_racks = B29Bays.new(self).build_front()
+	_back_racks = B29Bays.new(self).build_back()
 	_hook = B29Bays.new(self).build_hook()
 	_clear_front_bay()
 	var cabin := B29Gunners.new(self)
@@ -214,6 +219,33 @@ func one_big() -> bool:
 func load_bombs(kind: int) -> void:
 	super(kind)
 	_clear_front_bay()
+
+
+## The rear bay without its racks, catwalk and doors, and a seat in the fighter.
+func carry_fighter(yes: bool) -> void:
+	carrying = yes
+	if yes:
+		stations[Goblin.SEAT] = {"label": "Goblin pilot", "ask": "Climb down into the Goblin", "seat": Vector3(0.0, -1.95, -2.05), "door": doorways[1].near, "spot": doorways[1].aside, "exit": doorways[1].near + Vector3(0, 0.03, 0),
+			"face": 0.0, "turns": 2.3, "up": 1.2, "down": -0.9, "hidden": true}
+	else:
+		stations.erase(Goblin.SEAT)
+	for walk: Array in [[_back_walk, yes], [_barrier, not yes]]:
+		if walk[0]:
+			for shape_: CollisionShape3D in walk[0].get_children():
+				shape_.set_deferred("disabled", walk[1])
+	if _back_racks:
+		_back_racks.visible = not yes
+	show_doors(0.0)
+
+
+func show_doors(open: float) -> void:
+	super(open)
+	if not carrying:
+		return
+	for look in _bay_looks:
+		look.set_shader_parameter("bay_open", true)
+	for door in _bay_doors:
+		door[0].visible = absf(door[0].position.z - BAYS[1]) > 1.0
 
 
 func _clear_front_bay() -> void:
@@ -1074,7 +1106,14 @@ func _add_solids() -> void:
 	_front_walk.collision_layer = 1
 	_front_walk.collision_mask = 0
 	add_child(_front_walk)
-	for part: Array in [[_front_walk, FRONT_WALL, WING[0]], [body, WING[0], AFT_WALL]]:
+	_back_walk = StaticBody3D.new()
+	_barrier = StaticBody3D.new()
+	for one: StaticBody3D in [_back_walk, _barrier]:
+		one.collision_layer = 1
+		one.collision_mask = 0
+		add_child(one)
+	_solid(_barrier, Vector3(0, -0.75, WING[1] - 0.10), Vector3(3.0, 2.0, 0.10))
+	for part: Array in [[_front_walk, FRONT_WALL, WING[0]], [body, WING[0], WING[1]], [_back_walk, WING[1], AFT_WALL]]:
 		var long: float = part[2] - part[1]
 		var at: float = (part[1] + part[2]) * 0.5
 		_solid(part[0], Vector3(0, WALK - 0.17, at), Vector3(WALK_WIDE * 2.0, 0.34, long))

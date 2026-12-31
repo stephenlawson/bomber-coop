@@ -71,6 +71,8 @@ look("b17_outside", "-12,0.8,-17,-140,-2,48,12", f"{SEA} {B17}")
 look("b17_ball_out", "-2.0,-2.5,-2.3,-133,18,55", f"{SEA} {B17} --guns=-75,-18")
 look("b17_nose_out", "4.2,1.2,-15.2,137,-9,55", f"{SEA} {B17} --guns=15,10")
 look("escort", "0,1.2,-18.5,-4,-3,44", f"{SEA} --escort=0,0,-31,215,8")
+look("goblin", "-6.8,-4.6,-8.6,-122,9,46", f"{SEA} --goblin --goblin-out=1")
+look("goblin_away", "6.5,-7.4,-13.5,140,8,48", f"{SEA} --goblin --goblin-out=1 --goblin-at=0,-7.5,-6")
 look("airfield", "-19,1.5,-25,-141,3,52", "--mission")
 look("b17_airfield", "12,0.8,-17,145,4,52", f"--mission {B17}")
 

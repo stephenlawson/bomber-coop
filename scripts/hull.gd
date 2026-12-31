@@ -592,6 +592,11 @@ func _add_bay_doors(middle: float, long: float, wide: float, outside: Material) 
 		_bay_doors.append([pivot, side])
 
 
+## Only the B-29 can hang one in its rear bay.
+func carry_fighter(_yes: bool) -> void:
+	pass
+
+
 ## The bomb bay doors, from 0 closed to 1 open.
 func show_doors(open: float) -> void:
 	for look in _bay_looks:

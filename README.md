@@ -350,6 +350,28 @@ The cloud passes your height within a few minutes. The tail gunner has the best 
 
 **About the subject.** These two bombs killed well over a hundred thousand people, most of them civilians. The game keeps no score for it, and the report says what happened to the city.
 
+## The Goblin
+
+| ![The Goblin swinging out of the bay](docs/images/goblin.jpg) | ![The Goblin in the air, with its hook up](docs/images/goblin_away.jpg) |
+|---|---|
+| Swinging out of the rear bomb bay, the wings still folded | Away, with the hook up for the way back |
+
+The B-29 can carry its own fighter: the XF-85 Goblin, a jet small enough for a bomb bay. The host picks it at the start with **Rear bomb bay: Goblin jet fighter**. It takes the place of the bombs there, so the front bay still holds its half, or an atomic bomb. It weighs 5,600 lb and the trapeze 900, and hanging half out of the bay it slows the bomber down.
+
+It needs a player. The AI crew does not fly it.
+
+1. **Climb in** with E, at the round door in front of the gunners' cabin.
+2. **Swing out** with G, once the bomber is 500 feet up. It takes seven seconds, and the wings unfold.
+3. **Let go** with Space. The Goblin drops, so point the nose down a little and give it full power with W.
+4. **Fight.** The mouse steers, left click fires the four guns, W and S work the throttle, and F shows the Goblin from behind. There are 1,200 rounds. One in three enemy fighters now goes for you.
+5. **Come back.** The green mark shows the trapeze. Within 450 meters behind it, Space keeps station: the Goblin holds the bomber's speed and course by itself. Then W and S move you closer or back, A and D left or right, Shift and Ctrl up or down, and the mouse nudges.
+6. **Hook on.** Come from behind and below. Up close, a small dial shows where the hook is: bring the dot onto the bar. The hook has to touch the bar at less than 8 mph. Any faster and it jumps off and damages the Goblin.
+7. **G** lifts it back in, where it gets new rounds and repairs. Then E climbs out.
+
+If you cannot hook on, land at the home field. There are no wheels, only a steel runner, so touch down gently and level. The ground crew hangs the Goblin up again when the bomber stops there for bombs. Hitting the bomber wrecks the Goblin, kills you and damages the bomber.
+
+The real one flew in 1948, three years after the war, and never fought. Its pilot managed to hook on in only three of its seven flights, because of the rough air below the bomber. That air is in the game too, but milder.
+
 ## Difficulty
 
 The host picks it on the start screen. C shows which one it is.

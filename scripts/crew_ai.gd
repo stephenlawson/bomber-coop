@@ -243,6 +243,8 @@ func _fighting() -> bool:
 
 ## Whether the seat has nobody who can work it, so that somebody should.
 func _vacant(station: String) -> bool:
+	if station == Goblin.SEAT:
+		return false              # only for players
 	var who: int = game.seats.get(station, 0)
 	if who == 0:
 		return true

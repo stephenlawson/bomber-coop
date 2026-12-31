@@ -58,7 +58,8 @@ static func pounds(many: float) -> String:
 
 ## How many of them hang in each bay of this plane.
 static func aboard(plane: String, kind: int) -> Array:
-	return KINDS[kind].get(plane, [0])
+	var out: Array = KINDS[kind].get(plane, [0])
+	return [out[0], 0] if Goblin.aboard(plane) and out.size() > 1 else out       # it hangs in the rear bay
 
 
 static func total(plane: String, kind: int) -> int:

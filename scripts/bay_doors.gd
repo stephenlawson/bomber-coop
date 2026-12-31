@@ -69,6 +69,10 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 		var away := Vector2(at.x - stand.x, at.z - stand.z).length()
 		var add := func(what: String, spot: Vector3, title: String, label: String) -> void:
 			out.append({"way": i, "do": what, "spot": spot, "name": title, "away": away, "near": away < REACH, "label": label})
+		if i == 1 and game.hull.title == "b29" and game.hull.carrying:
+			if not within:
+				add.call("look", way.window, "Bomb bay window", "Look through the window at the Goblin")
+			continue
 		if open[i]:
 			if within:
 				add.call("go", way.window, way.room, "Climb back into the cabin")

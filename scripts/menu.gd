@@ -6,6 +6,7 @@ signal host_pressed(player: String)
 signal join_pressed(player: String, address: String)
 signal solo_pressed(player: String)
 signal high_picked(yes: bool)
+signal goblin_picked(yes: bool)
 signal plane_picked(which: String)
 
 const PLANES := ["b29", "b17"]
@@ -22,6 +23,7 @@ var _message := Label.new()
 var _kind := OptionButton.new()
 var _plane := OptionButton.new()
 var _load := OptionButton.new()
+var _rear := OptionButton.new()
 var _ai := OptionButton.new()
 var _level := OptionButton.new()
 var _box := ScrollContainer.new()
@@ -72,6 +74,12 @@ func _ready() -> void:
 	box.add_child(_plane)
 	_load.custom_minimum_size.y = 42
 	box.add_child(_load)
+	_rear.add_item("Rear bomb bay: bombs")
+	_rear.add_item("Rear bomb bay: Goblin jet fighter")
+	_rear.custom_minimum_size.y = 42
+	_rear.tooltip_text = "The XF-85 Goblin of 1948. A player climbs in from the gunners' cabin, drops off the trapeze, fights, and hooks on again."
+	_rear.item_selected.connect(func(which: int) -> void: goblin_picked.emit(which == 1))
+	box.add_child(_rear)
 	for text: String in ["AI crew: green", "AI crew: trained", "AI crew: veteran", "No AI crew, players only"]:
 		_ai.add_item(text)
 	_ai.select(1)
@@ -160,6 +168,8 @@ func show_plane(which: String) -> void:
 ## How many of each kind the plane takes.
 func show_bombs(plane: String) -> void:
 	_load.clear()
+	_rear.visible = plane == "b29"
+	_rear.select(1 if Goblin.wanted else 0)
 	_plane.disabled = wants_high()
 	for i in Bombs.ORDER:
 		if Bombs.total(plane, i) == 0 or wants_high() and not Bombs.atomic(i):

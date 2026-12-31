@@ -19,6 +19,7 @@ var wounds := Wounds.new()
 var fires := Fires.new()
 var engine_fires := EngineFires.new()
 var bay_doors := BayDoors.new()
+var goblin := Goblin.new()
 var switches := TurretSwitches.new()
 var radio := Radio.new()
 var sight := BombSight.new()
@@ -71,6 +72,10 @@ func _ready() -> void:
 	Mission.plan = Plans.named("high" if Args.has("high") else Args.text("plan", "works"))
 	Mission.high = Plans.is_high(Mission.plan)
 	Mission.kind = Bombs.named(Args.text("bombs", "500"))
+	Goblin.wanted = Args.has("goblin")
+	goblin.name = "Goblin"
+	goblin.game = self
+	add_child(goblin)
 	_use_plane(Args.text("plane", "b29") if not Mission.high else "b29")
 	add_child(mission)
 	flak.name = "Flak"
@@ -163,7 +168,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update", "goblin"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -200,6 +205,10 @@ func _open_menu(message := "") -> void:
 			_find_way_in(internet, Net.DEFAULT_PORT))
 	_menu.plane_picked.connect(_use_plane)
 	_menu.high_picked.connect(_pick_high)
+	_menu.goblin_picked.connect(func(yes: bool) -> void:
+		Goblin.wanted = yes
+		mission.use_load(Mission.kind)
+		_menu.show_bombs(hull.title))
 	_menu.show_plane(hull.title)
 	_menu.show_bombs(hull.title)
 	_menu.join_pressed.connect(func(player: String, address: String) -> void:
@@ -376,6 +385,7 @@ func hello(player: String) -> void:
 			return
 		roster[sender] = player.strip_edges().left(16)
 		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), hull.glass.marks, fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack(), radio.pack())
+		goblin.catch_up.rpc_id(sender, goblin.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
@@ -436,7 +446,7 @@ func _apply_roster(new_roster: Dictionary) -> void:
 func ask_for_seat(station: String) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
-		if not Net.is_host() or not roster.has(sender) or wounds.down(sender):
+		if not Net.is_host() or not roster.has(sender) or wounds.down(sender) or _out_there(sender):
 			return
 		if station == "" or can_take(station):
 			_give_seat(sender, station))
@@ -444,7 +454,14 @@ func ask_for_seat(station: String) -> void:
 
 ## Seats are free for a player when nobody is in them, or only the AI, or somebody who passed out.
 func can_take(station: String) -> bool:
+	if station == Goblin.SEAT and not goblin.may_board():
+		return false
 	return hull.stations.has(station) and (not seats.has(station) or CrewAI.is_ai(seats[station]) or wounds.down(seats[station]))
+
+
+## In the Goblin, and not back in the bay yet.
+func _out_there(id: int) -> bool:
+	return seats.get(Goblin.SEAT, 0) == id and not goblin.may_board()
 
 
 ## Changes places with an AI crewmate at once, wherever they are. They get my old seat.
@@ -452,7 +469,7 @@ func can_take(station: String) -> bool:
 func ask_to_trade(station: String) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	Net.receive(true, func() -> void:
-		if not Net.is_host() or not roster.has(sender) or wounds.down(sender) or not can_take(station):
+		if not Net.is_host() or not roster.has(sender) or wounds.down(sender) or not can_take(station) or _out_there(sender):
 			return
 		var now := seats.duplicate()
 		var mine: Variant = seats.find_key(sender)
@@ -461,7 +478,7 @@ func ask_to_trade(station: String) -> void:
 			return
 		if mine != null:
 			now.erase(mine)
-			if other < 0 and not wounds.down(other):
+			if other < 0 and mine != Goblin.SEAT and not wounds.down(other):
 				now[mine] = other
 		now[station] = sender
 		set_seats(now))
@@ -639,6 +656,7 @@ func _process(delta: float) -> void:
 	for member: CrewMember in crew.values():
 		member.update_shown(delta)
 	combat.update(delta)
+	goblin.update(delta)
 	for member: CrewMember in crew.values():
 		member.hold_gun()          # after the guns have moved
 	wounds.update(delta)
@@ -651,6 +669,7 @@ func _process(delta: float) -> void:
 	flight.engines = combat.running()
 	flight.torn = Vector3(combat.damage.torn[0], combat.damage.torn[1], combat.damage.torn[2])
 	flight.fuel = combat.damage.fuel
+	flight.fighter_weight = goblin.weight()
 	flight.bomb_weight = mission.bombs * Bombs.weight(Mission.kind)
 	_check_ground()
 	if _sound:
@@ -669,9 +688,10 @@ func _process(delta: float) -> void:
 	elif mine:
 		if radio.open():
 			_look_at_set(mine, delta)
-		_camera.transform = mine.eye_transform()
+		var in_goblin := goblin.mine()
+		_camera.transform = goblin.view(mine) if in_goblin else mine.eye_transform()
 		bay_doors.bend(_camera)
-		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked else 0.0)
+		_shake_view(_camera, 0.0011 if mine.firing and not combat.blocked or in_goblin and goblin.firing else 0.0)
 		_camera.fov = lerpf(_camera.fov, 30.0 if _zooming(mine) else (54.0 if sidearm.aims(mine) else float(Prefs.of("fov"))), 1.0 - exp(-delta * 12.0))
 		_update_hud(mine)
 	elif not _aboard:
@@ -769,7 +789,7 @@ func _spectate(event: InputEvent) -> bool:
 
 ## Gunners can lean in for a closer look.
 func _zooming(mine: CrewMember) -> bool:
-	return mine.seated and hull.stations[mine.station].has("turrets") \
+	return mine.seated and (hull.stations[mine.station].has("turrets") or goblin.flying()) \
 		and (Args.has("zoom") if bot else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 
 
@@ -810,7 +830,7 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 	out.append_array(bay_doors.choices(mine))
 	for station: String in hull.stations:
 		var place: Dictionary = hull.stations[station]
-		var seat: Vector3 = place.seat
+		var seat: Vector3 = place.get("door", place.seat)      # where you stand to take it
 		if mine.crawling != hull.is_crawl(seat) or level != hull.level(seat):
 			continue      # on the other side of a wall
 		var away := Vector2(at.x - seat.x, at.z - seat.z).length()
@@ -818,6 +838,7 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 		if seats.has(station):
 			name_ += ": " + _who(seats[station])
 		var label: String = "Take the controls" if station == "pilot" else "Sit as %s" % place.label if not place.get("stand", false) else "Take the %s's place" % place.label
+		label = place.get("ask", label)
 		if seats.has(station) and CrewAI.is_ai(seats[station]):
 			label = "Take over as %s from %s" % [place.label, roster.get(seats[station], "the AI")]
 		out.append({"seat": station, "spot": place.get("spot", seat + Vector3(0, 0.8, 0)), "name": name_, "away": away, "near": away < place.get("reach", SEAT_REACH), "label": label})
@@ -937,6 +958,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _spectate(event):
 			return
 	elif wounds.down(mine.id) and (event is InputEventMouseMotion or event is InputEventKey and event.physical_keycode in [KEY_E, KEY_F, KEY_B, KEY_G, KEY_C]):
+		return
+	if goblin.mine() and not wounds.down(mine.id) and goblin.input(event):
 		return
 	if radio.key_down and (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT or event is InputEventKey and event.physical_keycode == KEY_SPACE) and not event.pressed:
 		radio.press(false)
@@ -1162,7 +1185,7 @@ func _update_hud(mine: CrewMember) -> void:
 	_hud.corner(keys_ if not _report_open else "")
 	_hud.crew(engine_fires.alarm(mine) + fires.alarm(mine) + wounds.crew_list())
 	_hud.table(_crew_table() if _list_open and not _report_open else "")
-	_hud.task(mission.objective(mine.station) if not _report_open and not chart_open else "")
+	_hud.task((goblin.task() if goblin.mine() else mission.objective(mine.station)) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
 		_hud.prompt("Click to return" if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and bot == null else "")
 		_hud.status("")
@@ -1211,6 +1234,8 @@ func _update_hud(mine: CrewMember) -> void:
 			roundi(s.speed * 2.237), roundi(flight.stall() * 2.237), _commas(roundi(maxf(s.altitude - (FlightModel.wheels if mission.on else 0.0), 0.0) * 3.2808 / 10.0) * 10),
 			"+" if climb > 0 else "-" if climb < 0 else "", _commas(absi(climb)),
 			roundi(rad_to_deg(s.heading)) % 360, roundi(s.throttle * 100.0), _commas(roundi(flight.mass / FlightModel.POUND / 100.0) * 100)] + wheels + ("" if Prefs.of("plane_card") else _engine_report()) + "\n" + keys)
+	elif goblin.mine():
+		_hud.status(goblin.status())
 	elif sight.open:
 		_hud.status("Mouse aims the sight   A/D turns the plane   B doors   Left click drops %s   F back to the guns" % ("%d bombs" % Mission.stick if Mission.stick > 1 else "it"))
 	elif mine.seated:
@@ -1272,8 +1297,9 @@ func _foe_marks(mine: CrewMember) -> Array:
 	var all: Array = combat.fighters.values().filter(func(f: Fighter) -> bool: return not f.phase in [Fighter.LEAVE, Fighter.DOWN] and f.visible)
 	all.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.shown_at.length_squared() < b.shown_at.length_squared())
 	var arrows: Array[Array] = []
+	var from := goblin.shown_at if goblin.flying() else Vector3.ZERO
 	for f: Fighter in all:
-		var away := f.shown_at.length()
+		var away := f.shown_at.distance_to(from)
 		if away > 3000.0:
 			break
 		var attacks := f.phase == Fighter.RUN
@@ -1306,6 +1332,12 @@ func _friend_marks(size: Vector2) -> Array:
 			var spot := _camera.unproject_position(f.global_position)
 			if Rect2(Vector2.ZERO, size).grow(-24.0).has_point(spot):
 				out.append([spot, Combat.WINGS / -seen.z * size.y * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, seen.length(), false, 1, "escort", OURS])
+	if goblin.here() and goblin.where == Goblin.FREE and not goblin.flying():
+		var place := combat._plane.inverse() * goblin.shown_at
+		if not _camera.is_position_behind(place) and place.length() < 4000.0:
+			var spot := _camera.unproject_position(place)
+			if Rect2(Vector2.ZERO, size).grow(-24.0).has_point(spot):
+				out.append([spot, 3.2 / maxf(_camera.position.distance_to(place), 3.0) * size.y * 0.5 / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, place.length(), false, 1, "Goblin", OURS])
 	var there := radio.expected()
 	if there != Vector3.ZERO and hull.stations[me().station].has("turrets"):
 		var color := Color(1.0, 0.72, 0.35)

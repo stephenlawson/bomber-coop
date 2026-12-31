@@ -145,7 +145,7 @@ func _physics_process(delta: float) -> void:
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
 	for number: int in fighters.keys():
 		var f: Fighter = fighters[number]
-		f.fly(delta, _moving, nose, game.flight.shown.altitude)
+		_steer_fighter(f, delta, nose)
 		if f.gone:
 			f.queue_free()
 			fighters.erase(number)
@@ -330,6 +330,22 @@ func send_away() -> void:
 	for f: Fighter in fighters.values() + escorts.values():
 		if f.phase != Fighter.DOWN:
 			f.leave()
+
+
+## Every third one goes for the Goblin while it is out there.
+func _steer_fighter(f: Fighter, delta: float, nose: Basis) -> void:
+	var g: Goblin = game.goblin
+	var high: float = game.flight.shown.altitude
+	if not g.here() or g.where != Goblin.FREE or f.number % 3 != 0 or f.phase in [Fighter.LEAVE, Fighter.DOWN] or g.shown_at.length() > 2500.0:
+		f.fly(delta, _moving, nose, high)
+		return
+	# As if the Goblin were the bomber.
+	var prey := g.shown_at
+	f.at -= prey
+	f.fly(delta, _moving + g.shown_speed, Basis(Vector3.UP, Basis(g.shown_turn).get_euler().y), high + prey.y)
+	f._before += prey
+	f.at += prey + g.shown_speed * delta
+	f._bomber_speed = _moving
 
 
 func _add_fighter(number: int) -> Fighter:
@@ -957,6 +973,8 @@ func _fire_fighters(delta: float) -> void:
 
 func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 	if kind == Shots.THEIRS:
+		if game.goblin.is_hit(from, to):
+			return true
 		if to.length_squared() > 1200.0 and from.length_squared() > 1200.0:
 			return _hits_ground(from, to, kind)
 		var back := _plane.inverse()

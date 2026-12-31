@@ -284,6 +284,7 @@ func begin(mission: bool) -> void:
 	quiet = 0
 	game.outside.show_city(high)
 	burst.clear()
+	game.goblin.reset()
 	step = OUTBOUND if high else TAKE_OFF
 	_dud = 0.0
 	drop_heading = 0.0
@@ -344,6 +345,7 @@ func use_load(what: int) -> void:
 	stick = ceili(load_size / 2.0)
 	every = Bombs.every(stick)
 	bombs = load_size
+	game.hull.carry_fighter(Goblin.aboard(game.hull.title))
 	game.hull.load_bombs(kind)
 	game.hull.show_bombs(bombs)
 
@@ -369,7 +371,7 @@ func ask_load(what: int) -> void:
 
 
 func pack() -> Array:
-	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind, Difficulty.level, dropping, let_go, high, burst.pack(), drop_heading, plan, at, sortie, service, used, quiet, spot, split]
+	return [on, step, bombs, doors_open, harm, craters, result, seconds, touch, kind, Difficulty.level, dropping, let_go, high, burst.pack(), drop_heading, plan, at, sortie, service, used, quiet, spot, split, Goblin.wanted]
 
 
 func apply(data: Array) -> void:
@@ -379,7 +381,8 @@ func apply(data: Array) -> void:
 		high = data[13]
 		begin(data[0])
 	var before := step
-	var other: bool = data[9] != kind
+	var other: bool = data[9] != kind or data[24] != Goblin.wanted
+	Goblin.wanted = data[24]
 	if other:
 		use_load(data[9])
 	step = data[1]
@@ -592,6 +595,7 @@ func go_again(epoch: int) -> void:
 		game.flight.begin(start_state())
 		game.flight.epoch = epoch
 		game.combat.mended()
+		game.goblin.reset()
 		game.fires.clear()
 		game.engine_fires.clear()
 		game.bay_doors.clear()

@@ -20,6 +20,7 @@ var meters_flown := 0.0
 var engines := PackedFloat32Array()
 var torn := Vector3.ZERO           # left wing, right wing, tail
 var engine_places := PackedFloat32Array()   # how far right each one sits
+var fighter_weight := 0.0          # and of a Goblin with its trapeze
 var bomb_weight := 0.0             # pounds of bombs still aboard
 var fuel := PackedFloat32Array([1, 1])      # left and right tank, 1 is full
 var margin := 5.0                  # how fast it could climb at full power, meters per second. Less than 0: it has to come down
@@ -50,7 +51,7 @@ func begin(state: FlightState) -> void:
 
 ## Kilograms with what is aboard now.
 func weigh() -> float:
-	return FlightModel.mass(bomb_weight, (fuel[0] + fuel[1]) * 0.5)
+	return FlightModel.mass(bomb_weight + fighter_weight, (fuel[0] + fuel[1]) * 0.5)
 
 
 ## The slowest it can fly now, in meters per second.
@@ -137,7 +138,7 @@ func _physics_process(delta: float) -> void:
 		_current.sink -= 16.0 * (was - mass) / was
 	if mission:
 		way.x = mission.steering(_current, stick.x)
-		doors = mission.doors
+		doors = mission.doors + get_parent().goblin.drag()
 		if get_parent().pilot_id == 0 or get_parent().wounds.down(get_parent().pilot_id):
 			held = 1.0          # parking brake
 	FlightModel.step(_current, way, throttle_change, delta, engines, engine_places, held, doors, torn, mass,

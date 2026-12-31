@@ -127,6 +127,16 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 - `scripts/city.gd` is the high mission's land, 200 km north of the airfield. `tools/build_city_map.py` makes its three maps in `assets/textures`: 192 km of bay and hills, and 16 km around the city in two finer ones.
 - `--mission --high` flies it, with `--bombs=little-boy` or `fat-man`. Both also work in the first mission. `--keys=atom --high` checks the rules, `net_test.py "mission, high, atomic bomb"` flies it with four PCs, and `--burst=0.5,20,90` in `tests/shots.gd` takes pictures of the cloud at those ages.
 
+## The Goblin
+
+`scripts/goblin.gd` is the flying, the trapeze and the network part, `scripts/goblin_model.gd` the shape (built in code, like the P-51), and `shaders/goblin.gdshader` its skin and markings. `Goblin.wanted` is the host's choice and travels with the mission's state. `Bombs.aboard` then gives the rear bay nothing, and `HullB29.carry_fighter` takes out its racks, catwalk and doors and adds the seat `goblin`.
+
+The host keeps the state: in the bay, on the trapeze, free, landed or lost. The pilot's PC flies it and asks the host for each change. Everyone else plays its position back 0.15 s late, like the bomber's. Positions are measured from the bomber along the world's axes, so hooking on compares two things on the same PC, and lag does not matter.
+
+The flight model is small: thrust, drag that grows with lift, a limit on how hard the wings can pull, and a stall. "Keep station" turns the keys into speeds measured from the bomber.
+
+Test arguments: `--goblin`, `--goblin-out=1` (on the trapeze), `--goblin-at=x,y,z` (in the air there, for pictures). `--keys=goblin` flies all of it with real keys, with `--mission --start=0,-3000,900,0` it lands, with `--hunted` it is chased. `python tests/goblin_net.py` flies it over a bad connection while the host and a late friend watch (under a minute).
+
 ## Flak
 
 - `scripts/flak.gd`. The host fires for four batteries (`Land.BATTERIES`). Each salvo aims at where the plane will be when the shells arrive. `aim` grows from 0 to 1 over 30 seconds of steady flying and drops when the plane turns or climbs. Extra shells burst ahead of the plane, for show.
