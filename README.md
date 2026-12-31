@@ -356,6 +356,8 @@ The cloud passes your height within a few minutes. The tail gunner has the best 
 |---|---|
 | Swinging out of the rear bomb bay, the wings still folded | Away, with the hook up for the way back |
 
+![The Goblin's cockpit, hanging on the trapeze](docs/images/goblin_seat.jpg)
+
 The B-29 can carry its own fighter: the XF-85 Goblin, a jet small enough for a bomb bay. The host picks it at the start with **Rear bomb bay: Goblin jet fighter**. It takes the place of the bombs there, so the front bay still holds its half, or an atomic bomb. It weighs 5,600 lb and the trapeze 900, and hanging half out of the bay it slows the bomber down.
 
 It needs a player. The AI crew does not fly it.

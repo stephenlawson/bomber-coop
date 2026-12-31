@@ -129,7 +129,7 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 
 ## The Goblin
 
-`scripts/goblin.gd` is the flying, the trapeze and the network part, `scripts/goblin_model.gd` the shape (built in code, like the P-51), and `shaders/goblin.gdshader` its skin and markings. `Goblin.wanted` is the host's choice and travels with the mission's state. `Bombs.aboard` then gives the rear bay nothing, and `HullB29.carry_fighter` takes out its racks, catwalk and doors and adds the seat `goblin`.
+`scripts/goblin.gd` is the flying, the trapeze and the network part, `scripts/goblin_model.gd` the shape and the trapeze (built in code, like the P-51), `scripts/goblin_cockpit.gd` the cockpit, whose dials, stick and levers move, and `shaders/goblin.gdshader` its skin and markings. `Goblin.wanted` is the host's choice and travels with the mission's state. `Bombs.aboard` then gives the rear bay nothing, and `HullB29.carry_fighter` takes out its racks, catwalk and doors and adds the seat `goblin`.
 
 The host keeps the state: in the bay, on the trapeze, free, landed or lost. The pilot's PC flies it and asks the host for each change. Everyone else plays its position back 0.15 s late, like the bomber's. Positions are measured from the bomber along the world's axes, so hooking on compares two things on the same PC, and lag does not matter.
 

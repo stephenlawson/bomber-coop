@@ -69,6 +69,7 @@ var _before := Vector3.ZERO
 var _turn := Quaternion.IDENTITY
 var _before_turn := Quaternion.IDENTITY
 var _up := Vector3.UP
+var _stick_at := Vector2.ZERO      # where the stick in the cockpit is
 var _by_keys := false              # steered with the keys, not the mouse
 var _bank := 0.0                   # to the right, by the keys
 var _rates := Vector2.ZERO         # how fast the keys roll and lift the nose
@@ -646,16 +647,39 @@ func update(delta: float) -> void:
 	if _craft == null:
 		return
 	_trapeze.transform = Transform3D(_swing(), HINGE)
+	GoblinModel.push(_trapeze, _swing())
 	_craft.transform = Transform3D(Basis(shown_turn), shown_at)
 	var close := where <= HUNG or where == FREE and lowering and gap().length() < 130.0
 	_hook_up = move_toward(_hook_up, 1.0 if close else 0.0, delta * 0.7)
 	_craft.pose(clampf((out - 0.45) / 0.45, 0.0, 1.0) if where <= HUNG else 1.0, _hook_up, throttle if where == FREE else 0.0)
+	if game.get_viewport().get_camera_3d().global_position.distance_to(_craft.global_position) < 15.0:
+		_move_cockpit(delta, s)
 	var in_it: bool = mine() and not outside_view
 	_craft.pilot.visible = pilot() != 0 and not (in_it and where != LOST)
 	_hear(delta)
 	if _sign:
 		_sign.visible = mine() and where == FREE and not game.wounds.down(Net.my_id())
 		_sign.queue_redraw()
+
+
+## The stick, the levers and the dials. Only for whoever is close enough to see them.
+func _move_cockpit(delta: float, s: FlightState) -> void:
+	var pushed := Vector2.ZERO
+	var speed := course_of(s)
+	if flying():
+		speed = travel
+		if _by_keys:
+			pushed = Vector2(_rates.x / 1.7, _rates.y / 0.45)
+		else:
+			var off := _turn.inverse() * want
+			pushed = Vector2(off.x, off.y) * 3.0
+	elif where == FREE:
+		speed = course_of(s) + shown_speed
+	elif where == LANDED:
+		speed = Vector3.ZERO
+	_stick_at = _stick_at.lerp(pushed.limit_length(1.0), 1.0 - exp(-delta * 9.0))
+	_craft.cockpit.work(_stick_at, throttle if where == FREE else 0.0, _hook_up)
+	_craft.cockpit.read(speed.length(), s.altitude + shown_at.y, speed.y, Basis(shown_turn), throttle if where == FREE else 0.0, ammo / 1200.0, 0.85, where <= HUNG)
 
 
 func _play_back(plane: Basis) -> void:
@@ -821,18 +845,20 @@ func task() -> String:
 	return ""
 
 
+## In short lines down the left side, clear of the dials. The speed in brackets is
+## measured from the bomber.
 func status() -> String:
 	var keys := ""
 	match where:
-		STOWED: keys = "G swing out   E climb back into the bomber"
-		HUNG: keys = "Space let go   G back into the bay" if lowering else "G swing out"
+		STOWED: keys = "G swing out\nE climb back into the bomber"
+		HUNG: keys = "Space let go\nG back into the bay" if lowering else "G swing out"
 		FREE:
-			keys = "W/S pitch   A/D bank   Shift/Ctrl throttle   Mouse aims   Left click fire   Space keep station near the trapeze   F view"
+			keys = "W/S pitch   A/D bank\nShift/Ctrl throttle\nMouse aims   Left click fire\nSpace keep station   F view"
 			if station_keeping:
-				keys = "Shift/Ctrl closer, back   W/S %s   A/D left, right   Mouse nudges   Space fly freely   F view" % ("up, down" if Prefs.of("stick_flip") else "down, up")
+				keys = "Shift/Ctrl closer, back\nW/S %s   A/D left, right\nMouse nudges\nSpace fly freely   F view" % ("up, down" if Prefs.of("stick_flip") else "down, up")
 	if where != FREE:
 		return "Goblin    %d rounds    hull %d%%\n%s" % [ammo, roundi(health), keys]
 	var s: FlightState = game.flight.shown
 	var closing := travel.length() - s.speed
-	return "Goblin    %d mph (%s%d to the bomber)    %s ft    throttle %d%%    %d rounds    hull %d%%\n%s" % [roundi(travel.length() * 2.237), "+" if closing >= 0.0 else "", roundi(closing * 2.237),
+	return "Goblin    %d mph (%s%d)\n%s ft    throttle %d%%\n%d rounds    hull %d%%\n%s" % [roundi(travel.length() * 2.237), "+" if closing >= 0.0 else "", roundi(closing * 2.237),
 		game._commas(roundi((s.altitude + at.y) * 3.2808 / 10.0) * 10), roundi(throttle * 100.0), ammo, roundi(health), keys]
