@@ -257,6 +257,16 @@ Below zero, health still falls while somebody bleeds, and at -40 they are dead (
 - `--keys=blood` tests it on either plane. With a window it also checks that every mark lies on something. `net_test.py medic` and `joiners` compare the places between PCs.
 - `--shots=<folder> --look=... --bleed="x,y,z x,y,z"` lets someone wounded walk there first, `--shoot="left,-0.7,-0.2,0.3"` hits whoever sits at the left window, `--blood-wait=20` lets pools grow and `--blood-age=400` shows old blood. `--speed --blood` measures it with every slot in use.
 
+## Limited ammunition
+
+`scripts/ammo.gd` holds everything, and only the host counts. `Ammo.limited` is the host's choice in the menu (`--ammo` in tests). A turret has a number of rounds for each of its guns, and while its trigger is down it loses 800 a minute. That is the real rate of the .50 caliber guns, a little more than the game draws. The numbers go to everybody five times a second, unreliably. Everything else, such as a box that is picked up, set down or used, sends the whole state in a reliable message, like the fires.
+
+- **A box** is a place, a turn, the rounds in it and who holds it. It never moves otherwise, so there is no physics to keep in step. Passing out, sitting down or bandaging somebody sets it down.
+- **`ammo_plan.gd`** has the B-17's boxes and the places where its guns are fed. An order of the 303rd Bomb Group from October 1944 puts the spare cases in the nose and the radio room. The B-29 has neither, so the same code only counts there.
+- **`ammo_runner.gd`** sends the AI crew. In a fight only those with little else to do go, when a gun is under a third. In quiet stretches others go too, at about half.
+- **`ammo_show.gd`** draws the boxes and makes the sounds.
+- `--solo --keys=ammo --ammo --fighters=0` tests it with real keys on either plane, with `--ai --plane=b17` the AI crew fills six empty guns, and `python tests/net_test.py ammunition` tests it between four PCs, one of which joins late. `--belts=0.2` or `--belts=ball:0,top:90` is what the guns start with.
+
 ## The pistol
 
 `scripts/sidearm.gd` has the rules, `scripts/pistol.gd` the moving parts.

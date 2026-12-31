@@ -279,7 +279,7 @@ func in_reach(id: int, which: int, slack := 0.0) -> bool:
 
 
 func take(id: int, which: int) -> bool:
-	if which < 0 or which >= plan.tools.size() or held.has(id) or holder(which) != 0 or game.wounds.down(id) or not in_reach(id, which, 0.4):
+	if which < 0 or which >= plan.tools.size() or held.has(id) or holder(which) != 0 or game.ammo.holds(id) or game.wounds.down(id) or not in_reach(id, which, 0.4):
 		return false
 	held[id] = which
 	_tell(TAKEN, -1, id)
@@ -357,6 +357,8 @@ func update(delta: float) -> void:
 ## What E could do with the extinguishers here, for game.choices().
 func choices(mine: CrewMember) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if game.ammo.holds(mine.id):
+		return out
 	var have: int = held.get(mine.id, -1)
 	for i in plan.tools.size():
 		var tool := plan.tools[i]

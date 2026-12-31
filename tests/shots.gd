@@ -21,7 +21,8 @@ extends Node
 ##   --fire=-10,2.6           fires at these places along the plane, and --fire-size=0.8 for how big
 ##   "x,y,z,yaw,carry" in --people has an extinguisher, and "x,y,z,yaw,pistol" a drawn pistol
 ##   --dead                   I die after a second. --dead=out shows the plane from outside
-##   --carry                  I hold the first extinguisher, with --bot=stand --stand=x,y,z,turn,tilt anywhere
+##   "x,y,z,yaw,box" in --people has a box of ammunition. --belts=ball:0,top:90 or --belts=0.2 with --ammo is what the guns have left
+##   --carry                  I hold the first extinguisher (--carry=box: ammunition), with --bot=stand --stand=x,y,z,turn,tilt anywhere
 ##   --pistol                 I hold mine, --zoom aims it, and --pistol=fire|reload|empty does that just before the picture.
 ##                            --reload-at=0.5 stops halfway through it
 
@@ -144,7 +145,11 @@ func _ready() -> void:
 		if Args.text("dead") == "out":
 			get_tree().create_timer(4.5).timeout.connect(func() -> void: game.spectator.watch(0))
 	if Args.has("carry"):
-		get_tree().create_timer(1.5).timeout.connect(func() -> void: game.fires.held[1] = 0)
+		get_tree().create_timer(1.5).timeout.connect(func() -> void:
+			if Args.text("carry") == "box":
+				game.ammo.boxes[0][3] = 1
+			else:
+				game.fires.held[1] = 0)
 	if Args.has("spray"):
 		get_tree().physics_frame.connect(func() -> void: game.me().firing = game.fires.held.has(1))
 	if Args.has("pistol"):
@@ -260,7 +265,8 @@ func _run() -> void:
 		person.holding = person.aiming and absf(spot[0].x) > 0.5
 		person.cramped = spot[0].z > 12.0
 		person.down = spot[2].begins_with("down")
-		person.carrying = spot[2] == "carry"
+		person.carrying = spot[2] in ["carry", "box"]
+		person.burden = spot[2] == "box"
 		person.armed = spot[2] == "pistol"
 		person.dressed = spot.size() > 3 and spot[3]
 		person.bent = CrewMember.EYE - game.hull.stoop(spot[0]) if spot[2] in ["walk", "stoop"] and game.hull.stoop(spot[0]) > 0.6 else 0.0

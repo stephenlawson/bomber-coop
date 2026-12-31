@@ -64,7 +64,7 @@ static func _would_have(world: Node, who: CrewMember, look: Vector2) -> Array[St
 					aims.erase(turret)
 	var out: Array[String] = []
 	for turret: String in aims:
-		if aims[turret] == who.station and world.hull.bears(turret, look):
+		if aims[turret] == who.station and world.hull.bears(turret, look) and not world.ammo.dry(turret):
 			out.append(turret)
 	return out
 
@@ -141,8 +141,8 @@ func drive(delta: float, busy: Dictionary) -> void:
 	_burst -= delta
 	if _burst < -lerpf(0.35, 0.7, _settle):
 		_burst = 0.0
-		if sure and way.length() < lerpf(OPEN_FIRE.x, OPEN_FIRE.y, skill):
-			_burst = randf_range(0.6, 1.6)
+		if sure and way.length() < lerpf(OPEN_FIRE.x, OPEN_FIRE.y, skill) * (0.8 if Ammo.limited else 1.0):
+			_burst = randf_range(0.6, 1.6) * (0.65 if Ammo.limited else 1.0)        # no longer than it needs
 	member.firing = _burst > 0.0 and sure and not _own_plane_in_the_way()
 
 

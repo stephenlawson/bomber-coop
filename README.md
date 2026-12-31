@@ -156,7 +156,7 @@ To play from this repo instead of the [download](#download), you need [Godot 4.8
 | A / D | Step left / right | Bank left / right |
 | Shift | Hurry | More throttle |
 | Ctrl | | Less throttle |
-| G | | Raise or lower the wheels |
+| G | Set down a box of ammunition | Raise or lower the wheels |
 | Space | | Wheel brakes |
 | J | | Hold for a second, as pilot or bombardier: let all the bombs go to save the plane |
 | H | Hold beside a wounded crewmate to treat them, or to bandage yourself | Bandage yourself |
@@ -386,6 +386,35 @@ The host picks it on the start screen. C shows which one it is.
 | Brutal | 4 s | 4 s | Half more | Longest | Most. Engines rarely last |
 
 The times count from when fighters can come, or from when the last wave is gone. On a mission they also start closer to home on the harder levels. Normal is a good deal tougher than it was up to v0.5.
+
+## Limited ammunition
+
+| ![Carrying a box of ammunition through the B-17's waist](docs/images/ammo_carry.jpg) | ![Ammunition boxes in the B-17's radio room](docs/images/ammo_boxes.jpg) |
+|---|---|
+| On the way to a gun that runs low | Spare boxes in the radio room |
+
+Usually the guns never run out. For a harder flight, the host picks **Ammunition: limited, as in the real planes** at the start. Then every gun has the rounds the real one had, and one of the crew can become the ammunition runner.
+
+**The B-17** starts with 5,470 rounds at its guns, and 1,600 more in 8 boxes.
+
+| Guns | Rounds each | Steady fire |
+|---|---|---|
+| Chin turret | 365 | 27 seconds |
+| Top turret | 400 | 30 seconds |
+| Ball turret | 500 | 38 seconds |
+| Tail | 565 | 42 seconds |
+| Waist, left and right | 600 | 45 seconds |
+
+- **Where the boxes are:** four in the waist, three in the radio room and one under the navigator's table. The two guns in the sides of the nose, which nobody fires, have a belt of 305 rounds each. You can take those too.
+- **E picks a box up.** It weighs about 60 pounds, so you walk slowly and have no hand free for the pistol or an extinguisher. G sets it down anywhere, for example next to a gun that will need it soon.
+- **E at a gun loads it.** Stay there for 4 seconds. A box gives a turret 100 rounds for each gun, or a waist gun 200. The gunner can go on shooting meanwhile.
+- **Where each gun is loaded:** the chin turret through the hatch in the floor of the nose, the top turret from the deck behind the pilots, the ball turret at the tall box beside it, the waist guns at their trays, and the tail guns at the long boxes in the crawlway.
+- **Who needs some** shows at the top right, and as a ring around each turret on the outline of the plane. With a box in your hands, the names of the guns that run low show through the walls.
+- **The AI crew** fires shorter bursts and brings boxes too, mostly the radio operator and the navigator. Once a player carries boxes they leave that job alone, unless a gun has been low for 25 seconds.
+
+**The B-29** has 1,000 rounds for each gun, about 75 seconds of fire. Its turrets are outside the pressure cabin, so nobody can reload them in the air. When one is empty, Q picks another.
+
+On missions with several targets, the ground crew fills up everything when you land for more bombs.
 
 ## Weight and power
 

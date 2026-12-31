@@ -152,6 +152,8 @@ func _draw_marks() -> void:
 	if game == null:
 		return
 	_draw_turrets()
+	if Ammo.limited:
+		_draw_ammo()
 	_draw_engines()
 	_draw_harm()
 	if game.mission.on:
@@ -189,6 +191,28 @@ func _draw_turrets() -> void:
 					_marks.draw_arc(at, 4.0 * _u, 0.0, TAU, 24, Color(YOURS, 0.55), 1.2 * _u, true)
 				_:
 					_marks.draw_circle(at, 2.6 * _u, Color(PALE, 0.60 if game.combat.aims.has(key) else 0.35), true, -1.0, true)
+
+
+## What each turret has left: a ring that empties. The guns at the B-17's windows are
+## next to each other from the side, so theirs are in the view from above.
+func _draw_ammo() -> void:
+	for key: String in game.hull.turrets:
+		var share: float = game.ammo.share(key)
+		var turret: Dictionary = game.hull.turrets[key]
+		var hand: bool = turret.has("hand")
+		var at := _from_above(turret.at) if hand else _from_side(turret.at)
+		var color := WHOLE if share > 0.5 else (HURT if share > Ammo.LOW else RED)
+		if share <= 0.0:
+			color.a = 0.55 + 0.45 * sin(_clock * 7.0)
+		var far := 8.4 * _u
+		_marks.draw_arc(at, far, 0.0, TAU, 28, Color(DARK, 0.75), 3.4 * _u, true)
+		if share > 0.0:
+			_marks.draw_arc(at, far, -PI * 0.5, -PI * 0.5 + TAU * share, 28, color, 2.2 * _u, true)
+		else:
+			_marks.draw_arc(at, far, 0.0, TAU, 28, color, 2.2 * _u, true)
+		if share <= Ammo.LOW:
+			var beside := Vector2(17.0 * signf(float(turret.at.x)), 4.0) if hand else Vector2(0.0, -13.0 if turret.up else 21.0)
+			_write("empty" if share <= 0.0 else str(ceili(game.ammo.left[key])), at + beside * _u, 10, color.lightened(0.2), int(-signf(float(turret.at.x))) if hand else 0)
 
 
 func _barrels(at: Vector2, way: Vector2) -> void:

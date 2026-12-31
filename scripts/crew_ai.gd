@@ -16,7 +16,7 @@ const SKILLS := [0.25, 0.55, 0.85]
 const FIELDS := 7
 const NEAR := 1900.0          # meters. Fighters this close mean a fight
 
-enum { NOTHING, SEAT, AID, FIRE }
+enum { NOTHING, SEAT, AID, FIRE, AMMO }
 
 
 class Mind:
@@ -29,6 +29,8 @@ class Mind:
 	var patient := 0
 	var fire := -1             # which one to put out, and with which extinguisher
 	var tool := -1
+	var box := -1              # which ammunition to bring, and where to
+	var feed := ""
 	var left := ""            # the seat to come back to after that
 	var route: Array[Dictionary] = []
 	var climb := 0.0
@@ -44,6 +46,7 @@ var minds: Dictionary = {}     # id -> Mind
 
 var _pilot: AutoPilot
 var _firemen: FireFighter
+var _runners: AmmoRunner
 var _tick := 0.0
 var _send := 0.0
 var _calm := 0.0               # seconds since the last fighter was near
@@ -65,6 +68,7 @@ var _runs_at := 0
 func _ready() -> void:
 	_pilot = AutoPilot.new(game)
 	_firemen = FireFighter.new(self)
+	_runners = AmmoRunner.new(self)
 
 
 static func is_ai(id: int) -> bool:
@@ -141,7 +145,7 @@ func rebalance(left_seat := "") -> void:
 		var least := INF
 		var out: Mind
 		for mind: Mind in minds.values():
-			var use := _worth(mind.member.station) + (5.0 if mind.job in [AID, FIRE] else 0.0)
+			var use := _worth(mind.member.station) + (5.0 if mind.job in [AID, FIRE, AMMO] else 0.0)
 			if game.wounds.dead(mind.id):
 				use = -1.0
 			if use < least:
@@ -195,6 +199,7 @@ func _worth(station: String) -> float:
 		return 0.0
 	var m: Mission = game.mission
 	var guns: bool = game.hull.stations[station].has("turrets")
+	var dry: bool = guns and game.ammo.seat_dry(station)
 	if game.hull.stations[station].get("mends", false) and game.engine_fires.needs_somebody():
 		return 3.0
 	match station:
@@ -203,7 +208,7 @@ func _worth(station: String) -> float:
 		"bombardier":
 			if m.on and m.bombs > 0 and m.step in [Mission.OUTBOUND, Mission.BOMB_RUN] and Land.target_distance(game.flight.shown) < 14000.0 * Mission.wide():
 				return 8.0
-			return 0.60
+			return 0.60 if not dry else 0.20
 		"engineer":
 			return 0.50 + 1.5 * (1.0 - _worst_engine())
 		"navigator":
@@ -211,10 +216,10 @@ func _worth(station: String) -> float:
 		"radio":
 			return 0.40
 		"top":
-			return 1.0
+			return 1.0 if not dry else 0.25
 		"tail":
-			return 0.95
-	return 0.85 if guns else 0.3
+			return 0.95 if not dry else 0.20
+	return (0.85 if not dry else 0.20) if guns else 0.3
 
 
 func _worst_engine() -> float:
@@ -271,6 +276,7 @@ func _direct() -> void:
 				or mind.job == FIRE and not game.fires.burning.has(mind.fire):
 			_drop_job(mind)
 	_firemen.plan()
+	_runners.plan(fight, _calm)
 	_plan_aid(fight)
 	_plan_seats()
 	if not fight and _calm > 10.0:
@@ -285,6 +291,8 @@ func _drop_job(mind: Mind) -> void:
 	mind.patient = 0
 	mind.fire = -1
 	mind.tool = -1
+	mind.box = -1
+	mind.feed = ""
 	mind.route.clear()
 	mind.climb = 0.0
 	mind.aided = 0.0
@@ -304,6 +312,8 @@ func _doing(mind: Mind) -> float:
 		return 2.0
 	if mind.job == FIRE:
 		return 4.0
+	if mind.job == AMMO:
+		return 0.9
 	return _worth(mind.seat if mind.job == SEAT else mind.member.station)
 
 
@@ -364,7 +374,7 @@ func _plan_seats() -> void:
 			continue
 		if minds.values().any(func(m: Mind) -> bool: return m.job == SEAT and m.seat == station):
 			continue
-		if minds.values().any(func(m: Mind) -> bool: return m.job == FIRE and m.left == station):
+		if minds.values().any(func(m: Mind) -> bool: return m.job in [FIRE, AMMO] and m.left == station):
 			continue
 		# A player who gets up may come right back.
 		var patience := 1.0
@@ -486,6 +496,8 @@ func _walk(mind: Mind, delta: float, close := 0.02) -> bool:
 	var speed: float = (CrewMember.CRAWL_SPEED if member.crawling else CrewMember.HURRY_SPEED * 0.85) * member.pace
 	if game.hull.stoop(member.position) > 0.0:
 		speed = CrewMember.STOOP_SPEED * member.pace
+	if member.burden:
+		speed = minf(speed, CrewMember.LUG_SPEED * member.pace)
 	if way.length() <= maxf(speed * delta, close if last else 0.02):
 		if not last or close <= 0.02:
 			member.glide(next.at)
@@ -570,6 +582,8 @@ func _act(mind: Mind, delta: float, busy: Dictionary) -> void:
 			_attend(mind, delta)
 		FIRE:
 			_firemen.work(mind, delta)
+		AMMO:
+			_runners.work(mind, delta)
 		_:
 			if member.seated:
 				_work(mind, delta, busy)

@@ -58,6 +58,10 @@ hunt("b17_top_fight", "gun:top,3.0,0.9,1.0,46", B17)
 hunt("b17_fight", "chase,16,3.2,46", f"{B17} --near=210 --every=0.35")
 series("blister", "left")
 series("tail_gunner", "tail")
+
+# Limited ammunition. The first one is what somebody with a box in hand sees.
+seat("ammo_carry", "stand", f"{B17} --ammo --fighters=0 --carry=box --stand=0,-0.72,0.9,180,-12 --belts=ball:0,top:90,left_gun:140,tail:300")
+look("ammo_boxes", "-0.35,0.75,-1.75,-42,-32,70", f"{B17} --ammo --empty --people=0,-0.75,-3.05,200,box")
 series("top_sight", "top")
 series("b17_ball", "ball", B17)
 series("b17_top", "top", B17)

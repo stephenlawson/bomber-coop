@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 const WALK_SPEED := 1.7
 const HURRY_SPEED := 2.9
+const LUG_SPEED := 1.35    # with a box of ammunition
 const HEIGHT := 1.78
 const RADIUS := 0.24
 const EYE := 1.64
@@ -33,7 +34,8 @@ var down := false          # passed out, on the floor
 var dead := false          # and down as well
 var watched := false       # a dead player looks through their eyes
 var dressed := false       # wears a bandage
-var carrying := false      # a fire extinguisher
+var carrying := false      # a fire extinguisher, or
+var burden := false        # a box of ammunition, too heavy to run with
 var armed := false         # has the pistol out
 var pace := 1.0            # slower when hurt
 var falling := false       # out of the plane
@@ -287,6 +289,8 @@ func _physics_process(delta: float) -> void:
 		speed = STOOP_SPEED if low > 0.9 else CRAWL_SPEED
 	if low > 0.0 or (_shape.shape as CapsuleShape3D).radius < RADIUS:
 		_fit_shape()
+	if burden:
+		speed = minf(speed, LUG_SPEED)
 	speed *= 0.0 if down else pace
 	var want := Basis(Vector3.UP, look_yaw) * Vector3(wish.x, 0, -wish.y).limit_length() * speed
 	velocity.x = move_toward(velocity.x, want.x, 14.0 * delta)
@@ -376,6 +380,7 @@ func update_shown(delta: float) -> void:
 		_avatar.bent = EYE - low if low > 0.6 else 0.0
 		_avatar.dressed = dressed
 		_avatar.carrying = carrying
+		_avatar.burden = burden
 		_avatar.armed = armed and not down
 		_avatar.animate(look_yaw, look_pitch, body, seated and not _avatar.standing, not seated and (hull.is_crawl(_shown) or low > 0.0 and low <= 0.6), Vector2(moved.x, moved.z).length() / maxf(delta, 0.001), delta)
 	_last_shown = _shown

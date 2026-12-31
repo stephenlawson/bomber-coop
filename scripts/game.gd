@@ -18,6 +18,7 @@ var flak := Flak.new()
 var wounds := Wounds.new()
 var fires := Fires.new()
 var engine_fires := EngineFires.new()
+var ammo := Ammo.new()
 var bay_doors := BayDoors.new()
 var goblin := Goblin.new()
 var switches := TurretSwitches.new()
@@ -90,6 +91,9 @@ func _ready() -> void:
 	engine_fires.name = "EngineFires"
 	engine_fires.game = self
 	add_child(engine_fires)
+	ammo.name = "Ammo"
+	ammo.game = self
+	add_child(ammo)
 	bay_doors.name = "BayDoors"
 	bay_doors.game = self
 	add_child(bay_doors)
@@ -168,7 +172,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update", "goblin"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update", "goblin", "ammo"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -256,6 +260,8 @@ func _read_menu() -> void:
 	ai.on = _menu.ai_skill() >= 0
 	ai.skill = maxi(_menu.ai_skill(), 0)
 	Difficulty.pick(_menu.difficulty())
+	Ammo.limited = _menu.limited_ammo()
+	ammo.clear()
 	combat.reset()
 	mission.use_load(_menu.bombs())
 
@@ -386,6 +392,7 @@ func hello(player: String) -> void:
 		roster[sender] = player.strip_edges().left(16)
 		welcome.rpc_id(sender, flight.shown.pack(), seats, flight.epoch, hull.title, combat.kills, mission.pack(), wounds.pack(), combat.struck(), hull.glass.marks, fires.pack(), engine_fires.pack(), bay_doors.pack(), switches.pack(), radio.pack())
 		goblin.catch_up.rpc_id(sender, goblin.pack())
+		ammo.catch_up.rpc_id(sender, ammo.pack())
 		roster_changed.rpc(roster)
 		ai.rebalance())
 
@@ -661,6 +668,7 @@ func _process(delta: float) -> void:
 		member.hold_gun()          # after the guns have moved
 	wounds.update(delta)
 	fires.update(delta)
+	ammo.update(delta)
 	engine_fires.update(delta)
 	bay_doors.update(delta)
 	radio.update(delta)
@@ -849,6 +857,7 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 			var away := Vector2(at.x - passage.near.x, at.z - passage.near.z).length()
 			out.append({"passage": passage, "spot": passage.get("spot", passage.near), "name": passage.get("name", passage.label), "away": away, "near": away < PASSAGE_REACH, "label": passage.label})
 	out.append_array(fires.choices(mine))
+	out.append_array(ammo.choices(mine))
 	if level == 0:
 		out.append_array(switches.choices(mine))
 	for choice in out:
@@ -856,6 +865,10 @@ func choices(mine: CrewMember) -> Array[Dictionary]:
 		# An extinguisher or a bomb bay door next to another door or a seat only counts when you look at it.
 		if (choice.has("tool") or choice.has("way")) and choice.off > 0.6 or choice.has("switch") and choice.off > 0.35:
 			choice.off += TAU
+		if choice.has("box") and choice.off > 0.9:
+			choice.off += TAU
+		if choice.has("feed"):         # what somebody with a box came for
+			choice.off -= PI
 	return out
 
 
@@ -933,7 +946,7 @@ func _marks(mine: CrewMember) -> Array:
 		if not chosen and not one.near and (one.away > 2.8 or one.off > 0.75) and not one.get("urgent", false) or _camera.is_position_behind(one.spot):
 			continue
 		out.append([_camera.unproject_position(one.spot), one.name, chosen, 1.0 if chosen else (0.80 if one.near else 0.50)])
-	return out + fires.marks(_camera)
+	return out + fires.marks(_camera) + ammo.marks(mine, _camera)
 
 
 func use_passage(mine: CrewMember) -> bool:
@@ -1018,6 +1031,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					switches.throw(what.switch)
 				elif what.has("tool"):
 					fires.use(mine, what.tool)
+				elif what.has("box") or what.has("feed"):
+					ammo.use(what)
 				elif what.has("passage"):
 					_go_through(mine, what.passage)
 			KEY_1:
@@ -1044,6 +1059,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				if mine.station == "pilot" and mission.on:
 					flight.move_lever()
+				elif ammo.holds(mine.id):
+					ammo.put_down()
 			KEY_TAB:
 				if mission.on and (mission.step != Mission.OVER or Mission.high):
 					_show_report(not _report_open)
@@ -1183,7 +1200,7 @@ func _update_hud(mine: CrewMember) -> void:
 	elif at_set:
 		keys_ = "Mouse or A/D tune\nClick or Space Morse key\nQ receiver or jammer\nT tell the crew\nF headset off, look around\nE leave seat"
 	_hud.corner(keys_ if not _report_open else "")
-	_hud.crew(engine_fires.alarm(mine) + fires.alarm(mine) + wounds.crew_list())
+	_hud.crew(engine_fires.alarm(mine) + fires.alarm(mine) + ammo.alarm(mine) + wounds.crew_list())
 	_hud.table(_crew_table() if _list_open and not _report_open else "")
 	_hud.task((goblin.task() if goblin.mine() else mission.objective(mine.station)) if not _report_open and not chart_open else "")
 	if _report_open or chart_open:
@@ -1211,13 +1228,13 @@ func _update_hud(mine: CrewMember) -> void:
 	elif bay_doors.peeking >= 0:
 		_hud.prompt(bay_doors.help())
 	elif mine.seated:
-		_hud.prompt(_why_blocked(mine) if combat.blocked else fires.prompt(mine))
+		_hud.prompt(_why_blocked(mine) if combat.blocked else (ammo.prompt(mine) if ammo.prompt(mine) != "" else fires.prompt(mine)))
 	else:
 		var what := choice(mine)
 		if what.has("seat") and not can_take(what.seat):
 			_hud.prompt("%s is the %s" % [roster.get(seats[what.seat], "Someone"), hull.stations[what.seat].label])
 		else:
-			_hud.prompt((fires.prompt(mine) + ("\nE   " + what.label if not what.is_empty() else "")).strip_edges())
+			_hud.prompt((fires.prompt(mine) + ammo.prompt(mine) + ("\nE   " + what.label if not what.is_empty() else "")).strip_edges())
 	_hud.marks(_marks(mine))
 	_hud.foes(_foe_marks(mine) if not at_set else [])
 	if at_set:
@@ -1264,7 +1281,7 @@ func _update_hud(mine: CrewMember) -> void:
 			report += "    " + engine_fires._left().to_lower()
 		if hull.stations[mine.station].has("turrets") or not mends:
 			report += _score()
-		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), ("" if Prefs.of("plane_card") else _guns(mine)) + report, help])
+		_hud.status("%s%s\n%s" % [(hull.stations[mine.station].label as String).capitalize(), ("" if Prefs.of("plane_card") else _guns(mine)) + ammo.count_line(mine) + report, help])
 	else:
 		_hud.status(sidearm.status())
 	if mine.seated and sidearm.drawn:

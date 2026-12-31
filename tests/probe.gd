@@ -38,6 +38,7 @@ var _aimed := 0.0         # seconds a target was near the middle of the sight
 var _last_time := 0.0
 var _hurt := 0
 var _fires := {}          # the same for what burns
+var _ammo := {}           # and for the ammunition
 var _lit := 0
 var _radio := {}          # and for the radio
 var _pistols := {}
@@ -88,6 +89,9 @@ func _process(delta: float) -> void:
 		var r: Radio = game.radio
 		_radio = {"calls": r.calls, "escort": r.escort, "code": r.code, "wave": r.wave.get("number", 0), "told": r.told, "warnings": r.warnings, "jam_seconds": r.jam_seconds,
 			"heard": _radio.get("heard", false) or r.told, "jammed": _radio.get("jammed", false) or r.jammed, "ours": game.combat.escorts.size()}
+		var a: Ammo = game.ammo
+		_ammo = {"limited": Ammo.limited, "left": a.left.duplicate(), "boxes": a.boxes.map(func(b: Array) -> Array: return [snappedf(b[0].x, 0.01), snappedf(b[0].y, 0.01), snappedf(b[0].z, 0.01), b[2], str(game.roster.get(b[3], "")), b[4]]),
+			"carried": a.carried, "shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.burden).size()}
 		_fires = {"started": game.fires.started, "put_out": game.fires.put_out, "burning": _burning(), "held": _held(), "charge": Array(game.fires.charge),
 			"shown": game.crew.values().filter(func(c: CrewMember) -> bool: return c.carrying).size(), "engines": game.engine_fires.burning.keys(), "bottles": game.engine_fires.bottles, "engines_started": game.engine_fires.started,
 			"seen_spray": _fires.get("seen_spray", false) or game.fires.held.keys().any(func(id: int) -> bool: return game.fires.sprays(id))}
@@ -202,7 +206,7 @@ func _write() -> void:
 		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"bay": {"open": game.bay_doors.open, "first": game.hull.first, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
-		"fires": _fires, "radio": _radio,
+		"fires": _fires, "ammo": _ammo, "radio": _radio,
 		"seated": _seated, "trigger": _aimed, "kills": _together.get("kills", 0), "killers": c.kills.size(),
 		"bomber_hits": _together.get("bomber_hits", 0), "holes": _together.get("holes", 0), "glass": _together.get("glass", 0), "first_glass": _together.get("glass_seed", []), "engines": Array(c.engines), "fired": _together.get("fired", 0), "hit": c.rounds_hit,
 	}

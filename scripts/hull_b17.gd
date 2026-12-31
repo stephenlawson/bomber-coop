@@ -50,6 +50,7 @@ const NOSE_SIGHT := 0.52       # small and close to the eye, so that it swings p
 const NOSE_REACH := 0.26
 const SIGHT_SOCKET := Vector3(-0.10, NOSE_FLOOR + B17Nose.PLATE + 0.06, -11.10)     # the arm of the bombardier's sight
 const SIGHT_ARM: Array[float] = [0.43, 0.43]
+const CHEEK_BOXES: Array[Vector3] = [Vector3(-0.669, -0.018, -10.661), Vector3(0.752, -0.003, -10.030)]     # their open tops
 const HOLE := 0.60             # half the width of the top turret's opening in the roof
 
 var _needles: Dictionary = {}      # name -> [part, the way it was drawn]
@@ -416,10 +417,18 @@ func _add_waist() -> void:
 	for side: float in [-1.0, 1.0]:
 		# A .50 caliber gun on a post at each window.
 		_add_window_gun("left_gun" if side < 0.0 else "right_gun", Vector3((_half_width(FLOOR, WAIST_GUN.z) - 0.13) * side, FLOOR, WAIST_GUN.z))
-		# Spare ammunition.
-		var case_at := Vector3((minf(_half_width(FLOOR, 0.60), _half_width(FLOOR, 1.10)) - 0.15) * side, FLOOR + 0.095, 0.85)
-		_place("ammo_case", case_at)
-		_place("ammo_case", case_at + Vector3(0.01 * side, 0.19, 0.02), Basis(Vector3.UP, 0.12 * side))
+
+
+## The open boxes under the guns in the sides of the nose. A PC without a screen does
+## not build the nose, so this is written down.
+func cheek_box(side: float) -> Vector3:
+	return CHEEK_BOXES[0 if side < 0.0 else 1]
+
+
+## Whether their belts are still there.
+func show_cheek_belt(right: bool, on: bool) -> void:
+	if _nose.belts.size() == 2:
+		_nose.belts[int(right)].visible = on
 
 
 ## The way back to the tail: a plank through the empty body.

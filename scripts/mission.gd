@@ -326,6 +326,7 @@ func begin(mission: bool) -> void:
 	game.engine_fires.clear()
 	game.bay_doors.clear()
 	game.sidearm.clear()
+	game.ammo.clear()
 	game.radio.clear()
 	if on and _scenery == null:
 		_scenery = Scenery.add_to(game.outside)
@@ -558,6 +559,8 @@ func _service(delta: float) -> void:
 		fires_out.rpc()
 	if before < 0.35 and now >= 0.35:
 		game.wounds.relieve()
+	if before < 0.5 and now >= 0.5 and Ammo.limited:
+		game.ammo.refill()
 	if now < 1.0:
 		return
 	bombs = load_size
@@ -599,6 +602,7 @@ func go_again(epoch: int) -> void:
 		game.fires.clear()
 		game.engine_fires.clear()
 		game.bay_doors.clear()
+		game.ammo.clear()
 		game.radio.next_flight()
 		game.flak.clear()
 		_show()
@@ -1190,7 +1194,7 @@ func _service_line() -> String:
 	if now > 0.85:
 		what = "Last bombs going in"
 	elif now > 0.4:
-		what = "Loading %d x %s, and filling the tanks" % [load_size, Bombs.title(kind)]
+		what = "Loading %d x %s, %sand filling the tanks" % [load_size, Bombs.title(kind), "ammunition " if Ammo.limited else ""]
 	elif now > 0.12:
 		what = "Mending the plane and seeing to the wounded"
 	return "%s. %d%%   Next: the %s" % [what, roundi(now * 100.0), site().name] + ("   L other bombs" if may_reload(Net.my_id()) else "") + ("   End finishes the mission here" if may_stop() else "")

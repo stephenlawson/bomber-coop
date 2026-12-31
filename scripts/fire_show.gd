@@ -141,7 +141,7 @@ func update(delta: float) -> void:
 func _show_hands(delta: float) -> void:
 	var game := fires.game
 	var mine: CrewMember = game.me()
-	var up: bool = mine != null and mine.carrying and not game.wounds.busy() and not mine.down
+	var up: bool = mine != null and mine.carrying and not mine.burden and not game.wounds.busy() and not mine.down
 	if up and _hands == null:
 		_hands = extinguisher(true)
 		for part: GeometryInstance3D in _hands.find_children("*", "GeometryInstance3D", true, false):

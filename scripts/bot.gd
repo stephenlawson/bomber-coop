@@ -11,10 +11,11 @@ extends Node
 ## --bot=fireman  fetches an extinguisher and puts out whatever burns, or the first --puts-out=1
 ## --bot=engineer  sits where the engines are looked after and puts out the first --engines-out=1 that burn
 ## --bot=radio  works the radio set: copies messages, calls our fighters, jams the radar
+## --bot=runner  loads the ball turret with a box of ammunition, and keeps the next one in hand
 ## --bot=gunman  fires a pistol through the wall, and then at whoever flies until they are dead
 ## --bot=jumper  opens the round doors to the bomb bays, climbs in and steps off the catwalk once the belly is open
 ## --opens-belly=9   the host opens the bomb bay doors after that many seconds
-## --face=turn,tilt  that seat looks one way instead, and shoots with --fire
+## --face=turn,tilt  that seat looks one way instead, and shoots with --trigger
 ## --pick=2       chooses that one of the seat's turrets, counting from 1
 ## --bot=stand --stand=x,y,z,turn,tilt  stands somewhere in the plane and looks one way
 ## --from / --until / --again   when a pilot bot sits, leaves and sits again
@@ -54,6 +55,8 @@ func drive(mine: CrewMember, delta: float) -> void:
 			_help(mine, delta)
 		"fireman":
 			_fight_fire(mine)
+		"runner":
+			_run_ammo(mine)
 		"gunman":
 			_shoot(mine)
 		"jumper":
@@ -216,6 +219,23 @@ func _fight_fire(mine: CrewMember) -> void:
 	mine.firing = fires.reaches(mine.id, spot)
 
 
+func _run_ammo(mine: CrewMember) -> void:
+	var a: Ammo = game.ammo
+	if a.plan == null or a.loading.has(mine.id) or _time - _asked_at < 1.5 or a.holds(mine.id) and a.carried > 0:
+		return
+	_asked_at = _time
+	if a.holds(mine.id):
+		mine.climb_to(a.plan.feeds.ball.stand)
+		await get_tree().create_timer(0.6).timeout
+		a.use({"feed": "ball"})
+		return
+	var box := a.nearest_box(a.plan.feeds.ball.stand)
+	if box >= 0:
+		mine.climb_to(game.ai._runners.beside(box))
+		await get_tree().create_timer(0.6).timeout
+		a.use({"box": box})
+
+
 func _fly(mine: CrewMember) -> void:
 	var wanted := _time >= Args.number("from") and _time < Args.number("until", 1e9) \
 		or _time >= Args.number("again", 1e9)
@@ -240,7 +260,7 @@ func _sit(mine: CrewMember, station: String, delta: float) -> void:
 		var look := Args.text("face").split_floats(",")
 		mine.look_yaw = seat.get("face", 0.0) + deg_to_rad(look[0])
 		mine.look_pitch = deg_to_rad(look[1])
-		mine.firing = Args.has("fire")
+		mine.firing = Args.has("trigger")
 	elif target == null:
 		mine.firing = false
 		mine.look_yaw = seat.get("face", 0.0) + sin(_time * 0.5) * 0.9

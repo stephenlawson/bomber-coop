@@ -26,6 +26,7 @@ var _load := OptionButton.new()
 var _rear := OptionButton.new()
 var _ai := OptionButton.new()
 var _level := OptionButton.new()
+var _rounds := OptionButton.new()
 var _box := ScrollContainer.new()
 var _reach := OptionButton.new()
 var _panel: SettingsPanel
@@ -46,7 +47,7 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.custom_minimum_size.x = 380
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 7)
 	# Scrolls when the window is small or the texts are large.
 	_box.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	margin.add_child(_box)
@@ -54,7 +55,7 @@ func _ready() -> void:
 	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_box.custom_minimum_size.x = 398
 	_box.add_child(box)
-	box.add_child(_label("BOMBER CO-OP", 40, Color(0.93, 0.90, 0.80)))
+	box.add_child(_label("BOMBER CO-OP", 36, Color(0.93, 0.90, 0.80)))
 	box.add_child(_label("Working title. Early prototype.", 16, Color(0.7, 0.69, 0.6)))
 	box.add_child(_gap(6))
 	box.add_child(_label("Your name", 15, Color(0.75, 0.74, 0.65)))
@@ -65,25 +66,25 @@ func _ready() -> void:
 		_kind.add_item(made.menu)
 	_kind.add_item("Free flight")
 	_kind.item_selected.connect(func(_which: int) -> void: high_picked.emit(wants_high()))
-	_kind.custom_minimum_size.y = 42
+	_kind.custom_minimum_size.y = 36
 	box.add_child(_kind)
 	_plane.add_item("B-29 Superfortress")
 	_plane.add_item("B-17 Flying Fortress")
-	_plane.custom_minimum_size.y = 42
+	_plane.custom_minimum_size.y = 36
 	_plane.item_selected.connect(func(which: int) -> void: plane_picked.emit(PLANES[which]))
 	box.add_child(_plane)
-	_load.custom_minimum_size.y = 42
+	_load.custom_minimum_size.y = 36
 	box.add_child(_load)
 	_rear.add_item("Rear bomb bay: bombs")
 	_rear.add_item("Rear bomb bay: Goblin jet fighter")
-	_rear.custom_minimum_size.y = 42
+	_rear.custom_minimum_size.y = 36
 	_rear.tooltip_text = "The XF-85 Goblin of 1948. A player climbs in from the gunners' cabin, drops off the trapeze, fights, and hooks on again."
 	_rear.item_selected.connect(func(which: int) -> void: goblin_picked.emit(which == 1))
 	box.add_child(_rear)
 	for text: String in ["AI crew: green", "AI crew: trained", "AI crew: veteran", "No AI crew, players only"]:
 		_ai.add_item(text)
 	_ai.select(1)
-	_ai.custom_minimum_size.y = 42
+	_ai.custom_minimum_size.y = 36
 	_ai.tooltip_text = "The AI takes every seat without a player. Press E at a seat, or C anywhere, to take over from them."
 	box.add_child(_ai)
 	for i in Difficulty.LEVELS.size():
@@ -91,11 +92,17 @@ func _ready() -> void:
 		_level.set_item_tooltip(i, NOTES[i])
 	_level.select(Difficulty.level)
 	_level.tooltip_text = "How many fighters come, how soon, how long they stay, how much their hits break and how easily the plane burns. The host picks it."
-	_level.custom_minimum_size.y = 42
+	_level.custom_minimum_size.y = 36
 	box.add_child(_level)
+	_rounds.add_item("Ammunition: never runs out")
+	_rounds.add_item("Ammunition: limited, as in the real planes")
+	_rounds.select(1 if Ammo.limited else 0)
+	_rounds.custom_minimum_size.y = 36
+	_rounds.tooltip_text = "Every gun has the rounds the real one had, for half a minute to a bit over a minute of fire. In the B-17 somebody can carry spare boxes to the guns that run low. The B-29's turrets are only loaded again at home."
+	box.add_child(_rounds)
 	_reach.add_item("Friends join over the internet")
 	_reach.add_item("Friends join by Wi-Fi or Tailscale only")
-	_reach.custom_minimum_size.y = 42
+	_reach.custom_minimum_size.y = 36
 	_reach.tooltip_text = "Over the internet: asks your router to let friends in while you host, and closes it again when you quit. Press C in the plane for the address to send them."
 	box.add_child(_reach)
 	box.add_child(_button("Host a flight", func() -> void: host_pressed.emit(_player())))
@@ -110,7 +117,7 @@ func _ready() -> void:
 	box.add_child(_gap(10))
 	box.add_child(_button("Fly without other players", func() -> void: solo_pressed.emit(_player())))
 	var last := HBoxContainer.new()
-	last.add_theme_constant_override("separation", 8)
+	last.add_theme_constant_override("separation", 7)
 	box.add_child(last)
 	for b: Button in [_button("Settings", settings), _button("Quit", func() -> void: get_tree().quit())]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -199,6 +206,10 @@ func difficulty() -> int:
 	return _level.selected
 
 
+func limited_ammo() -> bool:
+	return _rounds.selected == 1
+
+
 func wants_mission() -> bool:
 	return _kind.selected < Plans.LIST.size()
 
@@ -243,7 +254,7 @@ func _gap(height: int) -> Control:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size.y = 42
+	b.custom_minimum_size.y = 36
 	b.pressed.connect(action)
 	_buttons.append(b)
 	return b

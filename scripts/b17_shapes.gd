@@ -221,7 +221,7 @@ func _outline(box: Array) -> Array[PackedVector2Array]:
 
 
 ## All the cartridges in one go: brass, copper and the steel links between them.
-func _add_rounds(parent: Node3D) -> void:
+func _add_rounds(parent: Node3D) -> Node3D:
 	var mesh := ArrayMesh.new()
 	var brass := MeshKit.new()
 	_lathe(brass, "brass", [Vector2(0.0, -0.068), Vector2(0.0100, -0.068), Vector2(0.0102, -0.066), Vector2(0.0086, -0.063), Vector2(0.0102, -0.060), Vector2(0.0098, 0.004), Vector2(0.0070, 0.015), Vector2(0.0069, 0.030), Vector2(0.0, 0.030)], Transform3D.IDENTITY, 10)
@@ -245,6 +245,7 @@ func _add_rounds(parent: Node3D) -> void:
 	node.name = "belts"
 	node.multimesh = many
 	parent.add_child(node)
+	return node
 
 
 ## A swivel chair on a post: a round or square cushion, and a padded back on a steel strap.

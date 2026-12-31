@@ -86,6 +86,10 @@ func _finish() -> void:
 	print("   guns: ", ", ".join(guns))
 	print("   wounds %d, passed out %d (%.0f s in all), killed %d, treated %d   seats empty: %s" % [game.wounds.hits, game.wounds.faints, _down, game.wounds.lost(), game.wounds.treated, _tidy(_empty)])
 	print("   radio %s" % game.radio.report())
+	if Ammo.limited:
+		var a: Ammo = game.ammo
+		var parts: Array = a.left.keys().map(func(t: String) -> String: return "%s %d%%" % [t, roundi(a.share(t) * 100.0)])
+		print("   ammunition: %d rounds fired, %d boxes loaded, %d rounds spare, ran dry %s   left: %s" % [a.fired, a.carried, a.spare(), a.ran_dry, ", ".join(parts)])
 	print("   fires %s   engine fires %s, %d bottles left" % [game.fires.report(), game.engine_fires.report(), game.engine_fires.bottles])
 	if m.on:
 		print("   bombs left %d, destroyed %d (harm %.1f) of %d, passes missed %d, landing %s" % [m.bombs, m.destroyed(), Array(m.harm).reduce(func(a: float, b: float) -> float: return a + b, 0.0), m.harm.size(), game.ai._runs, m.result.lines.filter(func(l: Array) -> bool: return l[0] == "Landing")[0][1] if m.result else "none"])

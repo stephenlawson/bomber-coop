@@ -17,6 +17,7 @@ const RIBS: Array[float] = [-11.345, -11.145, -10.895, -10.60, -10.29, -10.02, -
 const GUNS := {"left": [Vector2(-11.010, 0.270), Vector2(0.50, 0.03)], "right": [Vector2(-10.405, 0.215), Vector2(0.80, 0.05)]}
 const GUN_IN := 0.36                # how far the ball is ahead of the middle of the gun model
 
+var belts: Array[Node3D] = []       # of the left and the right gun
 var _out := MeshKit.new()           # what is on the skin
 # The tables.
 var _first := 0.0
@@ -60,18 +61,20 @@ func build() -> void:
 	_add_wall()
 	_add_stiffeners()
 	_add_floor()
+	var inside := Node3D.new()
+	inside.name = "nose"
+	_hull.add_child(inside)
 	for side: float in [-1.0, 1.0]:
 		_add_gun(side)
+		belts.append(_add_rounds(inside))
+		_rounds.clear()
+	_add_hatch()
 	_add_seats()
 	_add_table()
 	_add_bombardier()
 	_add_right_side()
 	_add_navigator()
-	var inside := Node3D.new()
-	inside.name = "nose"
-	_hull.add_child(inside)
 	_kit.finish(inside)
-	_add_rounds(inside)
 	# Nobody sees any of this from the back of the plane, nor the rivets from the cockpit.
 	for part: GeometryInstance3D in inside.get_children():
 		if part.name == "rivets":
@@ -401,6 +404,21 @@ func _add_floor() -> void:
 		for k in 7:
 			for off: float in [-0.009, 0.009]:
 				_rivet(_kit, "bare", Vector3(x + off, FLOOR + PLATE + 0.0025, -11.14 - k * 0.042), Vector3.UP, 0.0036)
+
+
+## Through here the chin turret gets its rounds: it hangs right below.
+func _add_hatch() -> void:
+	const AT := Vector3(-0.02, FLOOR, HullB17.CHIN_GUNS.z)
+	var flat := Transform3D(Basis.IDENTITY, AT)
+	_case("ammo", flat, Vector3(0.300, 0.010, 0.220), 0.004)
+	for x: float in [-1.0, 1.0]:
+		_kit.box("frame", AT + Vector3(0.158 * x, 0.001, 0), Vector3(0.016, 0.014, 0.252))
+		_kit.box("frame", AT + Vector3(0, 0.001, 0.118 * x), Vector3(0.300, 0.014, 0.016))
+		_kit.tube("steel", AT + Vector3(0.090 * x - 0.026, 0.010, -0.112), AT + Vector3(0.090 * x + 0.026, 0.010, -0.112), 0.006, -1.0, 12)
+		for z: float in [-0.118, 0.0, 0.118]:
+			_screw("steel", AT + Vector3(0.158 * x, 0.008, z), Vector3.UP, 0.0045)
+	_hose_run("steel", [AT + Vector3(-0.040, 0.004, 0.078), AT + Vector3(-0.034, 0.024, 0.078), AT + Vector3(0.034, 0.024, 0.078), AT + Vector3(0.040, 0.004, 0.078)], 0.0045)
+	_words("CHIN TURRET\nAMMUNITION", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), AT + Vector3(0, 0.0056, -0.012)), 0.030, Color(0.62, 0.52, 0.20))
 
 
 # --- the cheek guns ------------------------------------------------------------------

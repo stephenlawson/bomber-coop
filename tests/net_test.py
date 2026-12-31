@@ -15,7 +15,7 @@ SECONDS = 30
 MISSION_SECONDS = 56
 HIGH_LONGER = 72   # the bomb falls for 43 seconds, and the shock takes as long to come
 PORT = int(os.environ.get("NET_TEST_PORT", 24600))
-FOUR = ("fires", "pistol", "bay", "radio", "atomic", "reload")      # scenarios with a fourth player
+FOUR = ("fires", "ammunition", "pistol", "bay", "radio", "atomic", "reload")      # scenarios with a fourth player
 LATE = 18          # seconds until the fourth player joins, where there is one
 AT_ONCE = 4        # scenarios
 WARP = 20  # covers ground 20 times faster, handles the same
@@ -37,6 +37,9 @@ SCENARIOS = {
     # joins. Two engines burn as well, and the fourth puts out one of them.
     "fires, bad connection": BAD + ["--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
     "fires in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--test-fires", "--puts-out=1", "--engines-out=1"],
+    # One friend fires until their gun is empty, one brings a box to the ball turret and
+    # picks up the next. A fourth joins after that. Only the host asked for the limit.
+    "ammunition in a B-17, bad connection": BAD + ["--plane=b17", "--fighters=0", "--ammo", "--belts=ball:0,top:60,right_gun:240"],
     # One friend fires a pistol through the wall and then shoots the pilot dead. A fourth
     # joins after that.
     "pistol, bad connection": BAD + ["--fighters=0"],
@@ -109,7 +112,7 @@ def fight_problems(rows, aboard=3, extra=()):
         need(abs(r["kills"] - host["kills"]) <= 1, f"counts {r['kills']} shot down, the host {host['kills']}")
         need(abs(r["bomber_hits"] - host["bomber_hits"]) <= 12, f"counts {r['bomber_hits']} hits on the bomber, the host {host['bomber_hits']}")
         need(abs(r["holes"] - host["holes"]) <= 12 and (r["holes"] >= 40 or "--scarred=40" not in extra), f"sees {r['holes']} holes in the plane, the host {host['holes']}")
-        need(abs(r["glass"] - host["glass"]) <= 6 and r["first_glass"] == host["first_glass"] and (r["glass"] >= 12 or "--scarred=40" not in extra), f"sees {r['glass']} marks on glass and turrets, the host {host['glass']}")
+        need(abs(r["glass"] - host["glass"]) <= 6 and all(x == y for x, y in zip(r["first_glass"], host["first_glass"])) and (r["glass"] >= 12 or "--scarred=40" not in extra), f"sees {r['glass']} marks on glass and turrets, the host {host['glass']}")
         need(r["fighter_slip_p99"] < 0.6, f"fighters slip, 99th percentile {r['fighter_slip_p99']:.2f} m")
         need(r["fighter_slip_max"] < 4.0, f"worst fighter slip {r['fighter_slip_max']:.2f} m")
         need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")
@@ -218,6 +221,27 @@ def fire_problems(rows):
             out.append(f"{name}: never saw anybody spray")
     if len(rows) != 4 or host["put_out"] != 1 or len(host["burning"]) != 1 or host["held"].keys() != {"walker"} \
             or len(host["engines"]) != 1 or host["bottles"] != 2:
+        out.append(f"not what should have happened: {host}")
+    return out
+
+
+def ammo_problems(rows):
+    """Whether everyone sees the same rounds and boxes."""
+    out = []
+    host = rows[0][1]["ammo"]
+    for name, r in rows:
+        f = r["ammo"]
+        if r["crew"] != 4:
+            out.append(f"{name}: sees {r['crew']} crew, not 4")
+        for key in ("limited", "boxes", "carried", "shown"):
+            if f[key] != host[key]:
+                out.append(f"{name}: {key} {f[key]}, the host {host[key]}")
+        if any(abs(f["left"].get(k, -99) - v) > 3 for k, v in host["left"].items()):
+            out.append(f"{name}: left {f['left']}, the host {host['left']}")
+        if name == "pilot" and not 100 < r["fired"] < 260:
+            out.append(f"{name}: fired {r['fired']} times with 240 rounds")
+    if len(rows) != 4 or host["left"]["right_gun"] != 0 or host["left"]["ball"] != 100 or host["left"]["top"] != 60 or host["carried"] != 1 \
+            or [b[4] for b in host["boxes"]].count("walker") != 1 or host["shown"] != 1:
         out.append(f"not what should have happened: {host}")
     return out
 
@@ -333,7 +357,11 @@ def fly(scenarios):
     for i, (title, extra) in enumerate(scenarios.items()):
         folder, procs = running[title]
         join = "--join=127.0.0.1"
-        extra = ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock"))]
+        extra = ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock", "--ammo", "--belts"))]
+        if "ammunition" in title:
+            procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=right", "--face=0,-5", "--trigger"]))
+            procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=runner"]))
+            continue
         if "radio" in title:
             procs.append(start("pilot", PORT + i, folder, extra, [join, "--bot=mission"]))
             procs.append(start("walker", PORT + i, folder, extra, [join, "--bot=radio"]))
@@ -369,7 +397,7 @@ def fly(scenarios):
         time.sleep(LATE)
         for i, (title, extra) in enumerate(scenarios.items()):
             if any(x in title for x in FOUR):
-                running[title][1].append(start("late", PORT + i, running[title][0], ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock"))], ["--join=127.0.0.1", "--bot=engineer"]))
+                running[title][1].append(start("late", PORT + i, running[title][0], ["--longer" if x == "--high" else x for x in extra if not x.startswith(("--plane", "--bombs", "--plan=", "--restock", "--ammo", "--belts"))], ["--join=127.0.0.1", "--bot=engineer"]))
     failed = False
     for title, (folder, procs) in running.items():
         for p in procs:
@@ -393,7 +421,7 @@ def fly(scenarios):
             rows.append((name, r))
             if r["let_through"] < 1:
                 found.append(f"{name}: the network library held messages back, down to {r['let_through']:.0%}")
-            if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol", "bay", "radio")):
+            if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol", "bay", "radio", "ammunition")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
             found += fight_problems(rows, 9 if "AI crew" in title else 3, extra)
@@ -411,6 +439,8 @@ def fly(scenarios):
         if "mission" in title and "AI crew" in title and rows:
             if rows[0][1]["radio"]["jam_seconds"] < 3 or not all(r["radio"]["jammed"] for _, r in rows):
                 found.append(f"the radar was not jammed for all: {[r['radio'] for _, r in rows]}")
+        if "ammunition" in title:
+            found += ammo_problems(rows) if rows else []
         if "fires" in title:
             found += fire_problems(rows) if rows else []
         if "mission" in title and len(rows) >= 3:
@@ -437,6 +467,8 @@ def fly(scenarios):
                 print(f"           blood in {len(r['blood'])} places")
             if "radio" in title:
                 print(f"           radio {r['radio']}")
+            if "ammunition" in title:
+                print(f"           {r['ammo']}")
             if "atomic" in title:
                 print(f"           {r['atom']}")
             if "fires" in title:

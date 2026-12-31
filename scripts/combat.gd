@@ -848,7 +848,9 @@ func _by_eye(member: CrewMember, eye: Vector3, look: Vector3) -> Vector3:
 
 func _fire_turrets(shooting: Dictionary, delta: float) -> void:
 	for turret: String in game.hull.turrets:
-		var ready_to: bool = shooting.has(turret) and game.hull.may_fire(turret)
+		var ready_to: bool = shooting.has(turret) and game.hull.may_fire(turret) and not game.ammo.dry(turret)
+		if ready_to:
+			game.ammo.spend(turret, delta)
 		_speak(turret, ready_to)
 		if not ready_to:
 			_gun_timers[turret] = 0.0
