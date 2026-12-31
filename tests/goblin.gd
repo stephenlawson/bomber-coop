@@ -103,6 +103,16 @@ func _stick() -> void:
 		_check(leaned * one[1] > 30.0 and angle_difference(was, heading.call()) * one[1] > 0.10, "%s banks %.0f degrees and turns %s by %.0f" % [one[2], absf(leaned), one[3], absf(rad_to_deg(angle_difference(was, heading.call())))])
 		await _wait(4.0)
 		_check(absf(right_down.call()) < 5.0, "hands off, the wings come level")
+	# Banked, with the stick pulled: as hard as it turns.
+	was = heading.call()
+	_hold(KEY_D, true)
+	await _wait(0.6)
+	_hold(KEY_S, true)
+	await _wait(2.4)
+	_hold(KEY_D, false)
+	_hold(KEY_S, false)
+	print("      a hard turn: %.0f degrees in 3 s at %.0f mph" % [absf(rad_to_deg(angle_difference(was, heading.call()))), g.travel.length() * 2.237])
+	await _wait(5.0)
 	was = g.throttle
 	_hold(KEY_CTRL, true)
 	await _wait(0.6)
@@ -187,6 +197,14 @@ func _run() -> void:
 	_check(g.here() and g.where == Goblin.STOWED, "the Goblin hangs in the bay")
 	_check(Bombs.aboard("b29", Bombs.USUAL)[1] == 0 and Bombs.aboard("b29", Bombs.USUAL)[0] > 0, "no bombs in the rear bay, %d in front" % Bombs.total("b29", Bombs.USUAL))
 	_check(Bombs.total("b29", Bombs.LITTLE_BOY) == 1, "the atomic bomb still fits in front")
+	# The usual load hangs there before the host picks the Goblin: picking it has to clear its bay.
+	var behind := func() -> int: return game.hull._places.filter(func(p: Vector3) -> bool: return p.z > -4.5).size()
+	Goblin.wanted = false
+	game.hull.load_bombs(Bombs.USUAL)
+	var before_it: int = behind.call()
+	Goblin.wanted = true
+	game.hull.load_bombs(Bombs.USUAL)
+	_check(before_it > 0 and behind.call() == 0, "picking it takes the %d bombs out of its bay" % before_it)
 	var heavy: float = game.flight.weigh()
 	me.climb_to(game.hull.doorways[1].near)
 	await _wait(1.0)

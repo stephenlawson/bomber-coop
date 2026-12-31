@@ -524,7 +524,7 @@ func barrel(key: String, which: int) -> Transform3D:
 
 ## Hangs a full load of one kind in the racks.
 func load_bombs(kind: int) -> void:
-	if kind == _kind:
+	if kind == _kind and _places.size() == Bombs.total(title, kind):      # fewer with a Goblin in the rear bay
 		return
 	_kind = kind
 	var old := _bomb_parts()

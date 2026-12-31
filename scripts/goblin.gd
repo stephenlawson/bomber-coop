@@ -10,7 +10,7 @@ extends Node
 enum {STOWED, HUNG, FREE, LANDED, LOST}                    # HUNG: on the trapeze, not all the way in
 enum {LOWER, LIFT, LET_GO, CATCH, BUMP, CRASH, LAND}       # what a pilot asks the host for
 const SEAT := "goblin"
-const HINGE := Vector3(0.0, -0.60, -0.25)     # of the trapeze, in the bomber
+const HINGE := Vector3(0.0, -0.80, -0.25)     # of the trapeze, in the bomber
 const SWINGS := deg_to_rad(82.0)
 const TAKES := 7.0                 # seconds to swing out
 const POUNDS := 5600.0
@@ -19,9 +19,11 @@ const MASS := 2150.0               # kilograms, with half its fuel
 const WING := 8.4                  # square meters
 const THRUST := 13300.0            # newtons at sea level
 const BRAKES := 0.22
-const MOST_PULL := 6.5             # g
-const MOST_BANK := deg_to_rad(72.0)
+const MOST_PULL := 8.0             # g
+const MOST_BANK := deg_to_rad(78.0)
 const MOST_NOSE := deg_to_rad(70.0)
+const ROLLS := 2.7                 # how fast the keys roll it and lift its nose, in radians per second
+const LIFTS := 0.65
 const REACH := 0.60                # how close the hook has to come to the bar
 const GENTLE := 3.5                # and how slowly, in meters per second
 const NEAR := 450.0                # from here on it can keep station
@@ -343,7 +345,8 @@ func _key(code: Key) -> float:
 func _physics_process(delta: float) -> void:
 	if not here() or not game._aboard:
 		return
-	out = move_toward(out, 1.0 if lowering else 0.0, delta / TAKES)
+	if not Args.has("goblin-hold"):       # for pictures: stops halfway
+		out = move_toward(out, 1.0 if lowering else 0.0, delta / TAKES)
 	if Net.is_host():
 		_keep(delta)
 	if where == STOWED:
@@ -428,20 +431,20 @@ func _fly(delta: float) -> void:
 			brake = 1.0
 		_steer_by_keys(delta, side, pulls, speed)
 	# The nose follows as fast as the wings can pull it round.
-	var lift := 1.25 * push / MASS
+	var lift := 1.45 * push / MASS
 	var pull := minf(sqrt(maxf(lift * lift - 96.0, 4.0)), MOST_PULL * 9.81)
 	var old := travel / speed
 	var angle := old.angle_to(want)
 	var now := old
 	if angle > 0.0001:
-		now = old.slerp(want, minf(1.0, minf(pull / speed, angle * 4.5) * delta / angle)).normalized()
+		now = old.slerp(want, minf(1.0, minf(pull / speed, angle * 6.0) * delta / angle)).normalized()
 	var pulled := (now - old) * speed / delta + Vector3.UP * 9.81
 	_up = (_up - now * _up.dot(now)).normalized()
 	pulled -= now * pulled.dot(now)
 	var level := plane.y if station_keeping else (Vector3.UP.rotated(now, _bank) if _by_keys else pulled)
 	level -= now * level.dot(now)
 	if level.length() > 0.5:
-		_up = _up.rotated(now, clampf(_up.signed_angle_to(level, now) * 4.0, -3.4, 3.4) * delta)
+		_up = _up.rotated(now, clampf(_up.signed_angle_to(level, now) * 5.5, -5.0, 5.0) * delta)
 	var g := pulled.length() / 9.81
 	var gain := (throttle * most - _drag(push, air, speed, g) - brake * BRAKES * push) / MASS - 9.81 * now.y
 	travel = now * (speed + gain * delta)
@@ -469,9 +472,9 @@ func _steer_by_keys(delta: float, side: float, pulls: float, speed: float) -> vo
 		_bank = clampf(level.signed_angle_to(_up, on), -MOST_BANK, MOST_BANK)
 		_rates = Vector2.ZERO
 	var nose := asin(clampf(want.y, -1.0, 1.0))
-	var roll := side * 1.7 if side != 0.0 else clampf(-_bank * 1.5, -0.7, 0.7)
-	var lift := pulls * 0.45 if pulls != 0.0 else clampf(-nose * 0.8, -0.10, 0.10)
-	_rates = _rates.lerp(Vector2(roll, lift), 1.0 - exp(-delta * 6.0))
+	var roll := side * ROLLS if side != 0.0 else clampf(-_bank * 1.5, -0.7, 0.7)
+	var lift := pulls * LIFTS if pulls != 0.0 else clampf(-nose * 0.8, -0.10, 0.10)
+	_rates = _rates.lerp(Vector2(roll, lift), 1.0 - exp(-delta * 8.0))
 	_bank = clampf(_bank + _rates.x * delta, -MOST_BANK, MOST_BANK)
 	nose = clampf(nose + _rates.y * delta, -MOST_NOSE, MOST_NOSE)
 	# Pulling in a bank tightens the turn.
@@ -490,7 +493,7 @@ func _in_reach(way: Vector3) -> Vector3:
 func _drag(push: float, air: float, speed: float, g: float) -> float:
 	var lift := g * MASS * 9.81 / maxf(push, 1.0)
 	var mach := speed / lerpf(340.0, 300.0, clampf((1.225 - air) / 0.8, 0.0, 1.0))
-	return push * (0.030 + 0.085 * lift * lift + 0.35 * maxf(mach - 0.82, 0.0))
+	return push * (0.030 + 0.070 * lift * lift + 0.35 * maxf(mach - 0.82, 0.0))
 
 
 ## Does the hook meet the bar?
@@ -651,7 +654,7 @@ func update(delta: float) -> void:
 	_craft.transform = Transform3D(Basis(shown_turn), shown_at)
 	var close := where <= HUNG or where == FREE and lowering and gap().length() < 130.0
 	_hook_up = move_toward(_hook_up, 1.0 if close else 0.0, delta * 0.7)
-	_craft.pose(clampf((out - 0.45) / 0.45, 0.0, 1.0) if where <= HUNG else 1.0, _hook_up, throttle if where == FREE else 0.0)
+	_craft.pose(clampf((out - 0.52) / 0.42, 0.0, 1.0) if where <= HUNG else 1.0, _hook_up, throttle if where == FREE else 0.0)
 	if game.get_viewport().get_camera_3d().global_position.distance_to(_craft.global_position) < 15.0:
 		_move_cockpit(delta, s)
 	var in_it: bool = mine() and not outside_view
@@ -669,7 +672,7 @@ func _move_cockpit(delta: float, s: FlightState) -> void:
 	if flying():
 		speed = travel
 		if _by_keys:
-			pushed = Vector2(_rates.x / 1.7, _rates.y / 0.45)
+			pushed = Vector2(_rates.x / ROLLS, _rates.y / LIFTS)
 		else:
 			var off := _turn.inverse() * want
 			pushed = Vector2(off.x, off.y) * 3.0

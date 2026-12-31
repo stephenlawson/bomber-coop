@@ -28,6 +28,7 @@ uniform sampler2D grime : hint_default_white, filter_linear_mipmap_anisotropic, 
 // The B-29's windows are cut by place: along the plane, then around it.
 uniform bool cut_by_place = false;
 uniform bool bay_open = false;        // the bomb bay doors
+uniform float rear_wide = 0.52;       // how far round the rear bay is open: wider for the Goblin
 uniform float cut_from = -15.0;
 uniform float cut_long = 21.0;
 uniform float cut_center = -0.22;
@@ -45,7 +46,7 @@ uniform vec4 bay_door = vec4(0.0);
 
 bool is_open(vec2 uv, vec3 at) {
 	if (cut_by_place) {
-		if (bay_open && at.y < -0.8 && min(abs(at.z + 7.55), abs(at.z + 1.35)) < 1.45 && abs(atan(at.x, cut_center - at.y)) < 0.52) {
+		if (bay_open && at.y < -0.8 && min(abs(at.z + 7.55), abs(at.z + 1.35)) < 1.45 && abs(atan(at.x, cut_center - at.y)) < (at.z > -4.5 ? rear_wide : 0.52)) {
 			return true;
 		}
 		if (at.z > 13.0) {

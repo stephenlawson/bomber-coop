@@ -8,11 +8,11 @@ extends Node3D
 const HOOK := Vector3(0.0, 1.42, -0.95)        # what catches the bar
 const EYE := Vector3(0.0, 0.96, 0.22)          # the pilot's
 const HINGE := Vector3(0.70, -0.02, 0.0)
-const FOLDED := deg_to_rad(84.0)
+const FOLDED := deg_to_rad(94.0)               # a little past upright, to clear the sides of the bay
 const LEG := 3.0                               # of the trapeze, from its hinge to the bar
-const APART := 0.40
-const RAM_FROM := Vector3(0.40, 0.50, -1.45)   # the rams that push it down: in the bay, and on the leg
-const RAM_ON := Vector3(0.40, 0.30, -0.90)
+const APART := 0.37
+const RAM_FROM := Vector3(APART, 0.50, -1.45)   # the rams that push it down: in the bay, and on the leg
+const RAM_ON := Vector3(APART, 0.30, -0.90)
 ## From front to back: z, half its width, bottom, top.
 const BODY := [
 	[-2.20, 0.375, -0.400, 0.360], [-2.17, 0.410, -0.438, 0.396], [-2.05, 0.455, -0.495, 0.445], [-1.60, 0.555, -0.620, 0.560], [-1.00, 0.630, -0.720, 0.670], [-0.30, 0.655, -0.760, 0.740],
@@ -485,13 +485,14 @@ static func _make_trapeze() -> TurretKit:
 	for i in STEPS:
 		var z := -LEG * i / STEPS
 		var next := -LEG * (i + 1) / STEPS
-		k.tube("frame", Vector3(-APART, 0, z), Vector3(APART, 0, z), 0.020, -1.0, 16)
+		var lift := 0.10 if i == 0 else 0.0         # the first one passes over the tail fin
+		k.tube("frame", Vector3(-APART, lift, z), Vector3(APART, lift, z), 0.020, -1.0, 16)
 		if i % 2 == 0:
 			k.tube("frame", Vector3(-APART, DEEP * (1.0 + 0.65 * z / LEG), z), Vector3(APART, DEEP * (1.0 + 0.65 * z / LEG), z), 0.015, -1.0, 12)
 		if i < STEPS - 1:
 			for way: float in [-1.0, 1.0]:
-				k.tube("steel", Vector3(-APART * way, 0.004 * way, z), Vector3(APART * way, 0.004 * way, next), 0.0085, -1.0, 10)
-			k.tube("frame", Vector3(0, 0.012, (z + next) * 0.5), Vector3(0, -0.012, (z + next) * 0.5), 0.042, -1.0, 20)       # where the braces cross
+				k.tube("steel", Vector3(-APART * way, 0.004 * way + lift, z), Vector3(APART * way, 0.004 * way, next), 0.0085, -1.0, 10)
+			k.tube("frame", Vector3(0, 0.012 + lift * 0.5, (z + next) * 0.5), Vector3(0, -0.012 + lift * 0.5, (z + next) * 0.5), 0.042, -1.0, 20)       # where the braces cross
 	# The bar, in yellow and black so that a pilot sees it from below. The middle is bare steel, polished by the hook.
 	for i in 10:
 		var a := lerpf(-APART, APART, i / 10.0)

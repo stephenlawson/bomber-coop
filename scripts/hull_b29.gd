@@ -41,6 +41,7 @@ const WALK := -1.02            # the catwalk through the bomb bays
 const WALK_WIDE := 0.18        # half its width
 const RACKS := 0.46            # the racks and rails keep you from going further out
 const WING := [-6.06, -2.84]   # the wing goes through the body here, just above the catwalk
+const FIGHTER_WIDE := 0.76     # the same for the rear bay with the Goblin in it, to clear its wings and fins
 const BAY_WIDE := 0.52         # how far round the belly each door reaches, in radians
 ## How round a turret's dome is, out to its edge and up to its top. 2 is a ball.
 const DOME_BEND := Vector2(2.5, 1.9)
@@ -235,6 +236,8 @@ func carry_fighter(yes: bool) -> void:
 				shape_.set_deferred("disabled", walk[1])
 	if _back_racks:
 		_back_racks.visible = not yes
+	for look in _bay_looks:
+		look.set_shader_parameter("rear_wide", FIGHTER_WIDE if yes else BAY_WIDE)
 	show_doors(0.0)
 
 
@@ -318,7 +321,7 @@ func is_outside(at: Vector3) -> bool:
 
 
 func is_door(at: Vector3) -> bool:
-	return at.y < -0.8 and BAYS.any(func(bay: float) -> bool: return absf(at.z - bay) < BAY_LONG * 0.5 + 0.06) and absf(atan2(at.x, middle(at.z) - at.y)) < BAY_WIDE + 0.06
+	return at.y < -0.8 and BAYS.any(func(bay: float) -> bool: return absf(at.z - bay) < BAY_LONG * 0.5 + 0.06) and absf(atan2(at.x, middle(at.z) - at.y)) < (FIGHTER_WIDE if carrying and at.z > -4.5 else BAY_WIDE) + 0.06
 
 
 # --- the model --------------------------------------------------------------
