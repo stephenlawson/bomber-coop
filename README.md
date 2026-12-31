@@ -362,9 +362,9 @@ It needs a player. The AI crew does not fly it.
 
 1. **Climb in** with E, at the round door in front of the gunners' cabin.
 2. **Swing out** with G, once the bomber is 500 feet up. It takes seven seconds, and the wings unfold.
-3. **Let go** with Space. The Goblin drops, so point the nose down a little and give it full power with W.
-4. **Fight.** The mouse steers, left click fires the four guns, W and S work the throttle, and F shows the Goblin from behind. There are 1,200 rounds. One in three enemy fighters now goes for you.
-5. **Come back.** The green mark shows the trapeze. Within 450 meters behind it, Space keeps station: the Goblin holds the bomber's speed and course by itself. Then W and S move you closer or back, A and D left or right, Shift and Ctrl up or down, and the mouse nudges.
+3. **Let go** with Space. The Goblin drops, so point the nose down a little and give it full power with Shift.
+4. **Fight.** It flies with the same keys as the bomber: W and S for the nose, A and D to bank, Shift and Ctrl for the throttle. It only answers faster. The mouse can steer too, for fine aiming. Left click fires the four guns, and F shows the Goblin from behind. There are 1,200 rounds. One in three enemy fighters now goes for you.
+5. **Come back.** The green mark shows the trapeze. Within 450 meters behind it, Space keeps station: the Goblin holds the bomber's speed and course by itself. Then Shift and Ctrl move you closer or back, W and S down or up, A and D left or right, and the mouse nudges.
 6. **Hook on.** Come from behind and below. Up close, a small dial shows where the hook is: bring the dot onto the bar. The hook has to touch the bar at less than 8 mph. Any faster and it jumps off and damages the Goblin.
 7. **G** lifts it back in, where it gets new rounds and repairs. Then E climbs out.
 

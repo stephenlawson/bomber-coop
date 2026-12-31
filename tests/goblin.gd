@@ -28,12 +28,12 @@ func _bring(goal: Vector3, near: float, limit: float) -> bool:
 			break
 		_keep(KEY_D, off.x > 0.12)
 		_keep(KEY_A, off.x < -0.12)
-		_keep(KEY_SHIFT, off.y > 0.12)
-		_keep(KEY_CTRL, off.y < -0.12)
+		_keep(KEY_S, off.y > 0.12)
+		_keep(KEY_W, off.y < -0.12)
 		# Not closer before it is lined up.
 		var lined := Vector2(off.x, off.y).length() < maxf(0.35, absf(off.z) * 0.25)
-		_keep(KEY_W, off.z < -0.1 and lined)
-		_keep(KEY_S, off.z > 0.1)
+		_keep(KEY_SHIFT, off.z < -0.1 and lined)
+		_keep(KEY_CTRL, off.z > 0.1)
 		await get_tree().physics_frame
 		left -= get_physics_process_delta_time()
 	for code: Key in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_SHIFT, KEY_CTRL]:
@@ -76,6 +76,44 @@ func _watch() -> void:
 	print("WATCH ", JSON.stringify({"here": g.here(), "seat": game.hull.stations.has(Goblin.SEAT), "states": seen, "slip": slips[int(slips.size() * 0.98)] if slips else -1.0, "fired": fired, "out": bent, "health": g.health, "dead": game.wounds.dead(g.pilot()), "weight": g.weight()}))
 	await _wait(5.0 if Net.is_host() else 0.5)       # the host last, or it ends the flight for all
 	get_tree().quit()
+
+
+## The keys do what they do in the bomber.
+func _stick() -> void:
+	var g: Goblin = game.goblin
+	var nose := func() -> float: return rad_to_deg(asin(g.travel.normalized().y))
+	var heading := func() -> float: return atan2(g.travel.x, -g.travel.z)
+	var right_down := func() -> float: return -rad_to_deg(asin((Basis(g.shown_turn) * Vector3.RIGHT).y))
+	var was: float = nose.call()
+	_hold(KEY_S, true)
+	await _wait(1.2)
+	_hold(KEY_S, false)
+	_check(nose.call() > was + 12.0, "S lifts the nose, from %.0f to %.0f degrees" % [was, nose.call()])
+	was = nose.call()
+	_hold(KEY_W, true)
+	await _wait(1.6)
+	_hold(KEY_W, false)
+	_check(nose.call() < was - 12.0, "W lowers it to %.0f" % nose.call())
+	for one: Array in [[KEY_D, 1.0, "D", "right"], [KEY_A, -1.0, "A", "left"]]:
+		was = heading.call()
+		_hold(one[0], true)
+		await _wait(1.8)
+		var leaned: float = right_down.call()
+		_hold(one[0], false)
+		_check(leaned * one[1] > 30.0 and angle_difference(was, heading.call()) * one[1] > 0.10, "%s banks %.0f degrees and turns %s by %.0f" % [one[2], absf(leaned), one[3], absf(rad_to_deg(angle_difference(was, heading.call())))])
+		await _wait(4.0)
+		_check(absf(right_down.call()) < 5.0, "hands off, the wings come level")
+	was = g.throttle
+	_hold(KEY_CTRL, true)
+	await _wait(0.6)
+	_hold(KEY_CTRL, false)
+	_check(g.throttle < was - 0.2, "Ctrl takes power off")
+	_hold(KEY_SHIFT, true)
+	await _wait(0.8)
+	_hold(KEY_SHIFT, false)
+	_check(g.throttle > 0.95, "Shift adds it")
+	await _wait(6.0)
+	_check(absf(nose.call()) < 6.0, "hands off, the nose comes level, %.0f degrees" % nose.call())
 
 
 ## Weaves about near the bomber while fighters come: do they notice it, and does it live long enough?
@@ -182,8 +220,10 @@ func _run() -> void:
 	_check(g.gap().y > 2.0, "it falls clear, %.1f m below the bar" % g.gap().y)
 	if not Net.is_online():       # there the time is short
 		var slow := g.travel.length()
-		await _until(KEY_W, func() -> bool: return g.travel.length() > slow + 45.0, 40.0)
+		await _until(KEY_SHIFT, func() -> bool: return g.travel.length() > slow + 45.0, 40.0)
 		_check(g.travel.length() > slow + 45.0, "full power: from %d to %d mph" % [roundi(slow * 2.237), roundi(g.travel.length() * 2.237)])
+	if not Net.is_online():
+		await _stick()
 	var before := g.ammo
 	_trigger(true)
 	await _wait(0.5)

@@ -20,6 +20,8 @@ const WING := 8.4                  # square meters
 const THRUST := 13300.0            # newtons at sea level
 const BRAKES := 0.22
 const MOST_PULL := 6.5             # g
+const MOST_BANK := deg_to_rad(72.0)
+const MOST_NOSE := deg_to_rad(70.0)
 const REACH := 0.60                # how close the hook has to come to the bar
 const GENTLE := 3.5                # and how slowly, in meters per second
 const NEAR := 450.0                # from here on it can keep station
@@ -67,6 +69,9 @@ var _before := Vector3.ZERO
 var _turn := Quaternion.IDENTITY
 var _before_turn := Quaternion.IDENTITY
 var _up := Vector3.UP
+var _by_keys := false              # steered with the keys, not the mouse
+var _bank := 0.0                   # to the right, by the keys
+var _rates := Vector2.ZERO         # how fast the keys roll and lift the nose
 var _drift := Vector2.ZERO         # the mouse, while keeping station
 var _hook_up := 0.0
 var _since := 0.0                  # since it let go
@@ -323,6 +328,7 @@ func _start_flying() -> void:
 	_far_view = travel.normalized()
 	throttle = 0.85
 	station_keeping = false
+	_by_keys = false
 	_sliding = false
 	_drift = Vector2.ZERO
 	_since = 0.0
@@ -395,8 +401,11 @@ func _fly(delta: float) -> void:
 	var push := 0.5 * air * speed * speed * WING
 	var most := THRUST * pow(air / 1.225, 0.8)
 	var side := _key(KEY_D) - _key(KEY_A) if fit else 0.0
-	var ahead := _key(KEY_W) - _key(KEY_S) if fit else 0.0
-	var climb := _key(KEY_SHIFT) - _key(KEY_CTRL) if fit else 0.0
+	# The same keys as the bomber's: push to dive, pull to climb, Shift and Ctrl for power.
+	var pulls := _key(KEY_S) - _key(KEY_W) if fit else 0.0
+	if Prefs.of("stick_flip"):
+		pulls = -pulls
+	var power := _key(KEY_SHIFT) - _key(KEY_CTRL) if fit else 0.0
 	var brake := 0.0
 	var hook := at + Basis(_turn) * GoblinModel.HOOK
 	var to_bar := plane * bar() - hook
@@ -406,18 +415,17 @@ func _fly(delta: float) -> void:
 		# Moves are slower the closer it gets, like a careful pilot's.
 		var pace := clampf(to_bar.length() / 9.0, 0.22, 3.0)
 		_drift *= exp(-delta * 1.2)
-		var nudge := Vector3(side * 2.2 * pace + _drift.x, climb * 2.0 * pace + _drift.y, -ahead * 3.0 * pace)
+		var nudge := Vector3(side * 2.2 * pace + _drift.x, pulls * 2.0 * pace + _drift.y, -power * 3.0 * pace)
 		var goal := bomber + plane * nudge
 		want = goal.normalized()
 		var need := (goal.length() - speed) * 1.6 * MASS + _drag(push, air, speed, 1.0)
 		throttle = clampf(need / most, 0.0, 1.0)
 		brake = clampf(-need / maxf(BRAKES * push, 1.0), 0.0, 1.0)
 	else:
-		throttle = clampf(throttle + (ahead + climb) * 0.5 * delta, 0.0, 1.0)
-		if ahead < 0.0 and throttle <= 0.0:
+		throttle = clampf(throttle + power * 0.5 * delta, 0.0, 1.0)
+		if power < 0.0 and throttle <= 0.0:
 			brake = 1.0
-		if side != 0.0:
-			want = want.rotated(Vector3.UP, -side * 0.5 * delta)
+		_steer_by_keys(delta, side, pulls, speed)
 	# The nose follows as fast as the wings can pull it round.
 	var lift := 1.25 * push / MASS
 	var pull := minf(sqrt(maxf(lift * lift - 96.0, 4.0)), MOST_PULL * 9.81)
@@ -429,7 +437,7 @@ func _fly(delta: float) -> void:
 	var pulled := (now - old) * speed / delta + Vector3.UP * 9.81
 	_up = (_up - now * _up.dot(now)).normalized()
 	pulled -= now * pulled.dot(now)
-	var level := plane.y if station_keeping else pulled
+	var level := plane.y if station_keeping else (Vector3.UP.rotated(now, _bank) if _by_keys else pulled)
 	level -= now * level.dot(now)
 	if level.length() > 0.5:
 		_up = _up.rotated(now, clampf(_up.signed_angle_to(level, now) * 4.0, -3.4, 3.4) * delta)
@@ -446,6 +454,36 @@ func _fly(delta: float) -> void:
 	_turn = _turn.slerp(Quaternion(Basis.looking_at(now, _up)), 1.0 - exp(-delta * 9.0)).normalized()
 	_catch(s, plane, bomber, hook)
 	_touch(s, plane)
+
+
+## The stick, as in the bomber but quicker: the plane turns as long as it is banked, and
+## with hands off the wings and the nose come level by themselves.
+func _steer_by_keys(delta: float, side: float, pulls: float, speed: float) -> void:
+	if not _by_keys:
+		if side == 0.0 and pulls == 0.0:
+			return
+		_by_keys = true
+		var on := travel / speed
+		var level := (Vector3.UP - on * on.y).normalized()
+		_bank = clampf(level.signed_angle_to(_up, on), -MOST_BANK, MOST_BANK)
+		_rates = Vector2.ZERO
+	var nose := asin(clampf(want.y, -1.0, 1.0))
+	var roll := side * 1.7 if side != 0.0 else clampf(-_bank * 1.5, -0.7, 0.7)
+	var lift := pulls * 0.45 if pulls != 0.0 else clampf(-nose * 0.8, -0.10, 0.10)
+	_rates = _rates.lerp(Vector2(roll, lift), 1.0 - exp(-delta * 6.0))
+	_bank = clampf(_bank + _rates.x * delta, -MOST_BANK, MOST_BANK)
+	nose = clampf(nose + _rates.y * delta, -MOST_NOSE, MOST_NOSE)
+	# Pulling in a bank tightens the turn.
+	var turn := 9.81 * tan(_bank) / maxf(speed, 60.0) + maxf(_rates.y, 0.0) * sin(_bank) if pulls > 0.0 else 9.81 * tan(_bank) / maxf(speed, 60.0)
+	var flat := Vector3(want.x, 0.0, want.z).normalized().rotated(Vector3.UP, -turn * delta)
+	want = _in_reach(flat * cos(nose) + Vector3.UP * sin(nose))
+
+
+## Never further off than the pilot can see over the nose.
+func _in_reach(way: Vector3) -> Vector3:
+	var on := travel.normalized()
+	var off := on.angle_to(way)
+	return on.slerp(way, 0.55 / off).normalized() if off > 0.55 else way.normalized()
 
 
 func _drag(push: float, air: float, speed: float, g: float) -> float:
@@ -526,15 +564,14 @@ func input(event: InputEvent) -> bool:
 		if station_keeping:
 			_drift = (_drift + Vector2(by.x, -by.y) * 14.0).limit_length(5.0)
 			return true
+		if event.screen_relative.length() > 2.0 and _key(KEY_W) + _key(KEY_S) + _key(KEY_A) + _key(KEY_D) == 0.0:
+			_by_keys = false
 		want = want.rotated(Vector3.UP, -by.x)
 		var right := want.cross(Vector3.UP).normalized()
 		var steeper := want.rotated(right, -by.y)
 		if absf(steeper.y) < 0.96:
 			want = steeper
-		var on := travel.normalized()
-		var off := on.angle_to(want)
-		if off > 0.55:
-			want = on.slerp(want, 0.55 / off)
+		want = _in_reach(want)
 		return true
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return false
@@ -553,6 +590,7 @@ func input(event: InputEvent) -> bool:
 					game._hud.notice("Come within %d meters of the trapeze first" % NEAR) if game._hud else null
 				else:
 					station_keeping = not station_keeping
+					_by_keys = false
 					_drift = Vector2.ZERO
 		KEY_F:
 			outside_view = not outside_view
@@ -789,9 +827,9 @@ func status() -> String:
 		STOWED: keys = "G swing out   E climb back into the bomber"
 		HUNG: keys = "Space let go   G back into the bay" if lowering else "G swing out"
 		FREE:
-			keys = "Mouse steers   W/S throttle   Left click fire   Space keep station near the trapeze   F view"
+			keys = "W/S pitch   A/D bank   Shift/Ctrl throttle   Mouse aims   Left click fire   Space keep station near the trapeze   F view"
 			if station_keeping:
-				keys = "W/S closer or back   A/D left, right   Shift/Ctrl up, down   Mouse nudges   Space fly freely   F view"
+				keys = "Shift/Ctrl closer, back   W/S %s   A/D left, right   Mouse nudges   Space fly freely   F view" % ("up, down" if Prefs.of("stick_flip") else "down, up")
 	if where != FREE:
 		return "Goblin    %d rounds    hull %d%%\n%s" % [ammo, roundi(health), keys]
 	var s: FlightState = game.flight.shown
