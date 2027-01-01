@@ -2,7 +2,7 @@
 
     python tools/build.py
 
-It ends up in build/. Pushing a version tag makes GitHub do the same and
+It ends up in build/, and in build/next/ while the game in build/ is open. Pushing a version tag makes GitHub do the same and
 publish it on the Releases page, see .github/workflows/release.yml. The exe is Godot's own signed program under another name.
 It starts the .pck file with the same name beside it, which holds the game.
 """
@@ -31,8 +31,26 @@ if not os.environ.get("VERSION") and git("status", "--porcelain"):
     version += "-changed"
     print("There are changes that are not committed. They go into the build too.")
 
+
+def in_use(exe):
+    """Windows does not let anyone write to a program that is running."""
+    try:
+        with open(exe, "r+b"):
+            return False
+    except FileNotFoundError:
+        return False
+    except PermissionError:
+        return True
+
+
 folder = HERE / "build" / NAME
-shutil.rmtree(folder, ignore_errors=True)
+if in_use(folder / f"{NAME}.exe"):
+    folder = HERE / "build" / "next" / NAME
+    print(f"The game is open, so its folder stays as it is. The new version goes to {folder}")
+    if in_use(folder / f"{NAME}.exe"):
+        sys.exit("That one is open as well. Close it first.")
+if folder.exists():
+    shutil.rmtree(folder)
 folder.mkdir(parents=True)
 pack = folder / f"{NAME}.pck"
 
