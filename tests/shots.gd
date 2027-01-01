@@ -609,7 +609,7 @@ func _hunt() -> void:
 			for f: Fighter in c.fighters.values():
 				# Stays with the one it follows unless another is much nearer.
 				var worth := f.global_position.length() * (0.4 if f == was else 1.0)
-				if worth < best and f.visible and (f.phase == Fighter.DOWN) == falling and (not chase or falling or f.phase in [Fighter.RUN, Fighter.BREAK]):
+				if worth < best and f.visible and (f.phase == Fighter.DOWN) == falling and (not chase or falling or f.phase in ([Fighter.RUN, Fighter.BREAK] if not Args.has("below") else [Fighter.UNDER])) and (f is Nick or not Args.has("nicks")):
 					best = worth
 					watched = f
 			if watched == null:

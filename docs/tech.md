@@ -68,6 +68,9 @@ Problems 1 and 2 have the same solution. **The first prototype does this, and it
 ## Shooting
 
 - The host flies the fighters and decides when the bomber is hit.
+- There are two kinds of enemy. `scripts/fighter.gd` flies the Zero, and `scripts/nick.gd` adds what a Ki-45 does differently: its strength, speed, guns, hit boxes and the attack from below (phase `UNDER`). Everyone tells them apart by their number, from 5001 up. `scripts/nick_model.gd` builds its shape in code, measured from a three-view drawing, and `shaders/nick.gdshader` paints it.
+- `Combat.HEAVY` is how much more a Nick's shells do. `nicks` in `scripts/difficulty.gd` is how many of a wave they can be. Two come in place of three Zeros, so a wave is about as dangerous as before. Only one is below at a time, because they all want the same place.
+- `--nicks=3` sets how many come in each wave, and `--belly=1` makes them all try from below. `--solo --keys=nick --fighters=0 [--plane=b17]` tests both attacks, `python tests/net_test.py "fight with Nicks"` tests them between three PCs, and `--ai-watch` reports how many got to fire.
 - **Each gunner's own PC decides what they hit**, and tells the host. What you see is what counts, even with lag.
 - The turrets aim ahead of a fighter for you once it is near the middle of the sight. The real B-29 had a computer that did this. Guns aimed by eye (`by_eye` in `scripts/hull.gd`) only get a nudge of up to 1.2 degrees, so the tracers always leave where the barrel points.
 - The first round of every burst is a tracer. Ours go dark after 0.55 seconds, so old ones don't hang about while you swing the gun. `--keys=tracers` measures all of this.

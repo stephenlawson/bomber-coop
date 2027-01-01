@@ -31,6 +31,8 @@ SCENARIOS = {
     "a fight, bad connection": BAD + ["--scarred=40", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
     # The same with an AI crew in the other six seats.
     "a fight with an AI crew, bad connection": BAD + ["--ai=1", "--first=2", "--fighters=6", "--pause=4", "--distance=1300"],
+    # Most of them Ki-45s, which attack from below and with the big cannon.
+    "a fight with Nicks, bad connection": BAD + ["--scarred=40", "--first=2", "--fighters=6", "--nicks=4", "--belly=1", "--pause=4", "--distance=900"],
     # One friend goes round treating the others, who are hit far more than usual.
     "medic, bad connection": BAD + ["--first=2", "--fighters=6", "--pause=2", "--distance=1300", "--wounds=6", "--test-wounds", "--bloodied"],
     # One friend puts out a fire and stands by the next, which still burns when a fourth
@@ -107,8 +109,9 @@ def fight_problems(rows, aboard=3, extra=()):
                 out.append(f"{name}: {text}")
         need(r["crew"] == aboard, f"sees {r['crew']} crew, not {aboard}")
         need(r["fighters_seen"] >= 6, f"only saw {r['fighters_seen']} fighters")
-        need(r["fired"] > 20, f"only saw {r['fired']} rounds fired")
-        need(abs(r["fired"] - host["fired"]) <= 15 + host["fired"] * 0.15, f"saw {r['fired']} rounds fired, the host {host['fired']}")
+        nicks = "--nicks=4" in extra          # that one is about them, not about the shooting
+        need(nicks or r["fired"] > 20, f"only saw {r['fired']} rounds fired")
+        need(nicks or abs(r["fired"] - host["fired"]) <= 15 + host["fired"] * 0.15, f"saw {r['fired']} rounds fired, the host {host['fired']}")
         need(abs(r["kills"] - host["kills"]) <= 1, f"counts {r['kills']} shot down, the host {host['kills']}")
         need(abs(r["bomber_hits"] - host["bomber_hits"]) <= 12, f"counts {r['bomber_hits']} hits on the bomber, the host {host['bomber_hits']}")
         need(abs(r["holes"] - host["holes"]) <= 12 and (r["holes"] >= 40 or "--scarred=40" not in extra), f"sees {r['holes']} holes in the plane, the host {host['holes']}")
@@ -116,6 +119,14 @@ def fight_problems(rows, aboard=3, extra=()):
         need(r["fighter_slip_p99"] < 0.6, f"fighters slip, 99th percentile {r['fighter_slip_p99']:.2f} m")
         need(r["fighter_slip_max"] < 4.0, f"worst fighter slip {r['fighter_slip_max']:.2f} m")
         need(r["roll_jump_deg"] < 0.12, f"horizon jerks by {r['roll_jump_deg']:.2f} degrees")
+        mine, theirs = r["nicks"], host["nicks"]
+        if nicks:
+            need(len(mine) >= 4 and sum(mine.values()) > 5, f"saw {len(mine)} Nicks, for {sum(mine.values()):.0f} s below")
+            need(set(mine) ^ set(theirs) <= {max(mine | theirs)}, f"saw the Nicks {sorted(mine)}, the host {sorted(theirs)}")
+            need(all(abs(mine[n] - theirs[n]) < 4.0 for n in mine if n in theirs), f"saw them below for {mine}, the host {theirs}")
+            need(r["shells"] == host["shells"] or abs(r["shells"] - host["shells"]) <= 2, f"{r['shells']} big shells hit, the host {host['shells']}")
+    if "--nicks=4" in extra:
+        return out
     if host["kills"] < 1:
         out.append("nobody shot anything down")
     if not any(r["hit"] for _, r in rows[1:]):
@@ -424,7 +435,7 @@ def fly(scenarios):
             if not any(x in title for x in ("fight", "mission", "medic", "fires", "pistol", "bay", "radio", "ammunition")):
                 found += problems(name, r, plane)
         if "fight" in title and len(rows) == 3:
-            found += fight_problems(rows, 9 if "AI crew" in title else 3, extra)
+            found += fight_problems(rows, 9 if "AI crew" in title else 3, scenarios[title])
         if "medic" in title and len(rows) == 3:
             found += medic_problems(rows)
             found += blood_problems(rows, 63)      # 62 from before they joined
@@ -455,6 +466,7 @@ def fly(scenarios):
                   f"  ground skip {r['ground_skip_m']:.2f} m  slow frames {r['long_frames']}/{r['frames']}  let through {r['let_through']:.0%}")
             if r["fighters_seen"]:
                 print(f"           fighters {r['fighters_seen']}  slip p99/max {r['fighter_slip_p99']:.2f}/{r['fighter_slip_max']:.2f} m"
+                      f"  Nicks {len(r['nicks'])}, {sum(r['nicks'].values()):.0f} s below, {r['shells']} shells"
                       f"  fired {r['fired']}  own hits {r['hit']}  seated {r['seated']:.0f} s  trigger {r['trigger']:.1f} s  shot down {r['kills']}  bomber hit {r['bomber_hits']}")
             if "medic" in title:
                 w = r["wounds"]

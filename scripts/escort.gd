@@ -20,13 +20,19 @@ func _make_model() -> Node3D:
 	return Mustang.make()
 
 
-func _propeller() -> Vector4:
-	return Vector4(0.0, 0.0, -3.05, 3.4)
+func _propellers() -> Array[Vector4]:
+	return [Vector4(0.0, 0.0, -3.05, 3.4)]
+
+
+func next_round() -> Array:
+	var out := super()
+	out[2] = Shots.OURS
+	return out
 
 
 ## picks: how many others already go after each enemy.
 func choose(enemies: Array, picks: Dictionary) -> void:
-	if prey and is_instance_valid(prey) and prey.phase in [FORM, RUN, BREAK] and clock < 14.0:
+	if prey and is_instance_valid(prey) and prey.phase in [FORM, RUN, BREAK, UNDER] and clock < 14.0:
 		return
 	if prey and is_instance_valid(prey):
 		picks[prey.number] = picks.get(prey.number, 1) - 1
@@ -34,9 +40,9 @@ func choose(enemies: Array, picks: Dictionary) -> void:
 	clock = 0.0
 	var least := 3200.0
 	for f: Fighter in enemies:
-		if f.phase in [FORM, RUN, BREAK]:
+		if f.phase in [FORM, RUN, BREAK, UNDER]:
 			# Whoever is attacking first, and near.
-			var cost: float = at.distance_to(f.at) - (500.0 if f.phase == RUN else 0.0) + 700.0 * picks.get(f.number, 0)
+			var cost: float = at.distance_to(f.at) - (500.0 if f.phase in [RUN, UNDER] else 0.0) + 700.0 * picks.get(f.number, 0)
 			if cost < least:
 				least = cost
 				prey = f
@@ -53,7 +59,7 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 	if phase == LEAVE:
 		want = course(Vector3(at.x, absf(at.x) * 0.05, at.z), _speed, bomber_speed)
 		gone = at.length() > 3200.0 or clock > 18.0
-	elif prey and is_instance_valid(prey) and prey.phase in [FORM, RUN, BREAK]:
+	elif prey and is_instance_valid(prey) and prey.phase in [FORM, RUN, BREAK, UNDER]:
 		phase = RUN
 		pull = 7.0
 		var way := prey.at - at

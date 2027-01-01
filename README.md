@@ -327,6 +327,21 @@ Turrets stop before they point at your own plane. **The B-17's side guns do not:
 
 Every manned gun brings one more fighter, AI gunners included, so a full crew meets about ten at a time on normal. The host can press F2 to stop or restart them.
 
+### The two kinds of fighter
+
+| ![A Ki-45 comes past the B-29](docs/images/nick.jpg) | ![A Ki-45 under the B-29, its slanted guns pointing at the belly](docs/images/nick_below.jpg) |
+|:---:|:---:|
+| A Ki-45 "Nick" | One in its place under a B-29 |
+
+Most are **Zeros**: quick, nimble, and gone after a dozen hits.
+
+Some are **Kawasaki Ki-45s**, which the Allies called "Nick": heavy fighters with two engines and a crew of two. They take more than twice as many hits and turn slowly. They come in two ways:
+
+- **With the 37 mm cannon in the nose.** It fires only two shells a second, but one shell tears a big hole, and three stop an engine. You hear it thump.
+- **From below.** One creeps up under the bomber, stays there, and fires two 20 mm cannon that point up through its back. The screen says "Twin-engine fighter creeping up under us!"
+
+**Against one below:** the belly guns should drop everything else. In the B-17 an AI ball gunner nearly always drives it off. In the B-29 a bit less than half of them get to fire. The pilot can help: it cannot aim while the bomber turns.
+
 ## The high mission
 
 ![Fat Man's cloud from the escape turn](docs/images/atomic_cloud.jpg)

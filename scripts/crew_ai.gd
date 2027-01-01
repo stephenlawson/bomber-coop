@@ -241,7 +241,7 @@ func _in_front() -> bool:
 
 func _fighting() -> bool:
 	for f: Fighter in game.combat.fighters.values():
-		if f.phase in [Fighter.FORM, Fighter.RUN, Fighter.BREAK] and f.shown_at.length() < NEAR:
+		if f.phase in [Fighter.FORM, Fighter.RUN, Fighter.BREAK, Fighter.UNDER] and f.shown_at.length() < NEAR:
 			return true
 	return false
 

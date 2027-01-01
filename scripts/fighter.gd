@@ -5,14 +5,12 @@ extends Node3D
 ## "at" is measured from the bomber, but the axes are the world's: x east,
 ## y up, z south. So it stays put when the bomber turns.
 
-enum {FORM, RUN, BREAK, LEAVE, DOWN}
+enum {FORM, RUN, BREAK, LEAVE, DOWN, UNDER}      # UNDER: only a Nick, see nick.gd
 const CRUISE := 150.0                # meters per second
 const CATCH_UP := 172.0
 const BULLET := 750.0
-const FIRE_FROM := 560.0
 const GRAVITY := 9.81
 const AT_GUNNERS := 0.45             # how often an attack goes for a gunner
-const ROLL_RATE := 2.4               # radians per second
 ## Where attacks start from, as seen by the pilot: x right, y up, -z ahead.
 const SLOTS := [
 	Vector3(0.10, 0.30, -1.0), Vector3(-0.25, 0.10, -1.0), Vector3(0.20, -0.18, -1.0),
@@ -26,6 +24,21 @@ const BOXES := [
 	AABB(Vector3(-2.4, -0.3, 3.9), Vector3(4.8, 0.8, 1.5)),         # tail
 ]
 
+## What another kind of fighter does differently.
+var title := "Fighter"
+var boxes: Array = BOXES
+var half_span := 5.5
+var tough := 1.0                     # how much more it takes than a Zero
+var cruise := CRUISE
+var catch_up := CATCH_UP
+var agile := 1.0                     # how hard it can turn, compared with a Zero
+var roll_rate := 2.4                 # radians per second
+var bullet := BULLET
+var fire_from := 560.0
+var burns_at := Vector3(0.0, 0.1, -1.4)   # where the smoke comes out
+
+var others := {}                    # the bomber's Combat.fighters
+var tally := [0, 0, 0]               # the bomber's Combat.crept, for the tests
 var number := 0
 var phase := FORM
 var health := 100.0
@@ -72,29 +85,46 @@ func _ready() -> void:
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		part.layers = Hull.OUTSIDE_LAYER
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var disc := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	var blades := _propeller()
-	quad.size = Vector2(blades.w, blades.w)
-	disc.mesh = quad
-	disc.material_override = ShaderMaterial.new()
-	(disc.material_override as ShaderMaterial).shader = preload("res://shaders/propeller.gdshader")
-	disc.position = Vector3(blades.x, blades.y, blades.z)
-	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(disc)
+	for blades in _propellers():
+		var disc := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(blades.w, blades.w)
+		disc.mesh = quad
+		disc.material_override = ShaderMaterial.new()
+		(disc.material_override as ShaderMaterial).shader = preload("res://shaders/propeller.gdshader")
+		disc.position = Vector3(blades.x, blades.y, blades.z)
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(disc)
 	var engine := _speaker(GunSound.fighter_engine(), 30.0, -2.0)
 	engine.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_IDLE_STEP
 	engine.play(randf() * 1.5)
-	_guns = _speaker(GunSound.fighter_guns(), 45.0, 0.0)
+	_guns = _speaker(_sound_of_guns(), 45.0, 0.0)
 
 
 func _make_model() -> Node3D:
 	return Models.make("zero")
 
 
-## Where the propeller turns, and how wide it is.
-func _propeller() -> Vector4:
-	return Vector4(0.0, -0.11, -3.07, 3.0)
+## Where each propeller turns, and how wide it is.
+func _propellers() -> Array[Vector4]:
+	return [Vector4(0.0, -0.11, -3.07, 3.0)]
+
+
+func _sound_of_guns() -> AudioStream:
+	return GunSound.fighter_guns()
+
+
+## Seconds from one round to the next.
+func gun_every() -> float:
+	return Combat.FIGHTER_EVERY
+
+
+## The next round: from where, how fast, and which kind it is.
+func next_round() -> Array:
+	var side: float = [-2.3, 2.3, -0.25, 0.25].pick_random()
+	var turn := Basis(shown_turn)
+	var way := Vector3(randfn(0.0, 0.0115 * spread), randfn(0.0, 0.0115 * spread), -1.0)
+	return [shown_at + turn * Vector3(side, -0.2 if absf(side) > 1.0 else 0.6, -2.6), turn * way * BULLET, Shots.THEIRS]
 
 
 func _speaker(stream: AudioStream, size: float, loud: float) -> AudioStreamPlayer3D:
@@ -115,7 +145,8 @@ func start(where: Vector3, first_slot: Vector3, bomber_speed: Vector3, wait: flo
 	last_at = where
 	slot = first_slot
 	clock = -wait
-	travel = course(-where, CRUISE, bomber_speed) * CRUISE
+	_speed = cruise
+	travel = course(-where, cruise, bomber_speed) * cruise
 	_patience = randi_range(3, 5) + int(Difficulty.now().stays)
 	_turn = Quaternion(Basis.looking_at(travel, Vector3.UP))
 	_before_turn = _turn
@@ -155,12 +186,12 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 	closest = minf(closest, far)
 	var want := travel.normalized()
 	var pull := 3.5                  # how hard it may turn, in g
-	var fast := CRUISE
+	var fast := cruise
 	firing = false
 	match phase:
 		FORM:
 			var goal := nose * slot.normalized() * 1500.0
-			fast = CATCH_UP
+			fast = catch_up
 			want = course(goal - at, _speed, bomber_speed)
 			if far < 260.0 and speed.dot(at) < 0.0:
 				want = course(at + Vector3.UP * 60.0 * _over, _speed, bomber_speed)
@@ -173,11 +204,11 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 		RUN:
 			pull = 4.5
 			var way := _aim_off - at
-			var guns := course(way, _speed + BULLET, bomber_speed)
+			var guns := course(way, _speed + bullet, bomber_speed)
 			var there := course(way, _speed, bomber_speed)
 			want = there.slerp(guns, clampf((1000.0 - far) / 350.0, 0.0, 1.0))
 			var closing := -speed.dot(at) / maxf(far, 1.0)
-			firing = far < FIRE_FROM and travel.normalized().angle_to(guns) < deg_to_rad(1.8) and fmod(clock, 1.6) < 1.25
+			firing = far < fire_from and travel.normalized().angle_to(guns) < deg_to_rad(1.8) and fmod(clock, 1.6) < 1.25
 			if far < 95.0 + maxf(closing, 0.0) * 1.05 or clock > 30.0 or closing < -10.0 and far < 800.0:
 				_begin(BREAK)
 				passes += 1
@@ -197,7 +228,7 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 					var near := SLOTS.filter(func(s: Vector3) -> bool: return s.angle_to(here) < 1.7)
 					slot = near.pick_random() if near else here
 		LEAVE:
-			fast = CATCH_UP
+			fast = catch_up
 			want = course(Vector3(at.x, 0.0, at.z), _speed, bomber_speed)
 			gone = far > 4200.0
 		DOWN:
@@ -207,7 +238,7 @@ func fly(delta: float, bomber_speed: Vector3, nose: Basis, altitude: float) -> v
 			want = (flat * 0.55 + Vector3.DOWN * minf(clock * 0.35, 1.0)).normalized()
 			_spin = move_toward(_spin, 3.2 * _over, delta * 1.2)
 			gone = altitude + at.y < 1250.0 or clock > 30.0
-	_steer(delta, want, pull, fast, altitude)
+	_steer(delta, want, pull * (agile if phase != DOWN else 1.0), fast, altitude)
 
 
 ## Engines, wings and the cabin, and often one of the gunners it can see from here.
@@ -236,7 +267,7 @@ func _steer(delta: float, want: Vector3, pull: float, fast: float, altitude: flo
 	push -= now * push.dot(now)
 	if push.length() > 1.0 and phase != DOWN:
 		var lean := _up.signed_angle_to(push, now)
-		_up = _up.rotated(now, clampf(lean * 4.0, -ROLL_RATE, ROLL_RATE) * delta)
+		_up = _up.rotated(now, clampf(lean * 4.0, -roll_rate, roll_rate) * delta)
 	travel = now * _speed
 	at += (travel - _bomber_speed) * delta
 	_roll += _spin * delta
@@ -291,7 +322,7 @@ func is_hit(from: Vector3, to: Vector3) -> bool:
 	var back := Basis(shown_turn).inverse()
 	var a := back * (from - last_at)
 	var b := back * (to - shown_at)
-	for box: AABB in BOXES:
+	for box: AABB in boxes:
 		if box.has_point(b) or box.intersects_segment(a, b):
 			return true
 	return false

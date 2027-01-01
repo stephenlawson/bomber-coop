@@ -362,7 +362,7 @@ func _operate(delta: float) -> void:
 func _in_trouble() -> bool:
 	var close := 0
 	for f: Fighter in game.combat.fighters.values():
-		close += int(f.phase in [Fighter.FORM, Fighter.RUN, Fighter.BREAK] and f.at.length() < 1800.0)
+		close += int(f.phase in [Fighter.FORM, Fighter.RUN, Fighter.BREAK, Fighter.UNDER] and f.at.length() < 1800.0)
 	var hurt := 0
 	for id: int in game.crew:
 		hurt += int(game.wounds.down(id) or game.wounds.of(id).bleed > 0.0)

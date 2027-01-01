@@ -59,6 +59,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		RadioSound.prepare()
 		Mustang.prepare()
+		NickModel.prepare()
 	FlightModel.distance_scale = Args.number("warp", 1.0)
 	SnapshotBuffer.smoothing = not Args.has("no-smoothing")
 	# Tests are silent. Normal play is not, and neither is a film, which plays nothing aloud.
@@ -172,7 +173,7 @@ func _ready() -> void:
 		battle.game = self
 		add_child(battle)
 	if Args.has("keys"):
-		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update", "goblin", "ammo"] else "keys")).new()
+		var key_test: Node = load("res://tests/%s.gd" % (Args.text("keys") if Args.text("keys") in ["wounds", "blood", "inside", "fires", "engines", "deaths", "pistol", "hands", "impacts", "bombs", "bay", "radio", "nose_sight", "weight", "atom", "settings", "aims", "targets", "gunners", "glass", "update", "goblin", "ammo", "nick"] else "keys")).new()
 		key_test.game = self
 		add_child(key_test)
 	if Args.has("crew"):
@@ -1319,12 +1320,12 @@ func _foe_marks(mine: CrewMember) -> Array:
 		var away := f.shown_at.distance_to(from)
 		if away > 3000.0:
 			break
-		var attacks := f.phase == Fighter.RUN
+		var attacks := f.phase in [Fighter.RUN, Fighter.UNDER]
 		var seen := _camera.global_transform.affine_inverse() * f.global_position
 		if seen.z < -1.0:
 			var spot := _camera.unproject_position(f.global_position)
 			if Rect2(Vector2.ZERO, size).grow(-24.0).has_point(spot):
-				out.append([spot, Combat.WINGS / -seen.z * middle.y / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, away, attacks, 1])
+				out.append([spot, (f.half_span + 0.5) / -seen.z * middle.y / tan(deg_to_rad(_camera.fov * 0.5)), Vector2.ZERO, away, attacks, 1])
 				continue
 		var way := Vector2(seen.x, -seen.y)
 		way = way.normalized() if way.length() > 0.01 else Vector2.DOWN

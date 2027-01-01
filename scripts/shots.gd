@@ -6,10 +6,15 @@ extends MultiMeshInstance3D
 ## leaving a turret already moves along with the plane, so seen from here it
 ## simply flies straight.
 
-enum {OURS, MINE, THEIRS, SIDEARM}      # MINE count on this PC: my own, and on the host the AI crew's. SIDEARM is my pistol
+enum {OURS, MINE, THEIRS, SIDEARM, SHELL20, SHELL37}      # The last two are a Nick's. MINE count on this PC: my own, and on the host the AI crew's. SIDEARM is my pistol
 const MOST := 420
 const STREAK := 0.016          # how many seconds of flight a tracer smears over
 const BURNS := 0.55            # tracers from the bomber go dark after this many seconds, so old ones do not clutter the view
+
+## Whether it was fired at us.
+static func hostile(kind: int) -> bool:
+	return kind in [THEIRS, SHELL20, SHELL37]
+
 
 var _at := PackedVector3Array()
 var _speed := PackedVector3Array()
@@ -92,13 +97,13 @@ func draw_from(eye: Vector3) -> void:
 		var away := middle - eye
 		var side := along.cross(away).normalized()
 		# Never thinner than about a pixel, or it would flicker far away.
-		var wide := maxf(0.045, away.length() * 0.0016)
+		var wide := maxf(0.045, away.length() * 0.0016) * (2.2 if _kind[i] == SHELL37 else 1.0)
 		multimesh.set_instance_transform(shown, Transform3D(Basis(side * wide, along * long, side.cross(along)), middle))
 		var fade := clampf(_left[i] * 4.0, 0.0, 1.0)
-		if _kind[i] != THEIRS:
+		if not hostile(_kind[i]):
 			fade = clampf((BURNS - _flown[i] / _speed[i].length()) * 5.0, 0.0, 1.0)
 			if fade <= 0.0:
 				continue
-		multimesh.set_instance_color(shown, (Color(1.0, 0.42, 0.14) if _kind[i] != THEIRS else Color(0.95, 0.85, 0.55)) * fade)
+		multimesh.set_instance_color(shown, (Color(1.0, 0.42, 0.14) if not hostile(_kind[i]) else Color(0.95, 0.85, 0.55)) * fade)
 		shown += 1
 	multimesh.visible_instance_count = shown

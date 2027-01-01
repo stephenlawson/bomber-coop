@@ -14,7 +14,7 @@ const GUN_REACH := 1.9               # and at most when it is only on its way to
 const GUN_RANGE := 1.25              # seconds a bullet stays dangerous
 const HELP_ANGLE := deg_to_rad(6.0)  # the sight computer picks fighters this close to the middle
 const MOST_LEAD := deg_to_rad(1.2)   # how much a gun held by hand may shoot aside of its own barrel
-const WINGS := 6.0                   # half the span of a fighter
+const WINGS := 6.0                   # half the span of our own fighters, with some room
 const HIT_DAMAGE := 9.0
 const ENGINE_DAMAGE := 0.085
 const SPLINTER_DAMAGE := 0.18
@@ -23,6 +23,8 @@ const TEAR := 0.0020            # what a machine gun round does to a wing or the
 const SPLINTER_TEAR := 0.006
 const CANNON := 0.2             # this many of their hits are cannon shells
 const SHELL := 3.0              # and those do so much more harm
+## A Nick's shells: how much more they do to an engine, and to a wing or the tail.
+const HEAVY := {Shots.SHELL20: [2.0, 2.3], Shots.SHELL37: [7.0, 24.0]}
 const FIELDS := 13
 const HEADER := 12               # numbers about the bomber before the fighters
 const OWN_TEAR := 0.02           # what one of our own heavy rounds does to a wing or the tail
@@ -45,6 +47,9 @@ var damage := Damage.new()           # wings, tail and fuel
 var own_hits := 0                    # rounds a gunner put into our own plane
 var kills: Dictionary = {}           # player id -> fighters shot down
 var hits_taken := 0
+var nicks_came := 0
+var crept := [0, 0, 0]               # times a Nick started an attack from below, got to fire, and finished it
+var shells_taken := 0                # how many of those were 37 mm
 var coming := true                   # whether more fighters will show up
 var shake := 0.0
 var rounds_fired := 0
@@ -188,13 +193,15 @@ func _send_waves(delta: float) -> void:
 	_since = 0.0
 	var many: int = _planned.many
 	var side: Vector3 = _planned.from
+	var nicks: int = _planned.nicks
+	nicks_came += nicks
 	_planned = {}
 	game.radio.wave_gone(true)
 	var nose := Basis(Vector3.UP, -game.flight.shown.heading)
 	var from: Vector3 = nose * side.normalized()
 	var near := Fighter.SLOTS.filter(func(s: Vector3) -> bool: return s.angle_to(side) < 1.0)
 	for i in many:
-		var f := _add_fighter(_count + 1)
+		var f := _add_fighter(_count + 1 + (Nick.FIRST_NUMBER if i >= many - nicks else 0))
 		_count += 1
 		spawned += 1
 		var where: Vector3 = from * (Args.number("distance", 2700.0) + i * 120.0) + nose * Vector3(i * 90.0 - many * 45.0, i % 2 * 60.0, 0.0)
@@ -210,7 +217,10 @@ func _plan_wave() -> void:
 	# Every manned gun draws more of them. A few stragglers of the last wave may still be about.
 	var many := int(Args.number("fighters", clampi(roundi((3.0 + gunners * 1.05 + randi_range(-1, 1)) * numbers * float(Difficulty.now().many)), 2, MOST)))
 	many = mini(many, maxi(MOST - _still_here(), 1))
-	_planned = {"many": many, "from": Fighter.SLOTS.pick_random(), "sent": false}
+	# Two Nicks come in place of three others.
+	var nicks := int(Args.number("nicks", 0 if Args.has("fighters") else how_many_nicks(many)))
+	many = maxi(many - int(nicks * (Nick.COUNTS_AS - 1.0)), nicks) if not Args.has("fighters") else many
+	_planned = {"many": many, "nicks": mini(nicks, many), "from": Fighter.SLOTS.pick_random(), "sent": false}
 	game.radio.wave_forms(many, _planned.from)
 
 
@@ -348,11 +358,17 @@ func _steer_fighter(f: Fighter, delta: float, nose: Basis) -> void:
 	f._bomber_speed = _moving
 
 
+func how_many_nicks(many: int) -> int:
+	return mini(roundi(many * randf_range(0.0, Difficulty.now().nicks)), 4)
+
+
 func _add_fighter(number: int) -> Fighter:
 	var ours := number >= Escort.FIRST_NUMBER
-	var f: Fighter = Escort.new() if ours else Fighter.new()
+	var f: Fighter = Escort.new() if ours else (Nick.new() if number >= Nick.FIRST_NUMBER else Fighter.new())
 	f.number = number
 	f.gun_spots = game.hull.gun_spots
+	f.tally = crept
+	f.others = fighters
 	game.outside.add_child(f)
 	(escorts if ours else fighters)[number] = f
 	return f
@@ -382,7 +398,7 @@ func _struck(by: int, number: int, times: int, harm := HIT_DAMAGE) -> void:
 	var f: Fighter = fighters[number]
 	if f.phase == Fighter.DOWN:
 		return
-	f.health -= harm * clampi(times, 0, 12)
+	f.health -= harm * clampi(times, 0, 12) / f.tough
 	if f.health <= 0.0:
 		var blew_up := randf() < 0.3
 		f.shoot_down()
@@ -392,12 +408,16 @@ func _struck(by: int, number: int, times: int, harm := HIT_DAMAGE) -> void:
 		shot_down.rpc(number, by, blew_up, total)
 
 
-func _take_hit(part: String, place: Vector3) -> void:
+func _take_hit(part: String, place: Vector3, kind: int) -> void:
 	hits_taken += 1
-	var harm := SHELL if randf() < CANNON else 1.0
-	_hurt(part, ENGINE_DAMAGE * harm * float(Difficulty.now().engines))
-	damage.tear(part, place, TEAR * harm * float(Difficulty.now().harm))
-	bomber_hit.rpc(place)
+	var some := SHELL if randf() < CANNON else 1.0
+	var harm: Array = HEAVY.get(kind, [some, some])
+	_hurt(part, ENGINE_DAMAGE * harm[0] * float(Difficulty.now().engines))
+	damage.tear(part, place, TEAR * harm[1] * float(Difficulty.now().harm))
+	if kind == Shots.SHELL37:
+		shell_hit.rpc(place)
+	else:
+		bomber_hit.rpc(place)
 
 
 ## A round into a turret, or into glass that stands out from the plane.
@@ -619,6 +639,27 @@ func bomber_hit(place: Vector3) -> void:
 		Net.receive(true, show)
 
 
+## One of those big shells burst on us.
+@rpc("authority", "call_local", "reliable")
+func shell_hit(place: Vector3) -> void:
+	shells_taken += 1
+	var show := func() -> void:
+		_add_hole(place)
+		var at := _plane * _on_skin(place, 0.1)
+		_feel_hit(place, at)
+		shake = minf(shake + 0.45, 1.0)
+		_smoke.puff(Smoke.FLASH, at, Vector3.ZERO, 0.07, 3.5, 2.0)
+		for i in 9:
+			_smoke.puff(Smoke.SPARK, at, -_moving * 0.25 + _scatter(22.0), randf_range(0.10, 0.35), 0.5, 0.1)
+		for i in 3:
+			_smoke.puff(Smoke.FIRE if i == 0 else Smoke.BLACK, at + _scatter(0.3), -_moving * 0.7 + _scatter(3.0), 0.5, 0.7, 3.2)
+		_play_at(GunSound.flak(true), place, 3.0, 9.0)
+	if Net.is_host():
+		show.call()
+	else:
+		Net.receive(true, show)
+
+
 @rpc("authority", "call_local", "reliable")
 func splinters(places: PackedVector3Array) -> void:
 	var show := func() -> void:
@@ -762,9 +803,9 @@ func _show_fighters() -> void:
 	_call_timer -= get_process_delta_time()
 	for number: int in fighters:
 		var f: Fighter = fighters[number]
-		if f.phase == Fighter.RUN and _phases.get(number, -1) != Fighter.RUN and _call_timer <= 0.0 and game._hud:
+		if f.phase in [Fighter.RUN, Fighter.UNDER] and _phases.get(number, -1) != f.phase and (_call_timer <= 0.0 or f is Nick) and game._hud:
 			_call_timer = 2.5
-			game._hud.notice("Fighter, " + bearing(_plane.inverse() * f.shown_at))
+			game._hud.notice(f.title + (" creeping up under us!" if f.phase == Fighter.UNDER else ", " + bearing(_plane.inverse() * f.shown_at)))
 		_phases[number] = f.phase
 
 
@@ -818,7 +859,7 @@ func aim_point(member: CrewMember) -> Vector3:
 	if best:
 		_tracked[member.station] = _clock
 	if member.is_me or member.watched:
-		_framed = atan(WINGS / best.shown_at.distance_to(eye)) if best else 0.0
+		_framed = atan((best.half_span + 0.5) / best.shown_at.distance_to(eye)) if best else 0.0
 	if best == null:
 		return view.origin - view.basis.z * 450.0
 	var away := (best.shown_at - eye).length()
@@ -960,21 +1001,19 @@ func _play_at(stream: AudioStream, place: Vector3, loud: float, size: float) -> 
 func _fire_fighters(delta: float) -> void:
 	for f: Fighter in fighters.values() + escorts.values():
 		if not f.firing:
-			f.gun_timer = 0.0
+			f.gun_timer = maxf(f.gun_timer - delta, 0.0)
 			continue
 		f.gun_timer -= delta
 		while f.gun_timer <= 0.0:
-			f.gun_timer += FIGHTER_EVERY
-			var side: float = [-2.3, 2.3, -0.25, 0.25].pick_random()
-			var turn := Basis(f.shown_turn)
-			var from := f.shown_at + turn * Vector3(side, -0.2 if absf(side) > 1.0 else 0.6, -2.6)
-			var way := turn * Vector3(randfn(0.0, 0.0115 * f.spread), randfn(0.0, 0.0115 * f.spread), -1.0)
-			_shots.fire(from, f.shown_speed + way * Fighter.BULLET, Shots.OURS if f is Escort else Shots.THEIRS, randf() < 0.5, 1.1)
-			_smoke.puff(Smoke.FLASH, from, f.shown_speed, 0.035, 1.3, 0.8)
+			f.gun_timer += f.gun_every()
+			var round_ := f.next_round()
+			var big: bool = round_[2] == Shots.SHELL37
+			_shots.fire(round_[0], f.shown_speed + round_[1], round_[2], big or randf() < 0.5, 1.1)
+			_smoke.puff(Smoke.FLASH, round_[0], f.shown_speed, 0.06 if big else 0.035, 2.6 if big else 1.3, 0.8)
 
 
 func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
-	if kind == Shots.THEIRS:
+	if Shots.hostile(kind):
 		if game.goblin.is_hit(from, to):
 			return true
 		if to.length_squared() > 1200.0 and from.length_squared() > 1200.0:
@@ -991,7 +1030,7 @@ func _stopped(from: Vector3, to: Vector3, kind: int, by: int) -> bool:
 				if Net.is_host():
 					if box.part == "body" and not glass.is_empty() and glass.at.distance_to(where) < GlassDamage.THROUGH:
 						break_glass.rpc(glass.marks)
-					_take_hit(box.part, where)
+					_take_hit(box.part, where, kind)
 					if box.part == "body":
 						game.fires.struck(where)
 					# A big wave tears up the plane more, but should not mow down the crew.
@@ -1060,7 +1099,7 @@ func _make_smoke(delta: float) -> void:
 			continue
 		var down := f.phase == Fighter.DOWN
 		f.puff_timer = 0.016 if down else 0.026
-		var from := f.shown_at + Basis(f.shown_turn) * Vector3(0.0, 0.1, -1.4)
+		var from := f.shown_at + Basis(f.shown_turn) * f.burns_at
 		if down:
 			_smoke.puff(Smoke.FIRE, from, f.shown_speed.lerp(air, 0.35) + _scatter(1.0), 0.30, 1.0, 2.2)
 		_smoke.puff(Smoke.BLACK if down or f.health < 35.0 else Smoke.GRAY, from, air + _scatter(0.8), 3.2 if down else 1.6, 1.6, 7.5 if down else 4.0)

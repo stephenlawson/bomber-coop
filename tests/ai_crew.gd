@@ -86,6 +86,7 @@ func _finish() -> void:
 	print("   guns: ", ", ".join(guns))
 	print("   wounds %d, passed out %d (%.0f s in all), killed %d, treated %d   seats empty: %s" % [game.wounds.hits, game.wounds.faints, _down, game.wounds.lost(), game.wounds.treated, _tidy(_empty)])
 	print("   radio %s" % game.radio.report())
+	print("   Nicks %d, shells of 37 mm that hit %d, attacks from below: %d started, %d fired, %d finished" % [c.nicks_came, c.shells_taken, c.crept[0], c.crept[1], c.crept[2]])
 	if Ammo.limited:
 		var a: Ammo = game.ammo
 		var parts: Array = a.left.keys().map(func(t: String) -> String: return "%s %d%%" % [t, roundi(a.share(t) * 100.0)])

@@ -56,6 +56,9 @@ hunt("b29_tail_guns", "gun:tail,3.2,1.4,1.3,52")
 hunt("b17_ball_fight", "gun:ball,2.5,0.5,1.7,58", B17)
 hunt("b17_top_fight", "gun:top,3.0,0.9,1.0,46", B17)
 hunt("b17_fight", "chase,16,3.2,46", f"{B17} --near=210 --every=0.35")
+hunt("nick", "chase,15,3.5,46", "--nicks=5 --near=330 --every=0.4 --distance=700", fighters=5)
+hunt("nick_below", "chase,16,-3,52", "--nicks=1 --belly=1 --below --near=190 --every=1.3", fighters=1)
+PICTURES["nick_below"] = [a.replace("--ai=2", "--ai=0").replace("--until=55", "--until=90") for a in PICTURES["nick_below"]]
 series("blister", "left")
 series("tail_gunner", "tail")
 

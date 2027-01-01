@@ -50,6 +50,7 @@ var _down := 0.0          # seconds I was passed out
 var _fighters: Dictionary = {}      # number -> where it was
 var _fighter_slips: Array[float] = []
 var _fighters_seen: Dictionary = {}
+var _nicks := {}                 # number -> seconds it was seen under the bomber
 
 
 func _process(delta: float) -> void:
@@ -85,7 +86,7 @@ func _process(delta: float) -> void:
 			"times": _by_name("times"), "down": _by_name("down"), "dressed": _by_name("dressed"), "dead": _by_name("dead")}
 		_pistols = {"mine": game.sidearm.fired, "used": game.sidearm._used.values(), "seen": _pistols.get("seen", false) or game.crew.values().any(func(m: CrewMember) -> bool: return not m.is_me and m.armed),
 			"watching": game.spectator.on(), "holes": _pistol_holes()}
-		_together = {"kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "glass": game.hull.glass.marks.size(), "glass_seed": game.hull.glass.marks.slice(0, 6).map(func(m: Array) -> Array: return [m[0], snappedf(m[1].x, 0.001), snappedf(m[1].y, 0.001), snappedf(m[1].z, 0.001), m[3]]), "fired": game.combat.rounds_fired - _fired_before}
+		_together = {"nicks": _nicks.duplicate(), "shells": game.combat.shells_taken, "kills": game.combat.kills.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "bomber_hits": game.combat.hits_taken, "holes": game.combat.struck().size(), "glass": game.hull.glass.marks.size(), "glass_seed": game.hull.glass.marks.slice(0, 6).map(func(m: Array) -> Array: return [m[0], snappedf(m[1].x, 0.001), snappedf(m[1].y, 0.001), snappedf(m[1].z, 0.001), m[3]]), "fired": game.combat.rounds_fired - _fired_before}
 		var r: Radio = game.radio
 		_radio = {"calls": r.calls, "escort": r.escort, "code": r.code, "wave": r.wave.get("number", 0), "told": r.told, "warnings": r.warnings, "jam_seconds": r.jam_seconds,
 			"heard": _radio.get("heard", false) or r.told, "jammed": _radio.get("jammed", false) or r.jammed, "ours": game.combat.escorts.size()}
@@ -145,6 +146,8 @@ func _process(delta: float) -> void:
 	var now_there := {}
 	for f: Fighter in game.combat.fighters.values():
 		_fighters_seen[f.number] = true
+		if f is Nick:
+			_nicks[str(f.number)] = _nicks.get(str(f.number), 0.0) + (delta if f.phase == Fighter.UNDER else 0.0)
 		if _fighters.has(f.number):
 			_fighter_slips.append((f.shown_at - _fighters[f.number] - f.shown_speed * (delta if Net.is_host() else elapsed)).length())
 		now_there[f.number] = f.shown_at
@@ -203,7 +206,7 @@ func _write() -> void:
 			"craters": game.mission.craters.size(), "kind": Mission.kind, "widest": Array(game.mission.craters).reduce(func(most: float, c: Vector3) -> float: return maxf(most, c.z), 0.0), "shells": game.flak.fired - _shells_before, "hits": game.combat.hits_taken, "engines": Array(game.combat.engines), "flat": game.mission.destroyed(), "falling_seen": _bombs_seen,
 			"altitude": game.flight.shown.altitude, "gear": game.flight.shown.gear, "ground": game.flight.shown.ground},
 		"atom": {"age": game.mission.burst.age, "high": Mission.high, "on": game.mission.burst.on, "x": game.mission.burst.x, "z": game.mission.burst.z, "felt": game.mission.burst.felt, "felt_at": game.mission.burst.felt_at, "g": game.mission.burst.felt_g, "dead": game.wounds.lost()},
-		"fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
+		"nicks": _together.get("nicks", {}), "shells": _together.get("shells", 0), "fighters_seen": _fighters_seen.size(), "fighter_slip_p99": _fighter_slips[int(fn * 0.99)] if fn else 0.0,
 		"fighter_slip_max": _fighter_slips[-1] if fn else 0.0,
 		"bay": {"open": game.bay_doors.open, "first": game.hull.first, "fell": _fell, "hop": _hop, "blood": game.wounds.blood.stains.any(func(s: Blood.Stain) -> bool: return s.at.y < -1.3)}, "pistols": _pistols, "wounds": _wounds.merged({"flown_down": _down}), "blood": _blood(), "blood_seen": _blood_seen(),
 		"fires": _fires, "ammo": _ammo, "radio": _radio,

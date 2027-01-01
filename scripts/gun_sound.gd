@@ -12,6 +12,7 @@ static var _made: Dictionary = {}
 static func prepare() -> void:
 	turret()
 	fighter_guns()
+	cannon()
 	fighter_engine()
 	boom()
 	shock()
@@ -36,6 +37,11 @@ static func turret() -> AudioStreamWAV:
 ## A fighter's guns, lighter and further off.
 static func fighter_guns() -> AudioStreamWAV:
 	return _once("guns", func() -> AudioStreamWAV: return _burst(17.0, 17, 95.0, 0.30, 5))
+
+
+## Slow and heavy: two shells a second.
+static func cannon() -> AudioStreamWAV:
+	return _once("cannon", func() -> AudioStreamWAV: return _burst(2.0, 4, 52.0, 0.12, 9))
 
 
 static func strike(which: int) -> AudioStreamWAV:

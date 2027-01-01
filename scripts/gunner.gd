@@ -11,6 +11,7 @@ const PEDESTAL := 0.70                      # a sight on a pedestal is steadier 
 const BEHIND := Vector2(0.17, 0.045)       # and how far a crossing fighter drags the aim, in seconds
 const GUESS := Vector2(0.38, 0.09)         # how wrong the first guess of the range is
 const NOTICES := Vector2(1.7, 0.45)        # seconds
+const UNSEEN := 330.0                      # meters. A Nick that creeps up from below is hard to see further off
 
 const WARNED := 0.5                        # as quick again after a call from the radio operator
 
@@ -159,7 +160,9 @@ func _choose(busy: Dictionary) -> void:
 	for one in in_reach(game, member):
 		var f: Fighter = one[0]
 		var score: float = one[1]
-		if f.phase == Fighter.RUN:
+		if f.phase == Fighter.UNDER and score > UNSEEN:      # green on dark ground, and no hurry
+			score += 350.0
+		elif f.phase in [Fighter.RUN, Fighter.UNDER]:
 			score -= 250.0
 		elif f.phase == Fighter.LEAVE:
 			score += 300.0
