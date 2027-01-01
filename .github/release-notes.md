@@ -2,15 +2,13 @@
 
 **[Bomber-Co-op.zip](https://github.com/stephenlawson/bomber-coop/releases/latest/download/Bomber-Co-op.zip)** (about 280 MB, 64-bit Windows 10 or 11). Nothing needs to be installed. The two "Source code" files below are not the game.
 
-## New in v0.9
+## New in v0.10
 
-- **The game updates itself.** From this version on, the start screen says when there is a new one, and Update now replaces the old.
-- **Fighters go for the gunners.** Nearly half of the attacks aim at a gunner's place: ball, top and tail turrets, and the B-29's dome and windows.
-- **Broken glass.** Windows and turrets get bullet holes and cracks, lose whole pieces, and let the wind in.
-- **New turret interiors** for the B-17's ball and top gunners, built after photos.
-- **New models:** trees, the P-51, the B-29's engines, the jeep and all the trucks.
+- **A jet in the bomb bay.** The B-29 can carry an XF-85 Goblin. One of you climbs in, drops out, fights, and hooks back on. The host picks it on the start screen.
+- **A second enemy: the Ki-45 "Nick".** Two engines, twice as tough as a Zero, with a 37 mm cannon in the nose. It also creeps up under the bomber and fires upward into the belly.
+- **Limited ammunition.** An option on the start screen gives each gun its real number of rounds. In the B-17 somebody can carry spare boxes to the guns that run dry.
 
-It does not work together with v0.8, so everyone needs the new version.
+It does not work together with v0.9, so everyone needs the new version. If you have v0.9, pick **Update now** on the start screen.
 
 **Coming from v0.8 or older?** Those cannot update themselves. Download the zip once more, then delete the old folder.
 
